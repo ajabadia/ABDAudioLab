@@ -20,8 +20,8 @@ LabAudioEngine::LabAudioEngine()
     tapDiagTone.store(scopeCollector.registerTap("Diagnostic 1kHz", abd::scope::ScopeTapType::StereoAudio, 8192, "diag_tone"), std::memory_order_release);
 
     if (auto* tap = tapHardwareIn.load(std::memory_order_relaxed)) tap->setActive(true);
-    if (auto* tap = tapStimulus.load(std::memory_order_relaxed))   tap->setActive(true);
-    if (auto* tap = tapDiagTone.load(std::memory_order_relaxed))   tap->setActive(true);
+    if (auto* tap = tapStimulus.load(std::memory_order_relaxed)) tap->setActive(true);
+    if (auto* tap = tapDiagTone.load(std::memory_order_relaxed)) tap->setActive(true);
     juce::Logger::writeToLog("[AudioEngine] LabAudioEngine constructor completed.");
 }
 
@@ -78,9 +78,7 @@ bool LabAudioEngine::initializeAudioDevices(const juce::File& settingsFile)
     }
 
     auto* dev = deviceManager.getCurrentAudioDevice();
-    juce::Logger::writeToLog("[AudioEngine] Device active: " + (dev != nullptr ? dev->getName() : "None")
-        + " | SR: " + juce::String(dev != nullptr ? dev->getCurrentSampleRate() : 0.0)
-        + " | BS: " + juce::String(dev != nullptr ? dev->getCurrentBufferSizeSamples() : 0));
+    juce::Logger::writeToLog("[AudioEngine] Device active: " + (dev != nullptr ? dev->getName() : "None") + " | SR: " + juce::String(dev != nullptr ? dev->getCurrentSampleRate() : 0.0) + " | BS: " + juce::String(dev != nullptr ? dev->getCurrentBufferSizeSamples() : 0));
 
     // Auto-detect and enable all connected MIDI input devices and route them to liveMidiCollector
     autoDetectAndEnableMidiDevices();
@@ -150,8 +148,7 @@ void LabAudioEngine::setActivePluginInstance(juce::AudioPluginInstance* plugin, 
 
         liveMidiCollector.reset(sr);
 
-        juce::Logger::writeToLog("[AudioEngine] Preparing plugin '" + plugin->getName()
-            + "' with SR: " + juce::String(sr) + ", BS: " + juce::String(bs));
+        juce::Logger::writeToLog("[AudioEngine] Preparing plugin '" + plugin->getName() + "' with SR: " + juce::String(sr) + ", BS: " + juce::String(bs));
         plugin->prepareToPlay(sr, bs);
         juce::Logger::writeToLog("[AudioEngine] Plugin prepareToPlay completed successfully.");
 
@@ -159,8 +156,7 @@ void LabAudioEngine::setActivePluginInstance(juce::AudioPluginInstance* plugin, 
         receiver.setLatencyCompensationSamples(latency);
         if (latency > 0)
         {
-            juce::Logger::writeToLog("[AudioEngine] Plugin internal latency reported: "
-                + juce::String(latency) + " samples. Latency compensation armed.");
+            juce::Logger::writeToLog("[AudioEngine] Plugin internal latency reported: " + juce::String(latency) + " samples. Latency compensation armed.");
         }
 
         activePlugin.store(plugin, std::memory_order_release);
@@ -198,8 +194,7 @@ void LabAudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
     if (auto* plugin = activePlugin.load(std::memory_order_acquire))
     {
         int bufferSize = (device != nullptr) ? device->getCurrentBufferSizeSamples() : 512;
-        juce::Logger::writeToLog("[AudioEngine] Audio device starting: preparing plugin '" + plugin->getName()
-            + "' for SR: " + juce::String(sr) + ", BS: " + juce::String(bufferSize));
+        juce::Logger::writeToLog("[AudioEngine] Audio device starting: preparing plugin '" + plugin->getName() + "' for SR: " + juce::String(sr) + ", BS: " + juce::String(bufferSize));
         plugin->prepareToPlay(sr, bufferSize);
     }
 }
@@ -246,7 +241,7 @@ void LabAudioEngine::pollAudioDeviceState() noexcept
     const bool openNow = deviceManager.getCurrentAudioDevice() != nullptr;
     const bool wasOpen = audioDeviceOpen.exchange(openNow, std::memory_order_acq_rel);
 
-    if (wasOpen && ! openNow)
+    if (wasOpen && !openNow)
     {
         juce::Logger::writeToLog("[AudioEngine] Audio device closed or disconnected");
 
@@ -279,7 +274,7 @@ void LabAudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputC
     }
 
     // 1. Dual-Buffer bound check (P1 stereo safety guarantee)
-    const int maxCapacity = static_cast<int>(std::min(tempProcessBufferL.size(), tempProcessBufferR.size()));
+    const int maxCapacity      = static_cast<int>(std::min(tempProcessBufferL.size(), tempProcessBufferR.size()));
     const int samplesToProcess = std::min(numSamples, maxCapacity);
     if (samplesToProcess <= 0)
         return;
@@ -321,35 +316,36 @@ void LabAudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputC
     renderStimulusAndRoute(outputChannelData, numOutputChannels, samplesToProcess);
 
     // 4. Input processing, metering, and balanced trim
-    float trim = inputTrimGain.load(std::memory_order_relaxed);
+    float trim            = inputTrimGain.load(std::memory_order_relaxed);
     auto [fftSource, inR] = processInputAndMetrics(inputChannelData, numInputChannels, samplesToProcess, trim);
 
     // 4b. Residual Audition Mode (e[n] = target[n] - model[n] * boost)
-    if (auditionActive.load(std::memory_order_relaxed)
-        && auditionKind.load(std::memory_order_relaxed) == AuditionKind::Residual
-        && auditionLutGridSize.load(std::memory_order_relaxed) > 0)
+    if (auditionActive.load(std::memory_order_relaxed) && auditionKind.load(std::memory_order_relaxed) == AuditionKind::Residual && auditionLutGridSize.load(std::memory_order_relaxed) > 0)
     {
-        std::array<float, 4096> modelBuf {};
-        const int nSamples = std::min(samplesToProcess, 4096);
-        float* modelPtrs[8] = { modelBuf.data(), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr };
+        std::array<float, 4096> modelBuf{};
+        const int nSamples  = std::min(samplesToProcess, 4096);
+        float* modelPtrs[8] = {modelBuf.data(), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
 
         const float cutoff = auditionCutoff.load(std::memory_order_relaxed);
-        const float reso = auditionResonance.load(std::memory_order_relaxed);
-        const int wf = auditionWaveform.load(std::memory_order_relaxed);
+        const float reso   = auditionResonance.load(std::memory_order_relaxed);
+        const int wf       = auditionWaveform.load(std::memory_order_relaxed);
         auditionFilter.setVoiceParameters(0, cutoff, reso);
 
-        const double curSr = currentSampleRate.load(std::memory_order_relaxed);
-        const double sr = (curSr > 0.0) ? curSr : 96000.0;
-        const double oscFreq = 130.8128; // C3
-        const double twoPi = 2.0 * std::numbers::pi;
+        const double curSr    = currentSampleRate.load(std::memory_order_relaxed);
+        const double sr       = (curSr > 0.0) ? curSr : 96000.0;
+        const double oscFreq  = 130.8128; // C3
+        const double twoPi    = 2.0 * std::numbers::pi;
         const double phaseInc = (twoPi * oscFreq) / sr;
 
         for (int i = 0; i < nSamples; ++i)
         {
             float s = 0.0f;
-            if (wf == 0) s = static_cast<float>((auditionOscPhase / std::numbers::pi) - 1.0);
-            else if (wf == 1) s = (auditionOscPhase < std::numbers::pi) ? 0.6f : -0.6f;
-            else s = auditionNoise.nextWhite() * 0.4f;
+            if (wf == 0)
+                s = static_cast<float>((auditionOscPhase / std::numbers::pi) - 1.0);
+            else if (wf == 1)
+                s = (auditionOscPhase < std::numbers::pi) ? 0.6f : -0.6f;
+            else
+                s = auditionNoise.nextWhite() * 0.4f;
             auditionOscPhase += phaseInc;
             if (auditionOscPhase >= twoPi) auditionOscPhase -= twoPi;
             modelBuf[static_cast<size_t>(i)] = s;
@@ -364,7 +360,7 @@ void LabAudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputC
         {
             float tgtL = tempProcessBufferL[static_cast<size_t>(i)];
             float tgtR = tempProcessBufferR[static_cast<size_t>(i)];
-            float mdl = modelBuf[static_cast<size_t>(i)] * 0.5f;
+            float mdl  = modelBuf[static_cast<size_t>(i)] * 0.5f;
 
             float diffL = std::clamp((tgtL - mdl) * boost, -1.0f, 1.0f);
             float diffR = std::clamp((tgtR - mdl) * boost, -1.0f, 1.0f);
@@ -384,14 +380,16 @@ void LabAudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputC
         outputRmsR.store(peakResR * 0.707f, std::memory_order_relaxed);
 
         if (outputChannelData[0] != nullptr)
+        {
             accumulateFft(outputChannelData[0], samplesToProcess);
+            const float* outR = (numOutputChannels > 1 && outputChannelData[1] != nullptr) ? outputChannelData[1] : outputChannelData[0];
+            updateTelemetryTaps(outputChannelData[0], outR, samplesToProcess);
+        }
         return;
     }
 
     // 4c. Direct Monitoring Passthrough for active software plugins or hardware targets (audition/manual interaction)
-    const bool isPluginMonitoring = (!physicalLoopbackIsolation.load(std::memory_order_acquire)
-                                     && activePlugin.load(std::memory_order_acquire) != nullptr
-                                     && pluginMonitoringEnabled.load(std::memory_order_acquire));
+    const bool isPluginMonitoring = (!physicalLoopbackIsolation.load(std::memory_order_acquire) && activePlugin.load(std::memory_order_acquire) != nullptr && pluginMonitoringEnabled.load(std::memory_order_acquire));
     const bool isDirectMonitoring = directMonitoringActive.load(std::memory_order_acquire);
 
     if ((isPluginMonitoring || isDirectMonitoring) && !generator.isPlaying())
@@ -414,10 +412,10 @@ void LabAudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputC
     // 4d. Take Audio Preview Playback (direct to physical DAC)
     if (previewPlaying.load(std::memory_order_acquire))
     {
-        const int readPos = previewReadPos.load(std::memory_order_relaxed);
+        const int readPos      = previewReadPos.load(std::memory_order_relaxed);
         const int totalSamples = previewBuffer.getNumSamples();
-        const int available = totalSamples - readPos;
-        const int toMix = std::min(samplesToProcess, available);
+        const int available    = totalSamples - readPos;
+        const int toMix        = std::min(samplesToProcess, available);
 
         if (toMix > 0)
         {
@@ -454,9 +452,9 @@ void LabAudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputC
 
 void LabAudioEngine::renderDiagnosticTone(float* const* outputChannelData, int numOutputChannels, int samplesToProcess) noexcept
 {
-    float freq = diagnosticToneFreq.load(std::memory_order_acquire);
+    float freq  = diagnosticToneFreq.load(std::memory_order_acquire);
     float level = diagnosticToneLevel.load(std::memory_order_acquire);
-    double sr = currentSampleRate.load(std::memory_order_relaxed);
+    double sr   = currentSampleRate.load(std::memory_order_relaxed);
     if (sr <= 0.0) sr = 48000.0;
     double phaseIncrement = (2.0 * std::numbers::pi * freq) / sr;
     for (int i = 0; i < samplesToProcess; ++i)
@@ -488,15 +486,15 @@ void LabAudioEngine::renderAuditionPreview(float* const* outputChannelData, int 
         return;
 
     const float cutoff = auditionCutoff.load(std::memory_order_relaxed);
-    const float reso = auditionResonance.load(std::memory_order_relaxed);
-    const int wf = auditionWaveform.load(std::memory_order_relaxed);
+    const float reso   = auditionResonance.load(std::memory_order_relaxed);
+    const int wf       = auditionWaveform.load(std::memory_order_relaxed);
 
     auditionFilter.setVoiceParameters(0, cutoff, reso);
 
-    const double curSr = currentSampleRate.load(std::memory_order_relaxed);
-    const double sr = (curSr > 0.0) ? curSr : 96000.0;
-    const double oscFreq = 130.8128; // C3
-    const double twoPi = 2.0 * std::numbers::pi;
+    const double curSr    = currentSampleRate.load(std::memory_order_relaxed);
+    const double sr       = (curSr > 0.0) ? curSr : 96000.0;
+    const double oscFreq  = 130.8128; // C3
+    const double twoPi    = 2.0 * std::numbers::pi;
     const double phaseInc = (twoPi * oscFreq) / sr;
 
     for (int i = 0; i < samplesToProcess; ++i)
@@ -525,22 +523,24 @@ void LabAudioEngine::renderAuditionPreview(float* const* outputChannelData, int 
         tempProcessBufferL[static_cast<size_t>(i)] = s;
     }
 
-    std::array<float*, 8> voicePtrs = { tempProcessBufferL.data(), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr };
+    std::array<float*, 8> voicePtrs = {tempProcessBufferL.data(), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
     auditionFilter.processPolyphonicBlock(voicePtrs.data(), samplesToProcess, auditionLutStorage.data(), gridSize);
 
     const float outGain = 0.5f;
-    float blockPeakL = 0.0f;
-    float blockPeakR = 0.0f;
+    float blockPeakL    = 0.0f;
+    float blockPeakR    = 0.0f;
     for (int ch = 0; ch < numOutputChannels; ++ch)
     {
         if (outputChannelData[ch] != nullptr)
         {
             for (int i = 0; i < samplesToProcess; ++i)
             {
-                float val = tempProcessBufferL[static_cast<size_t>(i)] * outGain;
+                float val                = tempProcessBufferL[static_cast<size_t>(i)] * outGain;
                 outputChannelData[ch][i] = val;
-                if (ch == 0) blockPeakL = std::max(blockPeakL, std::abs(val));
-                else if (ch == 1) blockPeakR = std::max(blockPeakR, std::abs(val));
+                if (ch == 0)
+                    blockPeakL = std::max(blockPeakL, std::abs(val));
+                else if (ch == 1)
+                    blockPeakR = std::max(blockPeakR, std::abs(val));
             }
         }
     }
@@ -556,22 +556,22 @@ void LabAudioEngine::renderStimulusAndRoute(float* const* outputChannelData, int
     generator.processBlock(tempProcessBufferL.data(), samplesToProcess);
 
     // Mix rhythm metronome click if active (800 Hz, -24 dBFS, 15ms Hann window)
-    int totalMetSamples = metronomeTotalSamples.load(std::memory_order_acquire);
+    int totalMetSamples  = metronomeTotalSamples.load(std::memory_order_acquire);
     int currentMetSample = metronomeCurrentSample.load(std::memory_order_relaxed);
     if (totalMetSamples > 0 && currentMetSample < totalMetSamples)
     {
         const double curEngineSr = currentSampleRate.load(std::memory_order_relaxed);
-        const double sr = (curEngineSr > 0.0) ? curEngineSr : 96000.0;
-        const double twoPi = 2.0 * std::numbers::pi;
-        const float gainLinear = 0.0630957f; // -24 dBFS
-        int samplesToRender = std::min(samplesToProcess, totalMetSamples - currentMetSample);
+        const double sr          = (curEngineSr > 0.0) ? curEngineSr : 96000.0;
+        const double twoPi       = 2.0 * std::numbers::pi;
+        const float gainLinear   = 0.0630957f; // -24 dBFS
+        int samplesToRender      = std::min(samplesToProcess, totalMetSamples - currentMetSample);
 
         for (int i = 0; i < samplesToRender; ++i)
         {
-            int s = currentMetSample + i;
-            double t = static_cast<double>(s) / sr;
-            double phase = twoPi * 800.0 * t;
-            double hann = 0.5 * (1.0 - std::cos(twoPi * (static_cast<double>(s) / static_cast<double>(totalMetSamples))));
+            int s         = currentMetSample + i;
+            double t      = static_cast<double>(s) / sr;
+            double phase  = twoPi * 800.0 * t;
+            double hann   = 0.5 * (1.0 - std::cos(twoPi * (static_cast<double>(s) / static_cast<double>(totalMetSamples))));
             float tickVal = static_cast<float>(std::sin(phase) * hann * static_cast<double>(gainLinear));
 
             tempProcessBufferL[static_cast<size_t>(i)] += tickVal;
@@ -634,7 +634,7 @@ std::pair<const float*, const float*> LabAudioEngine::processInputAndMetrics(
     // If an active software plugin is hosted and isolation is NOT active, route stimulus block directly through its processBlock
     if (!isIsolated && activePlugin.load(std::memory_order_acquire) != nullptr)
     {
-        auto* plugin = activePlugin.load(std::memory_order_acquire);
+        auto* plugin   = activePlugin.load(std::memory_order_acquire);
         int currentLat = plugin->getLatencySamples();
         if (currentLat != receiver.getLatencyCompensationSamples())
         {
@@ -662,9 +662,9 @@ std::pair<const float*, const float*> LabAudioEngine::processInputAndMetrics(
             }
         }
 
-        float* channels[2] = { tempProcessBufferL.data(), tempProcessBufferR.data() };
+        float* channels[2] = {tempProcessBufferL.data(), tempProcessBufferR.data()};
         juce::AudioBuffer<float> pluginBuf(channels, 2, samplesToProcess);
-        
+
         // Zero channel R if mono stimulus was generated
         std::copy_n(tempProcessBufferL.data(), samplesToProcess, tempProcessBufferR.data());
 
@@ -694,7 +694,7 @@ std::pair<const float*, const float*> LabAudioEngine::processInputAndMetrics(
         inputRmsR.store(std::sqrt(inSumSqR / static_cast<float>(samplesToProcess)), std::memory_order_relaxed);
         lastPluginOutputRms.store(computedRmsL, std::memory_order_relaxed);
 
-        return { tempProcessBufferL.data(), tempProcessBufferR.data() };
+        return {tempProcessBufferL.data(), tempProcessBufferR.data()};
     }
 
     // If Mock Hardware is active and isolation is NOT active, process signal through simulated DSP loopback
@@ -723,15 +723,15 @@ std::pair<const float*, const float*> LabAudioEngine::processInputAndMetrics(
         inputRmsL.store(rmsVal, std::memory_order_relaxed);
         inputRmsR.store(rmsVal, std::memory_order_relaxed);
 
-        return { tempProcessBufferL.data(), tempProcessBufferL.data() };
+        return {tempProcessBufferL.data(), tempProcessBufferL.data()};
     }
 
     // Receive from physical ADC input (Channel 0 / Return line) with dedicated L/R buffers
     float inSumSqL = 0.0f, inPeakValL = 0.0f;
     float inSumSqR = 0.0f, inPeakValR = 0.0f;
-    const float* srcL = nullptr;
-    const float* srcR = nullptr;
-    const bool deColorActive = inputDeColoringEnabled.load(std::memory_order_acquire);
+    const float* srcL              = nullptr;
+    const float* srcR              = nullptr;
+    const bool deColorActive       = inputDeColoringEnabled.load(std::memory_order_acquire);
     const bool applyScaleOrDeColor = (std::abs(trim - 1.0f) > 0.001f) || deColorActive;
 
     if (numInputChannels > 0 && inputChannelData[0] != nullptr)
@@ -819,7 +819,7 @@ std::pair<const float*, const float*> LabAudioEngine::processInputAndMetrics(
     inputRmsL.store(std::sqrt(inSumSqL / static_cast<float>(samplesToProcess)), std::memory_order_relaxed);
     inputRmsR.store(std::sqrt(inSumSqR / static_cast<float>(samplesToProcess)), std::memory_order_relaxed);
 
-    return { srcL, srcR };
+    return {srcL, srcR};
 }
 
 void LabAudioEngine::accumulateFft(const float* sourceData, int sourceLen) noexcept
@@ -843,10 +843,10 @@ void LabAudioEngine::accumulateFft(const float* sourceData, int sourceLen) noexc
 
             for (size_t bin = 0; bin < kSpectrumBins; ++bin)
             {
-                float real = fftWorkBuffer[bin * 2];
-                float imag = fftWorkBuffer[bin * 2 + 1];
-                float mag = std::sqrt(real * real + imag * imag) / static_cast<float>(kFFTSize);
-                float db = juce::Decibels::gainToDecibels(mag, -120.0f);
+                float real                = fftWorkBuffer[bin * 2];
+                float imag                = fftWorkBuffer[bin * 2 + 1];
+                float mag                 = std::sqrt(real * real + imag * imag) / static_cast<float>(kFFTSize);
+                float db                  = juce::Decibels::gainToDecibels(mag, -120.0f);
                 spectrumMagnitudesDb[bin] = db;
             }
 
@@ -879,9 +879,9 @@ void LabAudioEngine::updateTelemetryTaps(const float* inL, const float* inR, int
     {
         if (tapDt->isActive() && samplesToProcess > 0)
         {
-            double curSr = currentSampleRate.load(std::memory_order_relaxed);
-            double rate = curSr > 0.0 ? curSr : 48000.0;
-            double phaseIncr = (2.0 * std::numbers::pi * 1000.0) / rate;
+            double curSr      = currentSampleRate.load(std::memory_order_relaxed);
+            double rate       = curSr > 0.0 ? curSr : 48000.0;
+            double phaseIncr  = (2.0 * std::numbers::pi * 1000.0) / rate;
             double spreadIncr = (2.0 * std::numbers::pi * 0.5) / rate; // 0.5 Hz continuous rotation
 
             for (int i = 0; i < samplesToProcess; ++i)
@@ -923,8 +923,8 @@ float LabAudioEngine::calibratePluginDigitalTrim(float targetHeadroomDbfs, doubl
     if (plugin == nullptr)
         return 1.0f;
 
-    double curSr = currentSampleRate.load(std::memory_order_relaxed);
-    double sr = curSr > 0.0 ? curSr : 48000.0;
+    double curSr     = currentSampleRate.load(std::memory_order_relaxed);
+    double sr        = curSr > 0.0 ? curSr : 48000.0;
     int totalSamples = static_cast<int>(std::lround(testDurationSec * sr));
     if (totalSamples <= 0)
         totalSamples = 2048;
@@ -934,12 +934,12 @@ float LabAudioEngine::calibratePluginDigitalTrim(float targetHeadroomDbfs, doubl
     std::vector<float> calBufR(static_cast<size_t>(totalSamples), 0.0f);
 
     // Render 1 kHz reference sine test tone at 0 dBFS (peak 1.0)
-    double twoPi = 2.0 * std::numbers::pi;
-    double phaseIncr = (twoPi * 1000.0) / sr;
+    double twoPi        = 2.0 * std::numbers::pi;
+    double phaseIncr    = (twoPi * 1000.0) / sr;
     double currentPhase = 0.0;
     for (int i = 0; i < totalSamples; ++i)
     {
-        float s = static_cast<float>(std::sin(currentPhase));
+        float s                         = static_cast<float>(std::sin(currentPhase));
         calBufL[static_cast<size_t>(i)] = s;
         calBufR[static_cast<size_t>(i)] = s;
         currentPhase += phaseIncr;
@@ -955,8 +955,8 @@ float LabAudioEngine::calibratePluginDigitalTrim(float targetHeadroomDbfs, doubl
     int samplesProcessed = 0;
     while (samplesProcessed < totalSamples)
     {
-        int chunk = std::min(blockSize, totalSamples - samplesProcessed);
-        float* channels[2] = { calBufL.data() + samplesProcessed, calBufR.data() + samplesProcessed };
+        int chunk          = std::min(blockSize, totalSamples - samplesProcessed);
+        float* channels[2] = {calBufL.data() + samplesProcessed, calBufR.data() + samplesProcessed};
         juce::AudioBuffer<float> chunkBuf(channels, 2, chunk);
 
         plugin->processBlock(chunkBuf, emptyMidi);
@@ -972,16 +972,13 @@ float LabAudioEngine::calibratePluginDigitalTrim(float targetHeadroomDbfs, doubl
 
     if (maxObservedPeak > 1e-4f)
     {
-        float targetLin = std::pow(10.0f, targetHeadroomDbfs / 20.0f); // -3 dBFS -> 0.7079458
+        float targetLin      = std::pow(10.0f, targetHeadroomDbfs / 20.0f); // -3 dBFS -> 0.7079458
         float calculatedGain = targetLin / maxObservedPeak;
-        calculatedGain = juce::jlimit(0.01f, 100.0f, calculatedGain); // Safe +-40 dB digital trim range
+        calculatedGain       = juce::jlimit(0.01f, 100.0f, calculatedGain); // Safe +-40 dB digital trim range
         setInputAutoTrim(calculatedGain);
 
         float gainDb = 20.0f * std::log10(calculatedGain);
-        juce::Logger::writeToLog("[AudioEngine] Plugin Digital Auto-Trim: peak="
-            + juce::String(maxObservedPeak, 4) + " -> calibrated gain="
-            + juce::String(calculatedGain, 4) + " (" + (gainDb >= 0.0f ? "+" : "")
-            + juce::String(gainDb, 2) + " dB to " + juce::String(targetHeadroomDbfs, 1) + " dBFS)");
+        juce::Logger::writeToLog("[AudioEngine] Plugin Digital Auto-Trim: peak=" + juce::String(maxObservedPeak, 4) + " -> calibrated gain=" + juce::String(calculatedGain, 4) + " (" + (gainDb >= 0.0f ? "+" : "") + juce::String(gainDb, 2) + " dB to " + juce::String(targetHeadroomDbfs, 1) + " dBFS)");
 
         return calculatedGain;
     }
@@ -994,8 +991,8 @@ math::DeadTimePidState LabAudioEngine::stepAutoGainTrimPid(
     double chunkDurationSec,
     double roundTripDelaySec) noexcept
 {
-    const float inPeak = std::max(getInputPeakL(), getInputPeakR());
-    const float measuredPeakDbfs = (inPeak > 1e-6f) ? (20.0f * std::log10(inPeak)) : -120.0f;
+    const float inPeak            = std::max(getInputPeakL(), getInputPeakR());
+    const float measuredPeakDbfs  = (inPeak > 1e-6f) ? (20.0f * std::log10(inPeak)) : -120.0f;
     const bool saturationDetected = (inPeak >= 0.9885f); // >= -0.1 dBFS
 
     auto state = autoTrimPidController.step(

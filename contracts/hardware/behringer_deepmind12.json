@@ -44,6 +44,13 @@
         "settlingDelayMs": 30
       },
       {
+        "description": "Sustain Pedal Off",
+        "method": "MIDI_CC",
+        "cc": 64,
+        "value": 0,
+        "settlingDelayMs": 20
+      },
+      {
         "description": "Modulation Wheel Zero",
         "method": "MIDI_CC",
         "cc": 1,
@@ -51,9 +58,9 @@
         "settlingDelayMs": 30
       },
       {
-        "description": "Bypass FX (Dry Mode)",
-        "method": "MIDI_CC",
-        "cc": 82,
+        "description": "Bypass FX (Dry Mode via DM12 FX Routing Offset 222)",
+        "method": "NRPN",
+        "nrpn": 222,
         "value": 0,
         "settlingDelayMs": 50
       }
@@ -64,16 +71,16 @@
       "id": "analog_vcf_filter",
       "name": "Analog 2-Pole / 4-Pole Resonant Low-Pass VCF",
       "blockType": "SpectrumFilter",
-      "suggestedStimulus": "LOG_SINE_SWEEP",
+      "suggestedStimulus": "NOTE_ON_EXCITATION",
       "routingGuide": {
-        "stimulusOutput": "Salida Audio 1 (L) -> Audio In (o MIDI Note On C3)",
+        "stimulusOutput": "Internal White Noise / DCO via MIDI Note On C3 (NRPN 39..50, Edit Buffer SysEx)",
         "responseInput": "Stereo Out (L/R) -> Entradas Audio 1 y 2",
-        "notes": "Filtro analógico de estado variable discreto con modos conmutables 12dB (2-Pole) y 24dB (4-Pole) y realce de graves.",
+        "notes": "Filtro analógico discreto con modos conmutables 12dB (2-Pole) y 24dB (4-Pole), realce de graves y KeyTrack sobre pivote MIDI 48 (1.294 oct/oct a KT=255).",
         "steps": [
           "Connect USB/MIDI cable from host PC to DeepMind 12 USB-B port.",
-          "Connect DeepMind 12 Main Out (L/Mono) to Audio Interface In 1.",
-          "Power ON DeepMind 12 and verify MIDI communication on Channel 1.",
-          "Ensure Master Volume fader is set to 75% nominal gain."
+          "Connect DeepMind 12 Main Out (L/Mono & R) to Audio Interface In 1 & 2.",
+          "Power ON DeepMind 12 and verify SysEx / NRPN communication on MIDI Channel 1.",
+          "Ensure Master Volume fader is set to nominal calibration gain (matches Reference Saw anchor)."
         ]
       },
       "controls": [
@@ -81,8 +88,8 @@
           "index": 1,
           "name": "VCF Cutoff Frequency",
           "type": "Slider",
-          "controlMethod": "MIDI_CC",
-          "ccNumber": 74,
+          "controlMethod": "NRPN",
+          "nrpn": 39,
           "minVal": 0,
           "maxVal": 1,
           "defaultVal": 0.65,
@@ -92,34 +99,34 @@
           "index": 2,
           "name": "VCF Resonance (Q)",
           "type": "Slider",
-          "controlMethod": "MIDI_CC",
-          "ccNumber": 71,
+          "controlMethod": "NRPN",
+          "nrpn": 41,
           "minVal": 0,
           "maxVal": 1,
           "defaultVal": 0.3,
-          "unit": "0-128"
+          "unit": "0-255"
         },
         {
           "index": 3,
           "name": "VCF Slope (2-Pole / 4-Pole)",
           "type": "RotarySwitch",
-          "controlMethod": "MIDI_CC",
-          "ccNumber": 80,
+          "controlMethod": "NRPN",
+          "nrpn": 40,
           "minVal": 0,
           "maxVal": 1,
           "defaultVal": 1,
           "unit": "Slope",
           "options": [
-            "2-Pole (12dB/oct)",
-            "4-Pole (24dB/oct)"
+            "4-Pole (24dB/oct)",
+            "2-Pole (12dB/oct)"
           ]
         },
         {
           "index": 4,
           "name": "VCF Bass Boost",
           "type": "RotarySwitch",
-          "controlMethod": "MIDI_CC",
-          "ccNumber": 81,
+          "controlMethod": "NRPN",
+          "nrpn": 50,
           "minVal": 0,
           "maxVal": 1,
           "defaultVal": 0,
@@ -132,54 +139,54 @@
       ],
       "measurementRecipe": {
         "recipeType": "INTERNAL_NOISE_EXCITATION",
-        "description": "Aislamiento de Filtro VCF: Osciladores en silencio, ruido blanco activo, efectos apagados y modulaciones a cero",
+        "description": "Aislamiento de Filtro VCF: Osciladores en silencio, ruido blanco interno activo, efectos en bypass (NRPN 222=0) y modulaciones VCF a cero",
         "setupActions": [
           {
-            "description": "DCO 1 Saw Level Zero",
-            "method": "MIDI_CC",
-            "cc": 12,
+            "description": "OSC1 Triangle Level Zero",
+            "method": "NRPN",
+            "nrpn": 15,
             "value": 0,
             "settlingDelayMs": 20
           },
           {
-            "description": "DCO 1 Pulse Level Zero",
-            "method": "MIDI_CC",
-            "cc": 13,
+            "description": "OSC1 Square/Pulse Level Zero",
+            "method": "NRPN",
+            "nrpn": 14,
             "value": 0,
             "settlingDelayMs": 20
           },
           {
-            "description": "DCO 2 Level Zero",
-            "method": "MIDI_CC",
-            "cc": 17,
+            "description": "OSC2 Level Zero",
+            "method": "NRPN",
+            "nrpn": 23,
             "value": 0,
             "settlingDelayMs": 20
           },
           {
             "description": "Noise Generator Level 100%",
-            "method": "MIDI_CC",
-            "cc": 22,
-            "value": 1,
+            "method": "NRPN",
+            "nrpn": 33,
+            "value": 255,
             "settlingDelayMs": 30
           },
           {
             "description": "VCF LFO Mod Depth Zero",
-            "method": "MIDI_CC",
-            "cc": 73,
+            "method": "NRPN",
+            "nrpn": 46,
             "value": 0,
             "settlingDelayMs": 20
           },
           {
             "description": "VCF Env Mod Depth Zero",
-            "method": "MIDI_CC",
-            "cc": 72,
+            "method": "NRPN",
+            "nrpn": 42,
             "value": 0,
             "settlingDelayMs": 20
           },
           {
-            "description": "FX Bypass",
-            "method": "MIDI_CC",
-            "cc": 82,
+            "description": "FX Bypass (Dry Mode)",
+            "method": "NRPN",
+            "nrpn": 222,
             "value": 0,
             "settlingDelayMs": 50
           }
@@ -205,15 +212,15 @@
       "routingGuide": {
         "stimulusOutput": "MIDI Note On -> Entrada MIDI DeepMind",
         "responseInput": "Audio Out -> Entrada Audio 1 (L)",
-        "notes": "Generador de envolvente analógica rápida con curvas de respuesta configurables."
+        "notes": "Generador de envolvente Env2 (VCF) y Env1 (VCA) controlable vía NRPN / Edit Buffer SysEx (offsets 53..68)."
       },
       "controls": [
         {
           "index": 1,
           "name": "Attack Time (A)",
           "type": "Slider",
-          "controlMethod": "MIDI_CC",
-          "ccNumber": 26,
+          "controlMethod": "NRPN",
+          "nrpn": 61,
           "minVal": 0,
           "maxVal": 1,
           "defaultVal": 0.1,
@@ -223,8 +230,8 @@
           "index": 2,
           "name": "Decay Time (D)",
           "type": "Slider",
-          "controlMethod": "MIDI_CC",
-          "ccNumber": 27,
+          "controlMethod": "NRPN",
+          "nrpn": 62,
           "minVal": 0,
           "maxVal": 1,
           "defaultVal": 0.5,
@@ -234,19 +241,19 @@
           "index": 3,
           "name": "Sustain Level (S)",
           "type": "Slider",
-          "controlMethod": "MIDI_CC",
-          "ccNumber": 28,
+          "controlMethod": "NRPN",
+          "nrpn": 63,
           "minVal": 0,
           "maxVal": 1,
           "defaultVal": 0.7,
-          "unit": "0-128"
+          "unit": "0-255"
         },
         {
           "index": 4,
           "name": "Release Time (R)",
           "type": "Slider",
-          "controlMethod": "MIDI_CC",
-          "ccNumber": 29,
+          "controlMethod": "NRPN",
+          "nrpn": 64,
           "minVal": 0,
           "maxVal": 1,
           "defaultVal": 0.4,
@@ -255,20 +262,20 @@
       ],
       "measurementRecipe": {
         "recipeType": "LEGATO_PITCH_SWEEP",
-        "description": "Disparo de envolvente VCF por Gate/NoteOn con sostenimiento constante",
+        "description": "Disparo de envolvente VCF (Env2) por Gate/NoteOn con sostenimiento constante",
         "setupActions": [
           {
             "description": "VCF Cutoff to Baseline",
-            "method": "MIDI_CC",
-            "cc": 74,
-            "value": 0.2,
+            "method": "NRPN",
+            "nrpn": 39,
+            "value": 51,
             "settlingDelayMs": 20
           },
           {
-            "description": "VCF Env Mod to 100%",
-            "method": "MIDI_CC",
-            "cc": 72,
-            "value": 1,
+            "description": "VCF Env Mod Depth to 100%",
+            "method": "NRPN",
+            "nrpn": 42,
+            "value": 255,
             "settlingDelayMs": 20
           }
         ],
@@ -312,7 +319,7 @@
       "modelIdByteHex": "20",
       "checksumAlgorithm": "NONE",
       "encoding": "RAW_7BIT",
-      "supportsEditBuffer": false,
+      "supportsEditBuffer": true,
       "interMessageDelayMs": 50,
       "dumpTimeoutMs": 5000,
       "midiDefaultChannel": 1,

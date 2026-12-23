@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "abd.measurement-recipe",
+  "recipeId": "org.abd.profiling.manual.basic-5pts",
+  "displayName": "Hardware Analogico Manual (5 puntos asistidos)",
+  "description": "Plantilla declarativa generica para modulos o pedales analogicos manuales con captura asistida en 5 posiciones normalizadas.",
+  "assistanceLevel": "Configurable",
+  "revision": 1,
+  "targetConstraints": {
+    "targetKinds": ["ModularDut", "HardwareMidiOutboard"],
+    "requiredCapabilities": ["AudioInput", "StereoAudioOutput"],
+    "allowedSampleRatesHz": [44100, 48000, 96000],
+    "channels": 2
+  },
+  "excitation": {
+    "notes": [
+      {
+        "midiNote": 60,
+        "velocity": 0.75,
+        "gateMs": 500.0,
+        "settlingMs": 150.0
+      }
+    ],
+    "repetitions": 2,
+    "seed": 1004
+  },
+  "measurement": {
+    "points": [
+      { "parameter": "dut.primary_control", "normalizedValue": 0.0 },
+      { "parameter": "dut.primary_control", "normalizedValue": 0.25 },
+      { "parameter": "dut.primary_control", "normalizedValue": 0.5 },
+      { "parameter": "dut.primary_control", "normalizedValue": 0.75 },
+      { "parameter": "dut.primary_control", "normalizedValue": 1.0 }
+    ],
+    "calibrationPolicy": "Required",
+    "analysisPolicy": "CanonicalV1"
+  },
+  "evaluationPolicy": {
+    "minimumSnrDb": 40.0,
+    "maximumThdPercent": 15.0,
+    "f0ToleranceCents": 25.0
+  },
+  "provenance": {
+    "authoringSource": "builtin",
+    "documentationRef": "docs/ADR-001_CONVERGENCIA_GUIADO_EXPLORACION.md"
+  }
+}

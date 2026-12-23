@@ -93,6 +93,42 @@ ABDAudioLab/
 
 ---
 
+## ⚙️ CLI Headless (`ABDAudioLab_Cli.exe`) y Servidor MCP (`--mcp`)
+
+Además de la aplicación de escritorio, el proyecto incluye `ABDAudioLab_Cli.exe` (C++20 nativo sin dependencias externas) para automatización, CI/CD, análisis de WAVs, renderizado VST3 y operación mediante agentes de IA.
+
+### Compilación rápida
+```powershell
+.\build.bat cli    # Compila únicamente ABDAudioLab_Cli.exe (modo rápido)
+.\build.bat app    # Compila ABDAudioLab.exe, PluginWorker y ABDAudioLab_Cli.exe
+```
+
+### Comandos principales del CLI
+* `ABDAudioLab_Cli --help` (o sin argumentos): muestra la guía de arranque rápido; `--help <modo>` detalla las flags de un subcomando y `--schema` emite el esquema JSON completo.
+* `ABDAudioLab_Cli compare`: verificación A/B (`WAV vs WAV`, `WAV vs VST3` o `VST3 vs VST3`) con veredicto 5D y exportación de residual `--export-null-wav`.
+* `ABDAudioLab_Cli vst3 <inspect|audit|render>`: inspección de parámetros, auditoría determinista y renderizado offline de plugins `.vst3`.
+* `ABDAudioLab_Cli devices list` / `calibrate <noise|loopback>`: descubrimiento de interfaces de audio/MIDI, suelo de ruido y latencia de loopback (`--profile`).
+* `ABDAudioLab_Cli record`: grabación física con disparo MIDI (`--midi-out`, `--midi-note`, `--midi-cc`, `--midi-nrpn`), estímulo por audio (`--stimulus farina_sweep|white_noise|...`) o **equipos sin MIDI** mediante disparo por umbral de audio y pre-roll de 30 ms (`--wait-for-signal --trigger-threshold-db -45 --trigger-timeout-sec 15`, con auto-detección de pitch en el `.meta.json`).
+* `ABDAudioLab_Cli capture-campaign`: campañas multi-toma desde JSON (`takes[]` o recetas estándar `abd.measurement-recipe` de `presets/profiling/`). Con `--interactive --contract <hw.json>` guía paso a paso al operador en consola leyendo `routingGuide` y `preSessionSetup`.
+* `ABDAudioLab_Cli --mode <modo> --wav <audio.wav>` / `--manifest <manifest.json>`: motores DSP offline (`filter`, `self_osc`, `pitch`, `keytrack`, `envelope`, `waveshaper`, `delay`, `reverb`, `modulation`, `gain_snr`, `wiener_hammerstein`, `stage_diff`, `knob_law`, `imd`, `linear_check`).
+
+### Instalación y uso del Servidor MCP (`--mcp`)
+`ABDAudioLab_Cli.exe --mcp` levanta un servidor **Model Context Protocol (JSON-RPC 2.0 sobre `stdio`)** con **15 herramientas** y **3 recursos** (`abdaudiolab://docs/capture-methodology`, `abdaudiolab://docs/hardware-datasheet-schema`, `abdaudiolab://cli/schema`). Para conectarlo en Claude Desktop, Cursor o Antigravity, añade esta entrada a tu `mcp_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "abdaudiolab": {
+      "command": "D:\\desarrollos\\ABDSynths\\ABDAudioLab\\build\\ABDAudioLab_artefacts\\Release\\ABDAudioLab_Cli.exe",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+* **Seguridad MCP:** `audiolab_capture_hardware` exige `confirmHardwareCapture: true` antes de abrir hardware físico y soporta `waitForSignal` / `triggerThresholdDb` / `stimulus` / `contract` para guiar equipos sin MIDI toma a toma desde el chat.
+
+---
+
 ## 📚 Documentación Técnica Detallada
 
 * [Roadmap de Desarrollo](docs/ROADMAP.md)
@@ -100,6 +136,8 @@ ABDAudioLab/
 * [Protocolos de Hardware](docs/HARDWARE_PROTOCOLS.md)
 * [Fundamentos Matemáticos y Modelos DSP](docs/MATHEMATICAL_MODELS.md)
 * [Plan de Calidad y Pruebas (QA)](docs/QA_TEST_PLAN.md)
+* [Manual Técnico de `ABDAudioLab_Cli` y Servidor MCP (`--mcp`)](docs/cli_reference.md)
+* [Roadmap de CLI Offline y Servidor MCP](docs/ROADMAP_CLI_AND_MCP.md)
 * [Documento de Traspaso Técnico (Handoff)](docs/HANDOFF.md)
 
 ---
@@ -140,14 +178,8 @@ ABDAudioLab/
 - `VuMeter` (IN/OUT, pico + clip), `SpectrumPlotter`, `ledLadder`, `peakLED` — evaluar para la
   WebUI (`WebUI/src/`): monitorización de captura sin duplicar vúmetros (`SoundIdMeterStrip`).
 
-### 5. IA a llevar a ABDShared (estudio específico, aún en la app NeuModMakr)
-- `WebNeuralEngine` (WebGPU/WASM/DSP, solo depende de `DspMath`): portable tal cual como
-  abstracción de provider de inferencia en navegador — la WebUI de ABDAudioLab podría usarla
-  para clasificación/timbre sin coste de servidor.
-- Núcleo YIN + descriptores + clasificador de `AcousticIntelligence.ts`: portable tras desacoplar
-  imports de app; migración propuesta a `Code/DspCore/NeuronAnalysis/takeClassification.ts`
-  (mismo patrón que `LayerClustering.ts`, ya portado). counterpart C++: `ModulationEstimator` /
-  `IntermodulationAnalyzer` como referencia de validación cruzada.
-- `MasterWaveEnhancer` / `AudioSlicerEngine`: NO portables hoy (dependen de UI/decoders de app);
-  solo extraer sus núcleos DSP puros si ABDAudioLab los necesita (NCC de `LoopEditorTools`,
-  anclaje a zero-crossing).
+### 5. IA a llevar a ABDShared (`HITO-AI-STUDY-01` completado - ver [docs/ADR-002_AI_METROLOGICAL_BOUNDARIES.md](docs/ADR-002_AI_METROLOGICAL_BOUNDARIES.md))
+- `WebNeuralEngine`: **BLOQUEADO preventivamente en [ADR-002](docs/ADR-002_AI_METROLOGICAL_BOUNDARIES.md)**. La auditoría técnica confirmó que no ejecuta inferencia WebGPU/WASM real sino heurísticas JS elementales, muy inferiores al estimador NSDF parabólico de C++ (`SynthPitchEstimator.h`, ±0.005 cents). No se portará a ABDShared.
+- `AcousticIntelligence.ts` y núcleo IA (`AiCore`): **Integrados en `ABDShared` y `ABDAudioLab`** (`@abdsynths/shared/dsp/acoustic-intelligence` para clasificación determinista de tomas WAV en `UniversalABComparatorModal`, `@abdsynths/shared/ai` para Copilot + MCP en memoria, `Grey-Box Contract Drafter` y worker `tools/train_nam_rtneural.py`).
+- `MasterWaveEnhancer` / `AudioSlicerEngine`: NO portables hoy (dependen de UI/decoders de app); solo extraer sus núcleos DSP puros si ABDAudioLab los necesita (NCC de `LoopEditorTools`, anclaje a zero-crossing).
+- Frontera metrológica estricta: prohibido el uso de modelos generativos o restauradores de audio (AudioSR, DeepFilterNet, MusicGen, HTDemucs) sobre la ruta de señal del DUT para no falsear mediciones de hardware ni datasets de `NamDatasetExporter`. Ver `docs/ROADMAP.md` (§ HITO-AI-STUDY-01).

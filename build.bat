@@ -9,6 +9,7 @@ echo ===========================================================================
 taskkill /f /im ABDAudioLab.exe >nul 2>nul
 taskkill /f /im ABDAudioLab_Web.exe >nul 2>nul
 taskkill /f /im ABDAudioLab_Tests.exe >nul 2>nul
+taskkill /f /im ABDAudioLab_Cli.exe >nul 2>nul
 taskkill /f /im cl.exe >nul 2>nul
 taskkill /f /im link.exe >nul 2>nul
 taskkill /f /im vctip.exe >nul 2>nul
@@ -41,12 +42,13 @@ if %errorlevel% neq 0 (
 
 :: 2. Handle Arguments (e.g. clean)
 if /i "%1"=="clean" (
+    shift
     echo [Info] Cleaning build directory...
     if exist build (
         rmdir /s /q build
     )
     echo [Info] Clean completed.
-    if "%2"=="" goto end
+    if "%1"=="" goto end
 )
 
 :: 2.5. Link Shared Assets via NTFS Junctions (Zero-Copy; consolidated ABDShared tree with legacy layout compat)
@@ -96,16 +98,16 @@ if exist "!SHARED_ASSETS!" (
 if not exist "build\CMakeCache.txt" (
     echo [Info] Configuring project with CMake...
     if defined VS_PATH (
-        cmake -B build -G "Visual Studio 18 2026" -A x64 "-DCMAKE_GENERATOR_INSTANCE=!VS_PATH!" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+        cmake -B build -S . -G "Visual Studio 18 2026" -A x64 "-DCMAKE_GENERATOR_INSTANCE=!VS_PATH!" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
     ) else (
-        cmake -B build -G "Visual Studio 18 2026" -A x64 -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+        cmake -B build -S . -G "Visual Studio 18 2026" -A x64 -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
     )
     if %errorlevel% neq 0 (
         echo [Info] Trying fallback CMake configuration...
         if defined VS_PATH (
-            cmake -B build "-DCMAKE_GENERATOR_INSTANCE=!VS_PATH!" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+            cmake -B build -S . "-DCMAKE_GENERATOR_INSTANCE=!VS_PATH!" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
         ) else (
-            cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+            cmake -B build -S . -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
         )
         if %errorlevel% neq 0 (
             echo [Error] CMake configuration failed.
@@ -117,6 +119,7 @@ if not exist "build\CMakeCache.txt" (
 :: 4. Target Selection and Build Configuration
 set "BUILD_TARGET="
 set "IS_TEST_ONLY=0"
+set "IS_CLI_ONLY=0"
 set "RUN_PERF=0"
 rem Lo que el cronometro deja sin PODERSE FIAR. Distinto de que el cronometro
 rem tenga algo que decir: eso es un aviso, esto es no tener medicion. Se acumula
@@ -154,11 +157,15 @@ if /i "%1"=="tests" (
     set "IS_TEST_ONLY=1"
     echo [Info] Fast build mode: compiling ABDAudioLab_Tests only.
 ) else if /i "%1"=="app" (
-    set "BUILD_TARGET=--target ABDAudioLab"
-    echo [Info] Compiling ABDAudioLab app only.
+    set "BUILD_TARGET=--target ABDAudioLab --target ABDAudioLab_PluginWorker --target ABDAudioLab_Cli"
+    echo [Info] Compiling ABDAudioLab app, PluginWorker, and CLI.
 ) else if /i "%1"=="web" (
-    set "BUILD_TARGET=--target ABDAudioLab_Web --target ABDAudioLab_PluginWorker"
-    echo [Info] Compiling ABDAudioLab_Web app and PluginWorker.
+    set "BUILD_TARGET=--target ABDAudioLab --target ABDAudioLab_PluginWorker --target ABDAudioLab_Cli"
+    echo [Info] Compiling unified ABDAudioLab app, PluginWorker, and CLI.
+) else if /i "%1"=="cli" (
+    set "BUILD_TARGET=--target ABDAudioLab_Cli"
+    set "IS_CLI_ONLY=1"
+    echo [Info] Fast build mode: compiling ABDAudioLab_Cli only.
 ) else if /i "%1"=="perf" (
     rem Compila los tests y cronometra la suite. `perf` y no `tests` porque es
     rem OTRO trabajo: medirla cuesta minutos, y quien compila para iterar no los
@@ -173,20 +180,22 @@ if /i "%1"=="tests" (
 if "!IS_TEST_ONLY!"=="0" (
     powershell -NoProfile -Command "$file = 'src\BuildVersion.h'; if (Test-Path $file) { $c = Get-Content $file -Raw; if ($c -match 'kBuildNumber = (\d+);') { $b = [int]$matches[1] + 1; $c = $c -replace 'kBuildNumber = \d+;', ('kBuildNumber = ' + $b + ';'); Set-Content $file $c; Write-Host ('[Info] Incremented build number to: ' + $b) } }"
 
-    where npm >nul 2>nul
-    if not errorlevel 1 (
-        if exist "WebUI\package.json" (
-            echo [Info] Bundling WebUI assets with Vite...
-            pushd WebUI
-            call npm run build
-            popd
+    if "!IS_CLI_ONLY!"=="0" (
+        where npm >nul 2>nul
+        if not errorlevel 1 (
+            if exist "WebUI\package.json" (
+                echo [Info] Bundling WebUI assets with Vite...
+                pushd WebUI
+                call npm run build
+                popd
+            )
         )
     )
 )
 
 :: 6. Build Project with Parallel Multiprocessor Execution
 echo [Info] Building ABDAudioLab Release !BUILD_TARGET!...
-cmake --build build --config Release !BUILD_TARGET! --parallel
+cmake --build build --config Release !BUILD_TARGET! -- /v:m
 if %errorlevel% neq 0 (
     echo.
     echo ==============================================================================
@@ -204,21 +213,36 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
-:: 7. Ensure Worker and ReferenceSynth are alongside ABDAudioLab.exe / ABDAudioLab_Web.exe for portable/isolated execution (only when building app/all)
+:: 7. Ensure Worker, CLI, and ReferenceSynth are alongside ABDAudioLab.exe for portable/isolated execution (only when building app/cli/all)
 if "!IS_TEST_ONLY!"=="0" (
+    if exist "build\ABDAudioLab_Cli_artefacts\Release\ABDAudioLab_Cli.exe" (
+        if not exist "build\ABDAudioLab_artefacts\Release" mkdir "build\ABDAudioLab_artefacts\Release"
+        copy /y "build\ABDAudioLab_Cli_artefacts\Release\ABDAudioLab_Cli.exe" "build\ABDAudioLab_artefacts\Release\" >nul
+        echo [Info] Synced ABDAudioLab_Cli.exe to artefacts directory.
+    ) else if exist "build\Release\ABDAudioLab_Cli.exe" (
+        if not exist "build\ABDAudioLab_artefacts\Release" mkdir "build\ABDAudioLab_artefacts\Release"
+        copy /y "build\Release\ABDAudioLab_Cli.exe" "build\ABDAudioLab_artefacts\Release\" >nul
+        echo [Info] Synced ABDAudioLab_Cli.exe to artefacts directory.
+    )
     if exist "build\Release\ABDAudioLab_PluginWorker.exe" (
         if not exist "build\ABDAudioLab_artefacts\Release" mkdir "build\ABDAudioLab_artefacts\Release"
         copy /y "build\Release\ABDAudioLab_PluginWorker.exe" "build\ABDAudioLab_artefacts\Release\" >nul
-        if not exist "build\ABDAudioLab_Web_artefacts\Release" mkdir "build\ABDAudioLab_Web_artefacts\Release"
-        copy /y "build\Release\ABDAudioLab_PluginWorker.exe" "build\ABDAudioLab_Web_artefacts\Release\" >nul
         echo [Info] Synced ABDAudioLab_PluginWorker.exe to artefacts directory.
     )
     if exist "build\ReferenceSynth_artefacts\Release\VST3\ReferenceSynth.vst3" (
         if not exist "build\ABDAudioLab_artefacts\Release" mkdir "build\ABDAudioLab_artefacts\Release"
         xcopy /y /e /i /q "build\ReferenceSynth_artefacts\Release\VST3\ReferenceSynth.vst3" "build\ABDAudioLab_artefacts\Release\ReferenceSynth.vst3" >nul
-        if not exist "build\ABDAudioLab_Web_artefacts\Release" mkdir "build\ABDAudioLab_Web_artefacts\Release"
-        xcopy /y /e /i /q "build\ReferenceSynth_artefacts\Release\VST3\ReferenceSynth.vst3" "build\ABDAudioLab_Web_artefacts\Release\ReferenceSynth.vst3" >nul
         echo [Info] Synced ReferenceSynth.vst3 to artefacts directory.
+    )
+    if "!IS_CLI_ONLY!"=="0" (
+        if exist "WebUI\dist" (
+            if not exist "build\ABDAudioLab_artefacts\Release\dist" mkdir "build\ABDAudioLab_artefacts\Release\dist"
+            xcopy /y /e /i /q "WebUI\dist\*" "build\ABDAudioLab_artefacts\Release\dist\" >nul
+            if exist "WebUI\dist\assets" (
+                copy /y "WebUI\dist\assets\*" "build\ABDAudioLab_artefacts\Release\dist\" >nul
+            )
+            echo [Info] Synced WebUI dist assets alongside ABDAudioLab.exe.
+        )
     )
 )
 
@@ -226,8 +250,11 @@ echo ===========================================================================
 echo  Build Successful!
 if "!IS_TEST_ONLY!"=="1" (
     echo  Test executable ready: build\Release\ABDAudioLab_Tests.exe
+) else if "!IS_CLI_ONLY!"=="1" (
+    echo  CLI executable ready:  build\ABDAudioLab_artefacts\Release\ABDAudioLab_Cli.exe
 ) else (
-    echo  Executable output: build\ABDAudioLab_artefacts\Release\ABDAudioLab.exe
+    echo  Executable output:     build\ABDAudioLab_artefacts\Release\ABDAudioLab.exe
+    echo  CLI executable ready:  build\ABDAudioLab_artefacts\Release\ABDAudioLab_Cli.exe
 )
 echo ==============================================================================
 

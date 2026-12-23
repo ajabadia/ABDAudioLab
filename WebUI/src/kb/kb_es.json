@@ -1,0 +1,243 @@
+[
+  {
+    "id": "kb_connect_pedal",
+    "stage": 1,
+    "tags": ["hardware", "pedal", "guitarra", "cableado", "instrumento", "conectar", "conectar pedal", "device", "dispositivo", "target", "equipo"],
+    "triggerCodes": ["TARGET_SELECTED_PEDAL", "ANALOGUE_PEDAL"],
+    "title": "Cómo conectar un pedal de efectos a tu interfaz",
+    "whatItMeans": "Los pedales analógicos esperan nivel de instrumento (alta impedancia) y devuelven señal desbalanceada. Suelen trabajar con señales entre -20 dBu y 0 dBu.",
+    "howToFixSteps": [
+      "Conecta la Salida de Línea 1 (L) de tu tarjeta a la Entrada del pedal con un cable jack 1/4\" TS apantallado.",
+      "Conecta la Salida del pedal a la Entrada de Línea / Instrumento 1 de tu tarjeta con otro cable jack 1/4\" TS.",
+      "Alimenta el pedal con una fuente de 9V DC aislada para evitar zumbidos de masa.",
+      "Pulsa el pedal (footswitch) y comprueba que el LED indicador esté encendido."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnLockTarget", "label": "Confirmar Target" },
+      { "targetId": "#studioTopologyContainer", "label": "Topología de Estudio" }
+    ]
+  },
+  {
+    "id": "kb_connect_synth_midi",
+    "stage": 1,
+    "tags": ["sintetizador", "midi", "hardware", "cableado", "din", "usb", "conectar sinte", "device", "dispositivo", "target", "equipo", "teclado"],
+    "triggerCodes": ["TARGET_SELECTED_SYNTH", "AUTOMATED_MIDI_CC", "AUTOMATED_SYSEX"],
+    "title": "Cómo conectar un sintetizador hardware con MIDI",
+    "whatItMeans": "El profiler envía notas y automatización de parámetros por MIDI (SysEx / CC) y adquiere el audio generado por la entrada de la interfaz en sincronía estricta.",
+    "howToFixSteps": [
+      "Conecta el cable USB del sinte al PC (o cable DIN de 5 pines desde MIDI Out de la tarjeta hacia MIDI In del sinte).",
+      "Conecta la salida Main/Left del sintetizador a la Entrada 1 de tu interfaz con un cable jack 1/4\" TRS/TS.",
+      "Ajusta el volumen Master del sintetizador a un nivel nominal (alrededor del 75%).",
+      "Si vas a perfilar la respuesta del filtro o del oscilador, desactiva efectos internos de reverb y chorus."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnLockTarget", "label": "Confirmar Target" },
+      { "targetId": "navAudioMidiPill", "label": "Ajustes Audio y MIDI" }
+    ]
+  },
+  {
+    "id": "kb_connect_eurorack",
+    "stage": 1,
+    "tags": ["eurorack", "modular", "voltaje", "atenuacion", "cv", "gate", "conectar modular"],
+    "triggerCodes": ["TARGET_SELECTED_EURORACK", "MANUAL_EURORACK"],
+    "title": "Cómo medir un módulo Eurorack sin dañar tu tarjeta",
+    "whatItMeans": "Las señales Eurorack alcanzan voltajes de +/-5V o +/-10V pico a pico (hasta +20 dBu), muy superiores al nivel de línea estándar de estudio (+4 dBu / 1.23V).",
+    "howToFixSteps": [
+      "Usa un módulo atenuador o interfaz Eurorack-to-Line antes de entrar a la tarjeta de sonido.",
+      "Conecta la salida del módulo con cable minijack de 3.5mm a la entrada atenuada de tu interfaz.",
+      "Mantén la ganancia del previo de la tarjeta al mínimo (0 dB) y verifica que el LED no se ponga en rojo.",
+      "Asegúrate de que los raíles de alimentación de la caja Eurorack (+12V/-12V/5V) estén encendidos y estables."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnLockTarget", "label": "Confirmar Target" },
+      { "targetId": "#studioTopologyContainer", "label": "Topología de Estudio" }
+    ]
+  },
+  {
+    "id": "kb_vst3_profiling",
+    "stage": 1,
+    "tags": ["vst3", "plugin", "digital", "in-memory", "aislado", "worker", "device", "dispositivo", "target", "virtual"],
+    "triggerCodes": ["TARGET_SELECTED_VST3", "VIRTUAL_PLUGIN"],
+    "title": "Cómo se mide un plugin virtual VST3",
+    "whatItMeans": "Los plugins VST3 se ejecutan en memoria en un proceso secundario aislado (ABDAudioLab_PluginWorker.exe). No intervienen cables ni convertidores ADC/DAC.",
+    "howToFixSteps": [
+      "El profiler salta automáticamente la calibración de latencia de cable (Paso 2) porque la transferencia en RAM tiene retardo físico cero.",
+      "En el Paso 3, el test de preflight verifica que el plugin procese audio limpiamente sin colapsos de CPU ni desbordamiento de coma flotante (NaNs).",
+      "Puedes abrir la interfaz gráfica original del plugin con el botón 'Abrir GUI' para retocar sus potenciómetros."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnOpenPluginGui", "label": "Abrir GUI Plugin" },
+      { "targetId": "#btnLockTarget", "label": "Confirmar Target" }
+    ]
+  },
+  {
+    "id": "kb_calib_noise_floor",
+    "stage": 2,
+    "tags": ["calibracion", "ruido", "snr", "interfaz", "suelo de ruido", "previo"],
+    "triggerCodes": ["CALIB_NOISE_CHECK", "CALIB_NOISE_OK", "CALIB_NOISE_HIGH"],
+    "title": "Calibración 2A: Suelo de Ruido y cómo optimizarlo",
+    "whatItMeans": "Mide el nivel de ruido residual estático con las entradas de la tarjeta abiertas o conectadas sin señal activa. Determina el rango dinámico útil máximo medible.",
+    "howToFixSteps": [
+      "Un valor típico saludable para una interfaz de audio moderna es inferior a -65 dBFS (idealmente entre -75 dBFS y -95 dBFS).",
+      "Si el ruido supera los -50 dBFS, baja el potenciómetro de ganancia del previo de entrada.",
+      "Evita colocar cables de audio cerca de transformadores de corriente, monitores o regletas eléctricas.",
+      "Si escuchas un zumbido a 50 Hz / 60 Hz, conecta todos los equipos a la misma toma de tierra."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnStartNoiseCheck", "label": "Comprobar Ruido" },
+      { "targetId": "navAudioMidiPill", "label": "Configurar Audio" }
+    ]
+  },
+  {
+    "id": "kb_calib_loopback_latency",
+    "stage": 2,
+    "tags": ["calibracion", "loopback", "latencia", "direct-monitoring", "retardo", "dac", "adc"],
+    "triggerCodes": ["CALIB_LOOPBACK_SWEEP", "CALIB_LOOPBACK_OK", "CALIB_LOOPBACK_FAILED"],
+    "title": "Calibración 2B: Retardo Loopback y mitigación de Direct Monitoring",
+    "whatItMeans": "Mide el retardo ida y vuelta (DAC + ADC) y la curva de respuesta en frecuencia de tu propia interfaz con un cable directo entre salida y entrada.",
+    "howToFixSteps": [
+      "Conecta un cable jack balanceado o no balanceado de la Salida de Línea 1 a la Entrada 1 de tu interfaz.",
+      "Desactiva el botón 'Direct Monitor' o la mezcla de escucha directa en el panel de control de tu interfaz para evitar retroalimentación.",
+      "Pulsa 'Iniciar Barrido de Calibración' y espera a que el sistema detecte la latencia en muestras exactas.",
+      "Una vez guardado, este perfil compensa automáticamente cualquier desalineación temporal en las medidas del hardware."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnStartLoopbackSweep", "label": "Iniciar Barrido Loopback" },
+      { "targetId": "#btnSaveCalibProfile", "label": "Guardar Perfil" }
+    ]
+  },
+  {
+    "id": "kb_preflight_no_signal",
+    "stage": 3,
+    "tags": ["preflight", "sin-senal", "error", "cables", "continuidad", "silencio"],
+    "triggerCodes": ["PREFLIGHT_PING_FAIL_NOSIGNAL", "FAIL_NOSIGNAL"],
+    "title": "Diagnóstico: No se detecta señal en la prueba de Preflight",
+    "whatItMeans": "El tono de prueba (1 kHz) o la nota MIDI fue enviada, pero la entrada de la tarjeta solo registró silencio o ruido residual (< -55 dBFS).",
+    "howToFixSteps": [
+      "Comprueba que el cable de entrada está enchufado en el canal 1 (Left) de tu interfaz de audio.",
+      "Verifica que el equipo esté encendido y que el volumen de salida no esté al mínimo.",
+      "En pedales: asegúrate de que el bypass esté desactivado (efecto encendido).",
+      "En sintetizadores MIDI: comprueba que el canal MIDI coincida (canal 1 por defecto) y que responda al teclado virtual (Ctrl+K)."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnRunPreflightPing", "label": "Ejecutar Ping Preflight" },
+      { "targetId": "navVirtualKeyboardBtn", "label": "Teclado Virtual MIDI" }
+    ]
+  },
+  {
+    "id": "kb_preflight_clipping",
+    "stage": 3,
+    "tags": ["preflight", "clipping", "saturacion", "distorsion-adc", "ganancia"],
+    "triggerCodes": ["PREFLIGHT_PING_FAIL_CLIPPING", "FAIL_CLIPPING"],
+    "title": "Diagnóstico: La señal está saturando la entrada (Clipping)",
+    "whatItMeans": "El nivel de audio de retorno supera los -0.5 dBFS, provocando saturación digital dura en el conversor analógico a digital de tu tarjeta.",
+    "howToFixSteps": [
+      "Baja el mando de ganancia (Gain) del canal de entrada en tu interfaz de audio.",
+      "Si tu interfaz tiene un conmutador 'PAD' (-10 dB o -20 dB), actívalo.",
+      "Reduce el volumen de salida Master del sintetizador o pedal.",
+      "Repite la prueba con 'Enviar Tono de Prueba' hasta que el indicador se muestre en verde."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnRunPreflightPing", "label": "Reintentar Preflight" }
+    ]
+  },
+  {
+    "id": "kb_model_architectures",
+    "stage": 5,
+    "tags": ["modelos", "lut", "wiener-hammerstein", "nam", "rtneural", "grey-box", "exportar"],
+    "triggerCodes": ["MODEL_SELECTION", "EXPORT_READY"],
+    "title": "Arquitecturas de modelo acústico y criterios de selección",
+    "whatItMeans": "ABDAudioLab ofrece tres familias de modelos para exportar tu equipo a plugins o sintes virtuales con diferentes equilibrios entre fidelidad y consumo de CPU:",
+    "howToFixSteps": [
+      "Tablas LUT SIMD 2D: Cero consumo de CPU (< 1%), ideal para curvas de filtros analógicos (cutoff/resonancia) y saturaciones estáticas suaves.",
+      "Grey-Box Wiener-Hammerstein: Combina filtros IIR lineales con leyes físicas ajustadas (Nelder-Mead / V-Oct). Ideal para pedales de overdrive y previos.",
+      "Redes Neuronales (NAM / RTNeural): Redes WaveNet o LSTM para capturar no linealidades extremas (fuzz, distorsión pesada, amplificadores de válvulas)."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnExportCpp", "label": "Exportar C++20" },
+      { "targetId": "#btnExportNam", "label": "Exportar NAM" },
+      { "targetId": "#btnExportLut", "label": "Exportar LUT" }
+    ]
+  },
+  {
+    "id": "kb_esr_metrics",
+    "stage": 5,
+    "tags": ["metrologia", "esr", "correlacion", "rho", "enob", "tolerancias", "norma"],
+    "triggerCodes": ["MODEL_EVALUATED", "METROLOGY_REPORT"],
+    "title": "Interpretación del Error Cuadrático (ESR) y la Correlación Espectral (ρ)",
+    "whatItMeans": "Métricas cuantitativas objetivas que miden la exactitud del modelo simulado frente a la señal física original sobre conjuntos de prueba no vistos (holdout).",
+    "howToFixSteps": [
+      "ESR (Error-to-Signal Ratio en dB): Cuanto más negativo, más fiel es el modelo (-30 dB es excelente, -20 dB es bueno, > -12 dB indica desviación apreciable).",
+      "Correlación (ρ): Mide la similitud de la forma de onda espectral entre 0.0 y 1.0 (valores > 0.98 indican coincidencia tímbrica indistinguible).",
+      "ENOB (Bits Efectivos): Indica la resolución dinámica limpia del sistema de medida libre de ruido y distorsión espuria."
+    ],
+    "uiTargets": [
+      { "targetId": "#modelCard", "label": "Ficha del Modelo" },
+      { "targetId": "#btnOpenHtmlReport", "label": "Informe Metrológico" }
+    ]
+  },
+  {
+    "id": "kb_ab_comparator_tool",
+    "stage": 5,
+    "tags": ["comparador", "ab", "null-test", "diferencial", "ciegas", "forense", "escucha"],
+    "triggerCodes": ["TOOL_AB_COMPARATOR"],
+    "title": "Comparador A/B ciegas y análisis forense de diferencias",
+    "whatItMeans": "Herramienta analítica de doble escucha (A/B) con prueba a ciegas, prueba de cancelación de fase (Null-Test) y diagnóstico cuantitativo espectral y de envolvente.",
+    "howToFixSteps": [
+      "Abre Tools > Universal A/B Diff & Null-Test Comparator o usa el atajo de teclado Ctrl+Alt+A.",
+      "Carga la señal de referencia en A (audio del hardware o modelo) y la señal B a evaluar.",
+      "Pulsa 'Null-Test' para escuchar únicamente la señal de residuo y calcular el ESR empírico.",
+      "Pulsa 'Explicar Diferencias (Forense)' para obtener un desglose técnico objetivo de correlación espectral, desnivel y ataque."
+    ],
+    "uiTargets": [
+      { "targetId": "navAbCompareBtn", "label": "Abrir Comparador A/B" }
+    ]
+  },
+  {
+    "id": "kb_ai_settings_matrix",
+    "stage": 1,
+    "tags": ["ia", "ajustes", "ollama", "local", "cloud", "byok", "determinista", "politica"],
+    "triggerCodes": ["SETTINGS_AI_MATRIX"],
+    "title": "Configuración del Motor IA y Políticas Metrológicas",
+    "whatItMeans": "Define el grado de asistencia inteligente en el laboratorio. Por defecto, ABDAudioLab opera en modo 100% Determinista (cero inferencias externas en mediciones de audio).",
+    "howToFixSteps": [
+      "Abre Tools > Ajustes y Motor IA... o usa el atajo Ctrl+,.",
+      "Selecciona entre '100% Determinista (Sin IA)', 'IA Local (Ollama)' para asistencia privada sin conexión, o 'Cloud BYOK' para consultas ampliadas.",
+      "El indicador HUD en la barra superior refleja en tiempo real la política activa."
+    ],
+    "uiTargets": [
+      { "targetId": "navAiStatusPill", "label": "Ajustes de IA" }
+    ]
+  },
+  {
+    "id": "kb_mcp_tools",
+    "stage": 1,
+    "tags": ["mcp", "copilot", "herramientas", "tools", "json-rpc", "stdio", "audiolab_list_devices", "audiolab_measure", "audiolab_compare_audio", "desconectado"],
+    "triggerCodes": ["MCP_BRIDGE_READY", "MCP_TOOLS"],
+    "title": "Servidor MCP Nativo y Herramientas en Memoria en Copilot",
+    "whatItMeans": "ABDAudioLab expone 15 herramientas metrológicas MCP (audiolab_measure_*, audiolab_compare_audio, audiolab_render_vst3, audiolab_list_devices, audiolab_capture_hardware...) y 3 recursos documentales. En modo 100% Determinista (desconectado) Copilot solo responde con el manual integrado y no invoca herramientas automáticamente.",
+    "howToFixSteps": [
+      "Para que el Copilot del chat invoque las 15 herramientas MCP automáticamente, abre Ajustes de IA (Ctrl+,) y activa 'IA Local (Ollama)' o 'Cloud BYOK' en Guía Contextual.",
+      "Una vez activo el motor IA, pide en el chat acciones reales como: 'Lista los dispositivos con audiolab_list_devices' o 'Compara ref.wav y cand.wav con audiolab_compare_audio'.",
+      "Las herramientas con efecto en disco o hardware (audiolab_capture_hardware exige confirmHardwareCapture=true) siempre solicitan confirmación explícita.",
+      "Para clientes externos (Claude Desktop, Cursor, Antigravity), configura ABDAudioLab_Cli.exe con argumento --mcp (JSON-RPC 2.0 sobre stdio)."
+    ],
+    "uiTargets": [
+      { "targetId": "navAiStatusPill", "label": "Activar IA Local / BYOK" }
+    ]
+  },
+  {
+    "id": "kb_cli_vst3_headless",
+    "stage": 1,
+    "tags": ["cli", "ABDAudioLab_Cli", "vst3", "inspect", "audit", "render", "param", "headless", "compare"],
+    "triggerCodes": ["CLI_HEADLESS", "VST3_CLI"],
+    "title": "CLI Offline (ABDAudioLab_Cli) y Hosting VST3 por Parámetros",
+    "whatItMeans": "ABDAudioLab_Cli.exe ejecuta las mismas mediciones metrológicas, capturas hardware y hosting VST3 sin abrir ventana gráfica.",
+    "howToFixSteps": [
+      "Descubre el catálogo exacto de parámetros de un plugin con: ABDAudioLab_Cli vst3 inspect --plugin Ruta.vst3.",
+      "Renderiza o audita el plugin indicando parámetros por índice, id o título visible (0.0 a 1.0): --param cutoff=0.75 --param 0=0.5.",
+      "Compara audio hardware contra un VST3 al vuelo: ABDAudioLab_Cli compare --ref hw.wav --cand-vst3 Plugin.vst3 --midi-note 60 --align."
+    ],
+    "uiTargets": []
+  }
+]

@@ -22,9 +22,7 @@
 
 .soundid-modal-overlay.active,
 .modal-overlay.active,
-.modal-overlay.is-active,
-.abd-about-overlay.active,
-.abd-about-overlay.is-active {
+.modal-overlay.is-active {
   opacity: 1 !important;
   visibility: visible !important;
   pointer-events: auto !important;

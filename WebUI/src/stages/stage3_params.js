@@ -19,6 +19,7 @@ import {
   getCompatiblePresetsForTarget,
   getCompatibleCategoriesForTarget
 } from './stage3_data.js';
+import { t } from '../locales/i18nHelper.js';
 
 function getWizardArtImg(stepNumber) {
   const isLight = document.body.classList.contains('theme-light') || 
@@ -115,13 +116,13 @@ export function openTestConfigModal({
         <div class="test-config-modal-header">
           <div style="display:flex; align-items:center; gap:12px;">
             <span style="font-size:13px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; color:var(--color-text-main);">
-              ${isNewTest ? (isStandard ? '+ Add Standard Test Profile' : '+ Add Custom Test Profile') : 'Edit Test Configuration'}
+              ${isNewTest ? (isStandard ? t('audiolab.stage4Acquisition.wizard.titleAddStandard', '+ Add Standard Test Profile') : t('audiolab.stage4Acquisition.wizard.titleAddCustom', '+ Add Custom Test Profile')) : t('audiolab.stage4Acquisition.wizard.titleEditConfig', 'Edit Test Configuration')}
             </span>
             <span class="badge badge-accent badge-lg" style="font-family:var(--font-mono, monospace);">
               ${escapeHtml(config.testName)}
             </span>
           </div>
-          <button id="btnModalCloseConfig" type="button" class="btn btn-outline btn-circle btn-sm" title="Close dialog">✕</button>
+          <button id="btnModalCloseConfig" type="button" class="btn btn-outline btn-circle btn-sm" title="${t('audiolab.stage4Acquisition.wizard.btnCancel', 'Cancel')}">✕</button>
         </div>
 
         <!-- SONARWORKS-STYLE SUB-STEPPER BAR -->
@@ -129,25 +130,25 @@ export function openTestConfigModal({
           <div class="stage3-wizard-stepper">
             <div class="wizard-step ${currentStep === 1 ? 'active' : (currentStep > 1 ? 'completed' : '')}" data-step="1">
               <span class="wizard-step-dot"></span>
-              <span class="wizard-step-label">Preset Configurations</span>
+              <span class="wizard-step-label">${t('audiolab.stage4Acquisition.wizard.step1Label', 'Preset Configurations')}</span>
             </div>
             <div class="wizard-step-line ${currentStep > 1 ? 'completed' : ''}"></div>
 
             <div class="wizard-step ${currentStep === 2 ? 'active' : (currentStep > 2 ? 'completed' : '')}" data-step="2">
               <span class="wizard-step-dot"></span>
-              <span class="wizard-step-label">Signal Burst &amp; Capture</span>
+              <span class="wizard-step-label">${t('audiolab.stage4Acquisition.wizard.step2Label', 'Signal Burst &amp; Capture')}</span>
             </div>
             <div class="wizard-step-line ${currentStep > 2 ? 'completed' : ''}"></div>
 
             <div class="wizard-step ${currentStep === 3 ? 'active' : (currentStep > 3 ? 'completed' : '')}" data-step="3">
               <span class="wizard-step-dot"></span>
-              <span class="wizard-step-label">Matrix Resolution</span>
+              <span class="wizard-step-label">${t('audiolab.stage4Acquisition.wizard.step3Label', 'Matrix Resolution')}</span>
             </div>
             <div class="wizard-step-line ${currentStep > 3 ? 'completed' : ''}"></div>
 
             <div class="wizard-step ${currentStep === 4 ? 'active' : ''}" data-step="4">
               <span class="wizard-step-dot"></span>
-              <span class="wizard-step-label">Plan Estimate</span>
+              <span class="wizard-step-label">${t('audiolab.stage4Acquisition.wizard.step4Label', 'Plan Estimate')}</span>
             </div>
           </div>
         </div>
@@ -161,21 +162,21 @@ export function openTestConfigModal({
         <div class="test-config-modal-footer">
           <div>
             <button id="btnModalCancel" type="button" class="btn btn-outline stage3-nav-btn">
-              Cancel
+              ${t('audiolab.stage4Acquisition.wizard.btnCancel', 'Cancel')}
             </button>
           </div>
           <div class="stage3-wizard-footer-right">
             <button id="btnWizardBack" type="button" class="btn btn-outline stage3-nav-btn" ${currentStep === 1 ? 'disabled' : ''} style="min-width:100px;">
-              Back
+              ${t('audiolab.stage4Acquisition.wizard.btnBack', 'Back')}
             </button>
 
             ${currentStep < 4 ? `
               <button id="btnWizardNext" type="button" class="btn btn-primary stage3-nav-btn" ${(currentStep === 3 && estimate.exceedsLimit) ? 'disabled style="min-width:120px; opacity:0.45; cursor:not-allowed;" title="Total combinations exceed limit of 64"' : 'style="min-width:120px;"'}>
-                Next &rarr;
+                ${t('audiolab.stage4Acquisition.wizard.btnNext', 'Next →')}
               </button>
             ` : `
               <button id="btnWizardApply" type="button" class="btn btn-primary stage3-nav-btn" ${estimate.exceedsLimit ? 'disabled style="min-width:210px; opacity:0.45; cursor:not-allowed;" title="Total combinations exceed limit of 64"' : 'style="min-width:210px;"'}>
-                Add to Session Plan &rarr;
+                ${t('audiolab.stage4Acquisition.wizard.btnApply', 'Add to Session Plan →')}
               </button>
             `}
           </div>
@@ -200,21 +201,21 @@ export function openTestConfigModal({
               <div style="display:flex; align-items:center; gap:10px;">
                 <span class="badge badge-accent badge-square">1</span>
                 <div>
-                  <span class="stage3-section-title">PRESET CONFIGURATIONS (QUICK SETUP)</span>
-                  <span class="stage3-section-sub">${showAllPresets ? 'All Available Presets' : 'Filtered for Target Hardware'}</span>
+                  <span class="stage3-section-title">${t('audiolab.stage4Acquisition.wizard.section1Title', 'PRESET CONFIGURATIONS (QUICK SETUP)')}</span>
+                  <span class="stage3-section-sub">${showAllPresets ? t('audiolab.stage4Acquisition.wizard.section1SubAll', 'All Available Presets') : t('audiolab.stage4Acquisition.wizard.section1SubFiltered', 'Filtered for Target Hardware')}</span>
                 </div>
               </div>
               <label style="font-size:11px; font-weight:600; color:var(--color-text-dim); display:flex; align-items:center; gap:6px; cursor:pointer;">
                 <input type="checkbox" id="chkShowAllPresets" ${showAllPresets ? 'checked' : ''} style="cursor:pointer;" />
-                Show All Presets
+                ${t('audiolab.stage4Acquisition.wizard.chkShowAll', 'Show All Presets')}
               </label>
             </div>
 
             <!-- Master Preset Selector -->
             <div>
               <select id="selPresetQuick" class="abd-select form-control" style="width:100%; height:38px; min-height:38px; text-align:left; background:var(--color-panel-surface-elevated); color:var(--color-text-main); font-weight:600; font-size:12px; padding:6px 12px; border:1px solid var(--color-panel-border); border-radius:var(--radius-md, 6px); line-height:normal; box-sizing:border-box;">
-                <optgroup label="Blank / Custom Setup">
-                  <option value="blank_scratch" ${config.controls.length === 0 ? 'selected' : ''}>[BLANK] Blank Matrix (Start from Scratch - 0 Parameters)</option>
+                <optgroup label="${t('audiolab.stage4Acquisition.wizard.optBlankMatrix', '[BLANK] Blank Matrix (Start from Scratch - 0 Parameters)')}">
+                  <option value="blank_scratch" ${config.controls.length === 0 ? 'selected' : ''}>${t('audiolab.stage4Acquisition.wizard.optBlankMatrix', '[BLANK] Blank Matrix (Start from Scratch - 0 Parameters)')}</option>
                 </optgroup>
                 ${activeCategories.map(cat => {
                   const presets = activePresets.filter(p => p.category === cat.id);
@@ -237,12 +238,12 @@ export function openTestConfigModal({
 
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-top:4px;">
               <div>
-                <label style="font-size:10px; font-weight:700; color:var(--color-text-dim); display:block; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.5px;">Test Name:</label>
+                <label style="font-size:10px; font-weight:700; color:var(--color-text-dim); display:block; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.5px;">${t('audiolab.stage4Acquisition.wizard.testNameLabel', 'Test Name:')}</label>
                 <input id="txtTestName" type="text" value="${escapeHtml(config.testName || 'Custom Hardware Test')}" style="width:100%; padding:8px 12px; background:var(--color-bg-base); border:1px solid var(--color-panel-border); border-radius:var(--radius-md); font-size:12px; font-weight:600; color:var(--color-text-main); box-sizing:border-box;" />
               </div>
 
               <div>
-                <label style="font-size:10px; font-weight:700; color:var(--color-text-dim); display:block; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.5px;">Stimulus Type:</label>
+                <label style="font-size:10px; font-weight:700; color:var(--color-text-dim); display:block; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.5px;">${t('audiolab.stage4Acquisition.wizard.stimulusTypeLabel', 'Stimulus Type:')}</label>
                 <select id="selStimulusType" style="width:100%; padding:8px 12px; background:var(--color-bg-base); border:1px solid var(--color-panel-border); border-radius:var(--radius-md); font-size:12px; font-weight:600; color:var(--color-text-main); box-sizing:border-box;">
                   ${STIMULUS_TYPES.map(s => `
                     <option value="${s.id}" ${s.id === config.stimulusType ? 'selected' : ''}>${s.label}</option>
@@ -260,8 +261,8 @@ export function openTestConfigModal({
             <img src="${getWizardArtImg(1)}" alt="Preset Typology &amp; Excitation" class="wizard-art-img-full" onerror="this.src='wizard/art1_white.webp'" />
             <div class="wizard-art-gradient-overlay"></div>
             <div class="wizard-art-content-bottom">
-              <div class="wizard-art-title">Preset Typology &amp; Excitation</div>
-              <div class="wizard-art-sub">Calibrated stepped rotary sweep for high-SNR transfer function acquisition.</div>
+              <div class="wizard-art-title">${t('audiolab.stage4Acquisition.wizard.art1Title', 'Preset Typology &amp; Excitation')}</div>
+              <div class="wizard-art-sub">${t('audiolab.stage4Acquisition.wizard.art1Sub', 'Calibrated stepped rotary sweep for high-SNR transfer function acquisition.')}</div>
             </div>
           </div>
         </div>
@@ -276,14 +277,14 @@ export function openTestConfigModal({
             <div style="display:flex; align-items:center; gap:10px;">
               <span class="badge badge-accent badge-square">2</span>
               <div>
-                <span class="stage3-section-title">SIGNAL BURST DURATION &amp; CAPTURE MODE</span>
-                <span class="stage3-section-sub">Excitation window duration and auto-tail threshold</span>
+                <span class="stage3-section-title">${t('audiolab.stage4Acquisition.wizard.section2Title', 'SIGNAL BURST DURATION &amp; CAPTURE MODE')}</span>
+                <span class="stage3-section-sub">${t('audiolab.stage4Acquisition.wizard.section2Sub', 'Excitation window duration and auto-tail threshold')}</span>
               </div>
             </div>
 
             <div style="display:grid; grid-template-columns: 1fr auto; gap:16px; align-items:flex-end;">
               <div>
-                <label style="font-size:10px; font-weight:700; color:var(--color-text-dim); display:block; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.5px;">Excitation Profile:</label>
+                <label style="font-size:10px; font-weight:700; color:var(--color-text-dim); display:block; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.5px;">${t('audiolab.stage4Acquisition.wizard.durationProfileLabel', 'Excitation Profile:')}</label>
                 <select id="selDurationPreset" style="width:100%; padding:8px 12px; background:var(--color-bg-base); border:1px solid var(--color-panel-border); border-radius:var(--radius-md); font-size:12px; font-weight:600; color:var(--color-text-main); box-sizing:border-box;">
                   ${(() => {
                     const isPresetMatch = DURATION_PRESETS.some(d => d.val !== 'custom' && Math.abs(d.val - config.burstDurationSec) < 0.01);
@@ -296,7 +297,7 @@ export function openTestConfigModal({
               </div>
 
               <div>
-                <label style="font-size:10px; font-weight:700; color:var(--color-text-dim); display:block; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.5px;">Custom Time:</label>
+                <label style="font-size:10px; font-weight:700; color:var(--color-text-dim); display:block; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.5px;">${t('audiolab.stage4Acquisition.wizard.customTimeLabel', 'Custom Time:')}</label>
                 <div style="display:flex; align-items:center; gap:6px;">
                   ${(() => {
                     const isCustom = !DURATION_PRESETS.some(d => d.val !== 'custom' && Math.abs(d.val - config.burstDurationSec) < 0.01);
@@ -310,7 +311,7 @@ export function openTestConfigModal({
             <div style="display:flex; align-items:center; gap:10px; padding:12px 14px; background:var(--color-panel-surface-elevated); border:1px solid var(--color-panel-border-dim); border-radius:var(--radius-md); margin-top:8px;">
               <input type="checkbox" id="chkAdaptiveTail" ${config.captureMode === 'ADAPTIVE_ENVELOPE' ? 'checked' : ''} style="cursor:pointer;" />
               <label for="chkAdaptiveTail" style="font-size:11.5px; font-weight:600; color:var(--color-text-main); cursor:pointer;">
-                Adaptive Auto-Tail Silence Cutoff (for ADSR / Reverb) &mdash; <span style="font-weight:400; color:var(--color-text-dim);">cuts capture when envelope drops below -60 dBFS</span>
+                ${t('audiolab.stage4Acquisition.wizard.chkAdaptiveTail', 'Adaptive Auto-Tail Silence Cutoff (for ADSR / Reverb)')} &mdash; <span style="font-weight:400; color:var(--color-text-dim);">${t('audiolab.stage4Acquisition.wizard.chkAdaptiveTailSub', 'cuts capture when envelope drops below -60 dBFS')}</span>
               </label>
             </div>
           </div>
@@ -320,8 +321,8 @@ export function openTestConfigModal({
             <img src="${getWizardArtImg(2)}" alt="Acoustic Burst &amp; Time Windowing" class="wizard-art-img-full" onerror="this.src='wizard/art2_white.webp'" />
             <div class="wizard-art-gradient-overlay"></div>
             <div class="wizard-art-content-bottom">
-              <div class="wizard-art-title">Acoustic Burst &amp; Time Windowing</div>
-              <div class="wizard-art-sub">${config.burstDurationSec.toFixed(2)}s excitation window with auto-tail acoustic gating.</div>
+              <div class="wizard-art-title">${t('audiolab.stage4Acquisition.wizard.art2Title', 'Acoustic Burst &amp; Time Windowing')}</div>
+              <div class="wizard-art-sub">${t('audiolab.stage4Acquisition.wizard.art2Sub', '{sec}s excitation window with auto-tail acoustic gating.').replace('{sec}', config.burstDurationSec.toFixed(2))}</div>
             </div>
           </div>
         </div>
@@ -337,34 +338,33 @@ export function openTestConfigModal({
               <div style="display:flex; align-items:center; gap:10px;">
                 <span class="badge badge-accent badge-square">3</span>
                 <div>
-                  <span class="stage3-section-title">MEASUREMENT MATRIX RESOLUTION (SET STEPS PER CONTROL)</span>
-                  <span class="stage3-section-sub">Step resolution per control widget &amp; hardware/plugin protocol binding</span>
+                  <span class="stage3-section-title">${t('audiolab.stage4Acquisition.wizard.section3Title', 'MEASUREMENT MATRIX RESOLUTION (SET STEPS PER CONTROL)')}</span>
+                  <span class="stage3-section-sub">${t('audiolab.stage4Acquisition.wizard.section3Sub', 'Step resolution per control widget &amp; hardware/plugin protocol binding')}</span>
                 </div>
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
                 <button id="btnClearMatrixControls" type="button" class="btn btn-outline btn-sm" style="color:var(--color-text-dim);" title="Clear all parameters to start completely blank">
-                  🗑 Clear All (Blank)
+                  ${t('audiolab.stage4Acquisition.wizard.btnClearBlank', '🗑 Clear All (Blank)')}
                 </button>
                 <button id="btnAddParamRow" type="button" class="btn btn-accent btn-sm">
-                  + Add Parameter
+                  ${t('audiolab.stage4Acquisition.wizard.btnAddParam', '+ Add Parameter')}
                 </button>
               </div>
             </div>
 
             <div style="border:1px solid var(--color-panel-border); border-radius:var(--radius-md); overflow:hidden; background:var(--color-bg-base);">
               <div style="display:grid; grid-template-columns: 28px 1fr auto minmax(150px, 215px) 32px; background:var(--color-panel-surface-elevated); padding:8px 12px; font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.5px; border-bottom:1px solid var(--color-panel-border); gap:8px; align-items:center;">
-                <span>Icon</span>
-                <span>Parameter</span>
-                <span>Binding</span>
-                <span>Step Resolution</span>
-                <span style="text-align:right;">Adv.</span>
+                <span>${t('audiolab.stage4Acquisition.wizard.colIcon', 'Icon')}</span>
+                <span>${t('audiolab.stage4Acquisition.wizard.colParam', 'Parameter')}</span>
+                <span>${t('audiolab.stage4Acquisition.wizard.colBinding', 'Binding')}</span>
+                <span>${t('audiolab.stage4Acquisition.wizard.colSteps', 'Step Resolution')}</span>
+                <span style="text-align:right;">${t('audiolab.stage4Acquisition.wizard.colAdv', 'Adv.')}</span>
               </div>
 
               <div id="matrixTableRows">
                 ${config.controls.length === 0 ? `
                   <div style="padding:32px 16px; text-align:center; color:var(--color-text-dim); font-size:12px;">
-                    Parameter matrix is blank (0 states).<br />
-                    Click <strong>+ Add Parameter</strong> to bind a ${targetInfo?.isPlugin ? 'VST3 parameter' : 'MIDI CC / NRPN'} or manual control.
+                    ${t('audiolab.stage4Acquisition.wizard.matrixBlankDesc', 'Parameter matrix is blank (0 states).<br />Click <strong>+ Add Parameter</strong> to bind a manual control, MIDI CC or VST3.')}
                   </div>
                 ` : config.controls.map((ctrl, idx) => renderControlRow(ctrl, idx)).join('')}
               </div>
@@ -374,19 +374,19 @@ export function openTestConfigModal({
             <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 14px; background:${estimate.exceedsLimit ? 'rgba(255, 77, 77, 0.12)' : 'var(--color-panel-surface-elevated)'}; border:1px solid ${estimate.exceedsLimit ? 'var(--color-danger, #ff5252)' : 'var(--color-panel-border)'}; border-radius:var(--radius-md); margin-top:8px;">
               <div>
                 <div style="display:flex; align-items:center; gap:8px; margin-bottom:3px;">
-                  <span class="badge ${estimate.exceedsLimit ? 'badge-danger' : 'badge-accent'} badge-sm">${estimate.exceedsLimit ? 'LÍMITE EXCEDIDO' : 'PLAN ESTIMATE'}</span>
+                  <span class="badge ${estimate.exceedsLimit ? 'badge-danger' : 'badge-accent'} badge-sm">${estimate.exceedsLimit ? t('audiolab.stage4Acquisition.wizard.limitExceededBadge', 'LÍMITE EXCEDIDO') : t('audiolab.stage4Acquisition.wizard.planEstimateBadge', 'PLAN ESTIMATE')}</span>
                   <span style="font-size:11.5px; font-weight:700; color:${estimate.exceedsLimit ? 'var(--color-danger, #ff5252)' : 'var(--color-text-main)'}; font-family:var(--font-mono, monospace);">
-                    ${estimate.states} measurement states (${estimate.formula})
+                    ${t('audiolab.stage4Acquisition.wizard.planEstimateDesc', '{states} measurement states ({formula})').replace('{states}', estimate.states).replace('{formula}', estimate.formula)}
                   </span>
                 </div>
                 <div style="font-size:10.5px; font-weight:600; color:${estimate.exceedsLimit ? 'var(--color-danger, #ff5252)' : (estimate.isManual ? 'var(--color-warning)' : 'var(--color-accent)')};">
                   ${estimate.exceedsLimit 
-                    ? `⚠️ El límite máximo soportado es de ${estimate.maxLimit} combinaciones por perfil (${estimate.states} calculadas). Reduce la resolución de pasos por control (ej. 8 × 8 = 64).` 
-                    : (estimate.isManual ? `✓ Manual profiling • ${estimate.states + config.controls.length} control adjustments` : '✓ Fully automated profiling. No manual adjustments required.')}
+                    ? t('audiolab.stage4Acquisition.wizard.planLimitWarning', '⚠️ El límite máximo soportado es de {max} combinaciones por perfil ({states} calculadas).').replace('{max}', estimate.maxLimit).replace('{states}', estimate.states) 
+                    : (estimate.isManual ? t('audiolab.stage4Acquisition.wizard.planManualDesc', '✓ Manual profiling • {adjustments} control adjustments').replace('{adjustments}', estimate.states + config.controls.length) : t('audiolab.stage4Acquisition.wizard.planAutoDesc', '✓ Fully automated profiling. No manual adjustments required.'))}
                 </div>
               </div>
               <div style="text-align:right;">
-                <span style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; display:block;">Estimated Time:</span>
+                <span style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; display:block;">${t('audiolab.stage4Acquisition.wizard.estimatedTimeLabel', 'Estimated Time:')}</span>
                 <span style="font-size:12.5px; font-weight:800; color:${estimate.exceedsLimit ? 'var(--color-danger, #ff5252)' : 'var(--color-accent)'}; font-family:var(--font-mono, monospace);">~${estimate.durationStr}</span>
               </div>
             </div>
@@ -397,8 +397,8 @@ export function openTestConfigModal({
             <img src="${getWizardArtImg(3)}" alt="Multidimensional Parameter Grid" class="wizard-art-img-full" onerror="this.src='wizard/art3_white.webp'" />
             <div class="wizard-art-gradient-overlay"></div>
             <div class="wizard-art-content-bottom">
-              <div class="wizard-art-title">Multidimensional Parameter Grid</div>
-              <div class="wizard-art-sub">${estimate.states} discrete physical measurement points across ${config.controls.length} controls (${estimate.formula}).</div>
+              <div class="wizard-art-title">${t('audiolab.stage4Acquisition.wizard.art3Title', 'Multidimensional Parameter Grid')}</div>
+              <div class="wizard-art-sub">${t('audiolab.stage4Acquisition.wizard.art3Sub', '{states} discrete physical measurement points across {controls} controls ({formula}).').replace('{states}', estimate.states).replace('{controls}', config.controls.length).replace('{formula}', estimate.formula)}</div>
             </div>
           </div>
         </div>
@@ -413,43 +413,43 @@ export function openTestConfigModal({
           <div style="display:flex; align-items:center; gap:10px;">
             <span class="badge badge-accent badge-square">4</span>
             <div>
-              <span class="stage3-section-title">PLAN ESTIMATION &amp; EXECUTION REVIEW</span>
-              <span class="stage3-section-sub">Verify states, estimated duration, and acquisition mode</span>
+              <span class="stage3-section-title">${t('audiolab.stage4Acquisition.wizard.section4Title', 'PLAN ESTIMATION &amp; EXECUTION REVIEW')}</span>
+              <span class="stage3-section-sub">${t('audiolab.stage4Acquisition.wizard.section4Sub', 'Verify states, estimated duration, and acquisition mode')}</span>
             </div>
           </div>
 
           <div style="display:flex; flex-direction:column; gap:10px; margin-top:8px;">
             <div style="padding:12px 14px; border-radius:var(--radius-md); background:var(--color-panel-surface-elevated); border:1px solid var(--color-panel-border); display:flex; justify-content:space-between; align-items:center;">
               <div>
-                <strong style="font-size:12px; color:var(--color-text-main); display:block;">Target &amp; Typology</strong>
+                <strong style="font-size:12px; color:var(--color-text-main); display:block;">${t('audiolab.stage4Acquisition.wizard.lblTargetTypology', 'Target &amp; Typology')}</strong>
                 <span style="font-size:11px; color:var(--color-text-dim);">${escapeHtml(config.testName)} &bull; ${config.typologyId || 'Generic'}</span>
               </div>
-              <span class="badge badge-success badge-xs">VERIFIED</span>
+              <span class="badge badge-success badge-xs">${t('audiolab.stage4Acquisition.wizard.badgeVerified', 'VERIFIED')}</span>
             </div>
 
             <div style="padding:12px 14px; border-radius:var(--radius-md); background:var(--color-panel-surface-elevated); border:1px solid var(--color-panel-border); display:flex; justify-content:space-between; align-items:center;">
               <div>
-                <strong style="font-size:12px; color:var(--color-text-main); display:block;">Excitation Stimulus &amp; Duration</strong>
+                <strong style="font-size:12px; color:var(--color-text-main); display:block;">${t('audiolab.stage4Acquisition.wizard.lblStimulusDuration', 'Excitation Stimulus &amp; Duration')}</strong>
                 <span style="font-size:11px; color:var(--color-text-dim);">${config.burstDurationSec.toFixed(2)} sec / point &bull; ${(STIMULUS_TYPES.find(s => s.id === config.stimulusType) || STIMULUS_TYPES[0]).label}</span>
               </div>
-              <span class="badge badge-info badge-xs">${config.captureMode === 'ADAPTIVE_ENVELOPE' ? 'ADAPTIVE' : 'FIXED'}</span>
+              <span class="badge badge-info badge-xs">${config.captureMode === 'ADAPTIVE_ENVELOPE' ? t('audiolab.stage4Acquisition.wizard.badgeAdaptive', 'ADAPTIVE') : t('audiolab.stage4Acquisition.wizard.badgeFixed', 'FIXED')}</span>
             </div>
 
             ${estimate.exceedsLimit ? `
               <div style="padding:12px 14px; border-radius:var(--radius-md); background:rgba(255, 77, 77, 0.12); border:1px solid var(--color-danger, #ff5252); display:flex; align-items:center; gap:10px;">
                 <span style="font-size:16px;">⚠️</span>
                 <div style="font-size:11.5px; color:var(--color-danger, #ff5252); font-weight:600;">
-                  No es posible añadir a la cola: se han superado las ${estimate.maxLimit} combinaciones máximas (${estimate.states} calculadas). Vuelve al paso 3 para reducir la resolución de los controles.
+                  ${t('audiolab.stage4Acquisition.wizard.planLimitWarning', '⚠️ El límite máximo soportado es de {max} combinaciones por perfil ({states} calculadas).').replace('{max}', estimate.maxLimit).replace('{states}', estimate.states)}
                 </div>
               </div>
             ` : ''}
 
             <div style="padding:12px 14px; border-radius:var(--radius-md); background:var(--color-panel-surface-elevated); border:1px solid var(--color-panel-border); display:flex; justify-content:space-between; align-items:center;">
               <div>
-                <strong style="font-size:12px; color:var(--color-text-main); display:block;">Matrix Permutations</strong>
+                <strong style="font-size:12px; color:var(--color-text-main); display:block;">${t('audiolab.stage4Acquisition.wizard.lblPermutations', 'Matrix Permutations')}</strong>
                 <span style="font-size:11px; color:var(--color-text-dim);">${estimate.states} states across ${config.controls.length} controls</span>
               </div>
-              <span class="badge ${estimate.exceedsLimit ? 'badge-danger' : 'badge-warning'} badge-xs">${estimate.exceedsLimit ? 'EXCEEDED' : (estimate.isManual ? 'MANUAL' : 'AUTOMATED')}</span>
+              <span class="badge ${estimate.exceedsLimit ? 'badge-danger' : 'badge-warning'} badge-xs">${estimate.exceedsLimit ? t('audiolab.stage4Acquisition.wizard.badgeExceeded', 'EXCEEDED') : (estimate.isManual ? t('audiolab.stage4Acquisition.wizard.badgeManual', 'MANUAL') : t('audiolab.stage4Acquisition.wizard.badgeAuto', 'AUTOMATED'))}</span>
             </div>
           </div>
         </div>
@@ -460,13 +460,13 @@ export function openTestConfigModal({
           <div class="wizard-art-gradient-overlay"></div>
           <div class="wizard-art-content-bottom">
             <div style="font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; color:var(--color-accent); margin-bottom:2px;">
-              Total Estimated Time
+              ${t('audiolab.stage4Acquisition.wizard.art4TotalTime', 'Total Estimated Time')}
             </div>
             <div style="font-size:24px; font-weight:800; color:var(--color-accent); font-family:var(--font-mono, monospace); margin-bottom:2px;">
               ~${estimate.durationStr}
             </div>
-            <div class="wizard-art-title">${estimate.states} measurement states</div>
-            <div class="wizard-art-sub">${estimate.isManual ? 'Manual operator adjustment required during testing' : 'Fully automated continuous acquisition'}</div>
+            <div class="wizard-art-title">${t('audiolab.stage4Acquisition.wizard.art4States', '{states} measurement states').replace('{states}', estimate.states)}</div>
+            <div class="wizard-art-sub">${estimate.isManual ? t('audiolab.stage4Acquisition.wizard.art4ManualNote', 'Manual operator adjustment required during testing') : t('audiolab.stage4Acquisition.wizard.art4AutoNote', 'Fully automated continuous acquisition')}</div>
           </div>
         </div>
       </div>

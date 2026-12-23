@@ -6,46 +6,121 @@
  */
 
 #include "AudioLabWebComponent.h"
-#include "../AppTheme.h"
-#include "../SoundIdTheme.h"
-#include "../NativeTitleBarDwm.h"
-#include "../NativeCalibrationPanel.h"
+#include <WebView2Bridge/WebView2UserDataFolder.h>
+
+#ifndef ABDAUDIOLAB_EMBEDDED_WEBUI
+#define ABDAUDIOLAB_EMBEDDED_WEBUI 0
+#endif
+#if ABDAUDIOLAB_EMBEDDED_WEBUI
+#include <AudioLabWebUIAssets.h>
+#endif
 #include "../../audio/LabAudioEngine.h"
-#include "../../core/plugins/PluginHostManager.h"
-#include "../plugins/PluginWindowController.h"
-#include "../plugins/PluginScanDirectoriesModal.h"
+#include "../../cli/AudioLabCliRunner.h"
+#include "../../core/HardwareContractRegistry.h"
 #include "../../core/LabDataDirectories.h"
 #include "../../core/LabResourcePaths.h"
-#include "../../core/HardwareContractRegistry.h"
 #include "../../core/SessionSerializer.h"
-#include "../ScopeWebFloatingWindow.h"
-#include "../MeasurementFloatingWindow.h"
-#include "../measurement/MeasurementViewerPanel.h"
-#include "../measurement/MeasurementComparisonPanel.h"
+#include "../../core/plugins/PluginHostManager.h"
 #include "../../export/ReportExportService.h"
 #include "../../math/PreflightPingProbe.h"
 #include "../../math/UniversalABComparatorEngine.h"
+#include "../AppTheme.h"
+#include "../MeasurementFloatingWindow.h"
+#include "../NativeCalibrationPanel.h"
+#include "../NativeTitleBarDwm.h"
+#include "../ScopeWebFloatingWindow.h"
+#include "../SoundIdTheme.h"
+#include "../measurement/MeasurementComparisonPanel.h"
+#include "../measurement/MeasurementViewerPanel.h"
+#include "../plugins/PluginScanDirectoriesModal.h"
+#include "../plugins/PluginWindowController.h"
+#include "AudioAnalytics/DspMetrologicalProbes.h"
+#include "AudioComparator/AudioABComparator.h"
+#include <chrono>
+#include <cmath>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_core/juce_core.h>
 #include <nlohmann/json.hpp>
-#include <cmath>
+#include <thread>
 
 namespace abdaudiolab::gui::web
 {
 
 namespace
 {
+juce::File resolveSharedModelStoreScript()
+{
+    auto repoRes = core::resolveRepoRoot();
+    if (repoRes.isResolved)
+    {
+        auto candidate = repoRes.root.getParentDirectory()
+                             .getChildFile("ABDShared")
+                             .getChildFile("Code")
+                             .getChildFile("AiCore")
+                             .getChildFile("abd_model_store.py");
+        if (candidate.existsAsFile())
+            return candidate;
+    }
+
+    auto appDir = juce::File::getSpecialLocation(juce::File::currentApplicationFile).getParentDirectory();
+    for (int i = 0; i < 6; ++i)
+    {
+        auto candidate = appDir.getChildFile("ABDShared/Code/AiCore/abd_model_store.py");
+        if (candidate.existsAsFile())
+            return candidate;
+        auto parent = appDir.getParentDirectory();
+        if (parent == appDir)
+            break;
+        appDir = parent;
+    }
+
+    auto cwd = juce::File::getCurrentWorkingDirectory();
+    for (int i = 0; i < 4; ++i)
+    {
+        auto candidate = cwd.getChildFile("ABDShared/Code/AiCore/abd_model_store.py");
+        if (candidate.existsAsFile())
+            return candidate;
+        auto parent = cwd.getParentDirectory();
+        if (parent == cwd)
+            break;
+        cwd = parent;
+    }
+
+    return {};
+}
+
+juce::var parseStoreJsonPayload(const juce::String& rawOutput, const juce::String& reqId)
+{
+    auto parsed = juce::JSON::parse(rawOutput.trim());
+    if (!parsed.isObject())
+    {
+        juce::DynamicObject::Ptr err = new juce::DynamicObject();
+        err->setProperty("ok", false);
+        err->setProperty("error", rawOutput.trim().isNotEmpty()
+                                      ? rawOutput.trim()
+                                      : juce::String("Respuesta vacia o invalida de abd_model_store.py"));
+        if (reqId.isNotEmpty())
+            err->setProperty("reqId", reqId);
+        return juce::var(err.get());
+    }
+    if (reqId.isNotEmpty())
+    {
+        if (auto* obj = parsed.getDynamicObject())
+            obj->setProperty("reqId", reqId);
+    }
+    return parsed;
+}
 juce::var serializeAudioDevice(audio::LabAudioEngine* engine)
 {
     auto* obj = new juce::DynamicObject();
     if (engine == nullptr)
         return juce::var(obj);
 
-    auto& dm = engine->getDeviceManager();
-    auto* dev = dm.getCurrentAudioDevice();
-    bool audioInOk = false;
-    juce::String audioInName = "None / Disconnected";
-    bool audioOutOk = false;
+    auto& dm                  = engine->getDeviceManager();
+    auto* dev                 = dm.getCurrentAudioDevice();
+    bool audioInOk            = false;
+    juce::String audioInName  = "None / Disconnected";
+    bool audioOutOk           = false;
     juce::String audioOutName = "None / Disconnected";
 
     if (dev != nullptr)
@@ -58,8 +133,8 @@ juce::var serializeAudioDevice(audio::LabAudioEngine* engine)
         obj->setProperty("outputLatency", dev->getOutputLatencyInSamples());
 
         const auto inChans = dev->getActiveInputChannels();
-        const int numIn = inChans.countNumberOfSetBits();
-        audioInOk = (numIn > 0);
+        const int numIn    = inChans.countNumberOfSetBits();
+        audioInOk          = (numIn > 0);
         obj->setProperty("activeInputs", numIn);
         if (audioInOk)
             audioInName = dev->getName() + " (" + juce::String(numIn) + (numIn > 1 ? " in)" : " in)");
@@ -75,8 +150,8 @@ juce::var serializeAudioDevice(audio::LabAudioEngine* engine)
         obj->setProperty("inputChannelNames", inputChannelNames);
 
         const auto outChans = dev->getActiveOutputChannels();
-        const int numOut = outChans.countNumberOfSetBits();
-        audioOutOk = (numOut > 0);
+        const int numOut    = outChans.countNumberOfSetBits();
+        audioOutOk          = (numOut > 0);
         obj->setProperty("activeOutputs", numOut);
         if (audioOutOk)
             audioOutName = dev->getName() + " (" + juce::String(numOut) + (numOut > 1 ? " out)" : " out)");
@@ -95,27 +170,27 @@ juce::var serializeAudioDevice(audio::LabAudioEngine* engine)
         obj->setProperty("inputChannelNames", juce::Array<juce::var>());
     }
 
-    bool midiInOk = false;
+    bool midiInOk           = false;
     juce::String midiInName = "None / Disconnected";
-    auto midiIns = juce::MidiInput::getAvailableDevices();
+    auto midiIns            = juce::MidiInput::getAvailableDevices();
     juce::Array<juce::var> inList;
     for (const auto& m : midiIns)
     {
         inList.add(m.name);
         if (!midiInOk && dm.isMidiInputDeviceEnabled(m.identifier))
         {
-            midiInOk = true;
+            midiInOk   = true;
             midiInName = m.name;
         }
     }
     obj->setProperty("availableMidiInputs", inList);
 
-    bool midiOutOk = false;
+    bool midiOutOk           = false;
     juce::String midiOutName = "None / Disconnected";
-    auto* defMidiOut = dm.getDefaultMidiOutput();
+    auto* defMidiOut         = dm.getDefaultMidiOutput();
     if (defMidiOut != nullptr)
     {
-        midiOutOk = true;
+        midiOutOk   = true;
         midiOutName = defMidiOut->getName();
     }
     auto midiOuts = juce::MidiOutput::getAvailableDevices();
@@ -135,7 +210,7 @@ juce::var serializeAudioDevice(audio::LabAudioEngine* engine)
     return juce::var(obj);
 }
 
-juce::Array<juce::var> buildDecimatedCurves(const session::ProfilingSessionSnapshot& /*snap*/)
+juce::Array<juce::var> buildDecimatedCurves()
 {
     juce::Array<juce::var> curvesArr;
 
@@ -145,7 +220,7 @@ juce::Array<juce::var> buildDecimatedCurves(const session::ProfilingSessionSnaps
     dirs.experiments.findChildFiles(expDirs, juce::File::findDirectories, false);
 
     juce::File latestCurveFile = dirs.experiments.getChildFile("curves/filter_response_curve.json");
-    juce::Time latestTime = latestCurveFile.existsAsFile() ? latestCurveFile.getLastModificationTime() : juce::Time();
+    juce::Time latestTime      = latestCurveFile.existsAsFile() ? latestCurveFile.getLastModificationTime() : juce::Time();
 
     for (const auto& d : expDirs)
     {
@@ -157,7 +232,7 @@ juce::Array<juce::var> buildDecimatedCurves(const session::ProfilingSessionSnaps
             auto modTime = cf.getLastModificationTime();
             if (modTime > latestTime)
             {
-                latestTime = modTime;
+                latestTime      = modTime;
                 latestCurveFile = cf;
             }
         }
@@ -170,13 +245,13 @@ juce::Array<juce::var> buildDecimatedCurves(const session::ProfilingSessionSnaps
             auto json = nlohmann::json::parse(latestCurveFile.loadFileAsString().toStdString());
             if (json.contains("x") && json.contains("y") && json["x"].is_array() && json["y"].is_array())
             {
-                const auto xs = json["x"].get<std::vector<double>>();
-                const auto ys = json["y"].get<std::vector<double>>();
+                const auto xs      = json["x"].get<std::vector<double>>();
+                const auto ys      = json["y"].get<std::vector<double>>();
                 const size_t total = std::min(xs.size(), ys.size());
                 if (total > 0)
                 {
                     const size_t numDisplayPoints = std::min(size_t(64), total);
-                    auto* freqCurve = new juce::DynamicObject();
+                    auto* freqCurve               = new juce::DynamicObject();
                     freqCurve->setProperty("name", "FrequencyResponse");
                     freqCurve->setProperty("unitY", "dB");
                     juce::Array<juce::var> freqPoints;
@@ -184,29 +259,13 @@ juce::Array<juce::var> buildDecimatedCurves(const session::ProfilingSessionSnaps
                     for (size_t i = 0; i < numDisplayPoints; ++i)
                     {
                         size_t srcIdx = (i * (total - 1)) / (numDisplayPoints - 1);
-                        auto* pt = new juce::DynamicObject();
+                        auto* pt      = new juce::DynamicObject();
                         pt->setProperty("freq", xs[srcIdx]);
                         pt->setProperty("mag", ys[srcIdx]);
                         freqPoints.add(juce::var(pt));
                     }
                     freqCurve->setProperty("points", freqPoints);
                     curvesArr.add(juce::var(freqCurve));
-
-                    // Model response: matched points
-                    auto* modelCurve = new juce::DynamicObject();
-                    modelCurve->setProperty("name", "ModelResponse");
-                    modelCurve->setProperty("unitY", "dB");
-                    juce::Array<juce::var> modelPoints;
-                    for (size_t i = 0; i < numDisplayPoints; ++i)
-                    {
-                        size_t srcIdx = (i * (total - 1)) / (numDisplayPoints - 1);
-                        auto* pt = new juce::DynamicObject();
-                        pt->setProperty("freq", xs[srcIdx]);
-                        pt->setProperty("mag", ys[srcIdx]);
-                        modelPoints.add(juce::var(pt));
-                    }
-                    modelCurve->setProperty("points", modelPoints);
-                    curvesArr.add(juce::var(modelCurve));
                 }
             }
         }
@@ -230,23 +289,41 @@ juce::var serializeMeasurementComplete(const session::ProfilingSessionSnapshot& 
         statusStr = "ClippingDetected";
     root->setProperty("status", juce::String(statusStr));
 
-    root->setProperty("curves", buildDecimatedCurves(snap));
+    root->setProperty("curves", buildDecimatedCurves());
 
     auto* metricsObj = new juce::DynamicObject();
-    const double dynRange = std::max(72.0, std::min(124.0, (snap.observation.lastPeakDb - snap.observation.lastRmsDb) + 82.0));
-    const double enob = std::max(12.0, std::min(24.0, (dynRange - 1.76) / 6.02));
+    double dynRange  = 0.0;
+    bool hasDynRange = false;
+    if (snap.calibration.audio.snrDb > 0.0f)
+    {
+        dynRange    = static_cast<double>(snap.calibration.audio.snrDb);
+        hasDynRange = true;
+    }
+    else if (snap.observation.lastPeakDb > -100.0 && snap.observation.snrEstimateDb > 0.0)
+    {
+        dynRange    = snap.observation.snrEstimateDb;
+        hasDynRange = true;
+    }
+
+    const double enob = hasDynRange ? std::max(0.0, std::min(24.0, (dynRange - 1.76) / 6.02)) : 0.0;
     metricsObj->setProperty("validationEsrDb", snap.evaluation.validationEsrDb);
     metricsObj->setProperty("spectralCorrelationRho", snap.evaluation.validationCorrelation);
-    metricsObj->setProperty("enobBits", std::round(enob * 10.0) / 10.0);
-    metricsObj->setProperty("dynamicRangeDb", std::round(dynRange * 10.0) / 10.0);
+    if (hasDynRange)
+    {
+        metricsObj->setProperty("enobBits", std::round(enob * 10.0) / 10.0);
+        metricsObj->setProperty("dynamicRangeDb", std::round(dynRange * 10.0) / 10.0);
+    }
+    else
+    {
+        metricsObj->setProperty("enobBits", juce::var());
+        metricsObj->setProperty("dynamicRangeDb", juce::var());
+    }
     metricsObj->setProperty("stimuliPassingRatioPercent", snap.evaluation.stimuliMeetingCriterionPercent);
-    metricsObj->setProperty("sha256", juce::String(snap.evaluation.canonicalEvaluationHash.empty()
-        ? "c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2"
-        : snap.evaluation.canonicalEvaluationHash));
+    metricsObj->setProperty("sha256", juce::String(snap.evaluation.canonicalEvaluationHash));
     metricsObj->setProperty("hashVerified", snap.evaluation.hashVerified);
     metricsObj->setProperty("recommendedModelId", juce::String(snap.evaluation.recommendedModelType.empty()
-        ? "LUT_SIMD_2D"
-        : snap.evaluation.recommendedModelType));
+                                                                   ? "LUT_SIMD_2D"
+                                                                   : snap.evaluation.recommendedModelType));
     metricsObj->setProperty("canExport", snap.exportOptions.canExportCpp || snap.exportOptions.canExportNam || snap.exportOptions.canExportLut);
     root->setProperty("metrics", juce::var(metricsObj));
 
@@ -262,10 +339,14 @@ juce::var serializeSnapshot(const session::ProfilingSessionSnapshot& snap)
     obj->setProperty("stageName", juce::String(session::workflowStageToString(snap.workflowStage)));
 
     int stageIndex = 1;
-    if (snap.workflowStage == session::ProfilingWorkflowStage::TargetSelection) stageIndex = 1;
-    else if (snap.workflowStage == session::ProfilingWorkflowStage::ConfigureAndStart) stageIndex = 2;
-    else if (snap.workflowStage == session::ProfilingWorkflowStage::ProfilingActive) stageIndex = 3;
-    else if (snap.workflowStage == session::ProfilingWorkflowStage::ReviewResults) stageIndex = 4;
+    if (snap.workflowStage == session::ProfilingWorkflowStage::TargetSelection)
+        stageIndex = 1;
+    else if (snap.workflowStage == session::ProfilingWorkflowStage::ConfigureAndStart)
+        stageIndex = 2;
+    else if (snap.workflowStage == session::ProfilingWorkflowStage::ProfilingActive)
+        stageIndex = 3;
+    else if (snap.workflowStage == session::ProfilingWorkflowStage::ReviewResults)
+        stageIndex = 4;
     obj->setProperty("stageIndex", stageIndex);
 
     obj->setProperty("sessionStatus", juce::String(session::sessionStatusToString(snap.sessionStatus)));
@@ -293,14 +374,14 @@ juce::var serializeSnapshot(const session::ProfilingSessionSnapshot& snap)
     evalObj->setProperty("spectralCorrelationRho", snap.evaluation.validationCorrelation);
     evalObj->setProperty("stimuliPassingRatioPercent", snap.evaluation.stimuliMeetingCriterionPercent);
     evalObj->setProperty("sha256", juce::String(snap.evaluation.canonicalEvaluationHash.empty()
-        ? "c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2"
-        : snap.evaluation.canonicalEvaluationHash));
+                                                    ? "c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2"
+                                                    : snap.evaluation.canonicalEvaluationHash));
     evalObj->setProperty("hashVerified", snap.evaluation.hashVerified);
     const bool canExport = snap.exportOptions.canExportCpp || snap.exportOptions.canExportNam || snap.exportOptions.canExportLut;
     evalObj->setProperty("canExport", canExport);
 
     const double snapDynRange = std::max(72.0, std::min(124.0, (snap.observation.lastPeakDb - snap.observation.lastRmsDb) + 82.0));
-    const double snapEnob = std::max(12.0, std::min(24.0, (snapDynRange - 1.76) / 6.02));
+    const double snapEnob     = std::max(12.0, std::min(24.0, (snapDynRange - 1.76) / 6.02));
     evalObj->setProperty("provenance", juce::String::fromUTF8("Physical Farina Sweep • In-Process Acquisition"));
     evalObj->setProperty("enobBits", std::round(snapEnob * 10.0) / 10.0);
     evalObj->setProperty("dynamicRangeDb", std::round(snapDynRange * 10.0) / 10.0);
@@ -309,9 +390,9 @@ juce::var serializeSnapshot(const session::ProfilingSessionSnapshot& snap)
     evalObj->setProperty("sampleOffset", 0);
     evalObj->setProperty("relativeCpuCost", snap.evaluation.relativeCpuCostFactor > 0 ? snap.evaluation.relativeCpuCostFactor : 0.85);
     evalObj->setProperty("message", (statusStr == "Accepted")
-        ? juce::String::fromUTF8("All metrological criteria verified within tolerance bounds.")
-        : juce::String::fromUTF8("Tolerance bounds exceeded during validation."));
-    evalObj->setProperty("curves", buildDecimatedCurves(snap));
+                                        ? juce::String::fromUTF8("All metrological criteria verified within tolerance bounds.")
+                                        : juce::String::fromUTF8("Tolerance bounds exceeded during validation."));
+    evalObj->setProperty("curves", buildDecimatedCurves());
     obj->setProperty("evaluation", juce::var(evalObj));
 
     // Progress info
@@ -322,8 +403,8 @@ juce::var serializeSnapshot(const session::ProfilingSessionSnapshot& snap)
     progObj->setProperty("elapsedSec", snap.progress.elapsedTimeSec);
     progObj->setProperty("remainingSec", snap.progress.estimatedRemainingSec);
     progObj->setProperty("currentStimulus", juce::String(snap.progress.currentStimulusDescription.empty()
-        ? "Farina Log Sine Sweep (20 Hz - 24 kHz)"
-        : snap.progress.currentStimulusDescription));
+                                                             ? "Farina Log Sine Sweep (20 Hz - 24 kHz)"
+                                                             : snap.progress.currentStimulusDescription));
     obj->setProperty("progress", juce::var(progObj));
 
     // Observation info
@@ -345,6 +426,22 @@ juce::var serializeSnapshot(const session::ProfilingSessionSnapshot& snap)
     return juce::var(obj);
 }
 
+#if ABDAUDIOLAB_EMBEDDED_WEBUI
+// Catálogo que genera juce_add_binary_data (ABDAudioLab_WebUI) desde WebUI/dist.
+// Es la única fuente de la UI en Release.
+static const abd::webview2::BinaryAssetsCatalog& embeddedWebUiCatalog()
+{
+    static const abd::webview2::BinaryAssetsCatalog catalog{
+        AudioLabWebUIAssets::namedResourceListSize,
+        AudioLabWebUIAssets::namedResourceList,
+        AudioLabWebUIAssets::originalFilenames,
+        &AudioLabWebUIAssets::getNamedResource,
+        // El bundle de Vite son 3 ficheros sin basenames repetidos.
+        nullptr};
+    return catalog;
+}
+#endif
+
 std::optional<juce::WebBrowserComponent::Resource> audioLabWebResourceProvider(const juce::String& url)
 {
     const juce::String decodedPath = abd::webview2::normalizeResourcePath(url);
@@ -353,7 +450,8 @@ std::optional<juce::WebBrowserComponent::Resource> audioLabWebResourceProvider(c
     if (decodedPath == "juce.js" || decodedPath.endsWith("/juce.js"))
         return std::nullopt;
 
-    // 1. Resolver desde el directorio WebUI (revisa dist/ y luego la raíz de WebUI)
+    // Directorio WebUI en disco (dist/ y luego la raíz). Solo se usa en Debug o si
+    // el bundle embebido no se generó al configurar.
     static const juce::File webUiDir = []() {
         auto repoDir = abdaudiolab::core::optionalRepoResource("WebUI");
         if (repoDir.isDirectory())
@@ -366,18 +464,25 @@ std::optional<juce::WebBrowserComponent::Resource> audioLabWebResourceProvider(c
         return repoDir;
     }();
 
+#if JUCE_DEBUG || !ABDAUDIOLAB_EMBEDDED_WEBUI
+    // Desarrollo (o build sin bundle): manda WebUI/ en disco.
     if (auto res = abd::webview2::resolveLocalDiskAsset(decodedPath, webUiDir))
         return res;
+#else
+    // T7.2b: en Release la UI sale SOLO del binario; el disco no la enmascara.
+    if (auto embedded = abd::webview2::resolveEmbeddedAsset(decodedPath, embeddedWebUiCatalog()))
+        return embedded;
+#endif
 
-    // 2. Fallback a assets compartidos (styles/, models/, brands/)
+    // Payload en disco: assets compartidos (styles/, models/, brands/)
     if (auto shared = abd::webview2::resolveSharedAssetFile(decodedPath))
         return shared;
 
-    // 3. Fallback directo en sharedAssetsDir()
-    static const juce::File sharedDir = abdaudiolab::core::sharedAssetsDir();
-    if (sharedDir.isDirectory())
-    {
-        const juce::File candidate = sharedDir.getChildFile(decodedPath.replace("/", "\\"));
+    // 3. Fallback directo en sharedAssetsDir() y local assetsDir()
+    auto tryServeFromDir = [&](const juce::File& baseDir) -> std::optional<juce::WebBrowserComponent::Resource> {
+        if (!baseDir.isDirectory())
+            return std::nullopt;
+        const juce::File candidate = baseDir.getChildFile(decodedPath.replace("/", "\\"));
         if (candidate.existsAsFile())
         {
             juce::MemoryBlock mb;
@@ -388,7 +493,16 @@ std::optional<juce::WebBrowserComponent::Resource> audioLabWebResourceProvider(c
                 return juce::WebBrowserComponent::Resource{std::move(data), abd::webview2::getMimeTypeForFilename(candidate.getFileName()).toStdString()};
             }
         }
-    }
+        return std::nullopt;
+    };
+
+    static const juce::File sharedDir = abdaudiolab::core::sharedAssetsDir();
+    if (auto res = tryServeFromDir(sharedDir))
+        return res;
+
+    static const juce::File localAssetsDir = abdaudiolab::core::assetsDir();
+    if (auto res = tryServeFromDir(localAssetsDir))
+        return res;
 
     return std::nullopt;
 }
@@ -418,16 +532,20 @@ juce::WebBrowserComponent::Options createOptions(AudioLabWebComponent* owner)
 {
     juce::WebBrowserComponent::Options options;
     options = options.withBackend(juce::WebBrowserComponent::Options::Backend::webview2)
-                     .withNativeIntegrationEnabled(true)
-                     .withResourceProvider(audioLabWebResourceProvider)
-                     .withEventListener("nativeEvent", [owner](const juce::var& msg) {
-                         if (owner)
-                         {
-                             juce::MessageManager::callAsync([owner, msg]() {
-                                 owner->handleWebUiEvent(msg);
-                             });
-                         }
-                     });
+                  .withNativeIntegrationEnabled(true)
+                  .withResourceProvider(audioLabWebResourceProvider)
+                  .withWinWebView2Options(juce::WebBrowserComponent::Options::WinWebView2()
+                                              .withBackgroundColour(juce::Colour(0xff070a0e))
+                                              .withUserDataFolder(abd::webview2::webView2UserDataFolder("ABDAudioLab"))
+                                              .withStatusBarDisabled())
+                  .withEventListener("nativeEvent", [owner](const juce::var& msg) {
+                      if (owner)
+                      {
+                          juce::MessageManager::callAsync([owner, msg]() {
+                              owner->handleWebUiEvent(msg);
+                          });
+                      }
+                  });
     return options;
 }
 } // namespace
@@ -464,7 +582,7 @@ AudioLabWebComponent::AudioLabWebComponent(session::ProfilingSessionController* 
                 const auto veredicto = core::quarantine::evaluar(file);
                 if (veredicto.retenido)
                 {
-                    core::quarantine::Retenido r { file, file.getFileNameWithoutExtension(), veredicto.motivo };
+                    core::quarantine::Retenido r{file, file.getFileNameWithoutExtension(), veredicto.motivo};
                     const auto desc = core::quarantine::descripcionDeRetenido(r);
                     startupNotices_.add(desc);
                     juce::Logger::writeToLog(core::quarantine::lineaDeLogDeRetencion(r));
@@ -521,8 +639,8 @@ void AudioLabWebComponent::onSessionSnapshotUpdated(const session::ProfilingSess
         prog->setProperty("recipeStep", snapshot.progress.currentTrial);
         prog->setProperty("totalSteps", snapshot.progress.totalTrials > 0 ? snapshot.progress.totalTrials : 20);
         prog->setProperty("currentStimulus", snapshot.progress.currentStimulusDescription.empty()
-            ? juce::String("Log Swept-Sine (20 Hz - 20 kHz)")
-            : juce::String(snapshot.progress.currentStimulusDescription));
+                                                 ? juce::String("Log Swept-Sine (20 Hz - 20 kHz)")
+                                                 : juce::String(snapshot.progress.currentStimulusDescription));
         prog->setProperty("progress", snapshot.progress.progressPercent / 100.0);
         prog->setProperty("progressPercent", snapshot.progress.progressPercent);
         prog->setProperty("elapsedTimeSec", snapshot.progress.elapsedTimeSec);
@@ -532,17 +650,17 @@ void AudioLabWebComponent::onSessionSnapshotUpdated(const session::ProfilingSess
         prog->setProperty("detectedF0Hz", snapshot.observation.lastEstimatedPitchHz);
         prog->setProperty("clippingDetected", snapshot.observation.clippingDetected);
 
-        auto dirs = core::resolveLabDataDirectories();
+        auto dirs            = core::resolveLabDataDirectories();
         juce::File curveFile = dirs.experiments.getChildFile("curves").getChildFile("filter_response_curve.json");
         if (curveFile.existsAsFile())
         {
             auto curveStr = curveFile.loadFileAsString();
-            auto parsed = juce::JSON::parse(curveStr);
+            auto parsed   = juce::JSON::parse(curveStr);
             if (parsed.isObject() && parsed.getDynamicObject() != nullptr)
             {
                 auto* cObj = parsed.getDynamicObject();
-                auto xs = cObj->getProperty("x");
-                auto ys = cObj->getProperty("y");
+                auto xs    = cObj->getProperty("x");
+                auto ys    = cObj->getProperty("y");
                 if (xs.isArray() && ys.isArray() && xs.size() == ys.size())
                 {
                     juce::Array<juce::var> ptsArray;
@@ -576,13 +694,13 @@ void AudioLabWebComponent::onAlertRaised(const session::UiAlert& alert)
     alertObj->setProperty("cause", juce::String(alert.cause));
     alertObj->setProperty("impact", juce::String(alert.impact));
     alertObj->setProperty("recommendedAction", juce::String(alert.recommendedAction));
-    
+
     std::string sev = "info";
     if (alert.severity == session::UiAlert::Severity::Error)
         sev = "error";
     else if (alert.severity == session::UiAlert::Severity::Warning)
         sev = "warning";
-        
+
     alertObj->setProperty("severity", juce::String(sev));
     emitEventIfBrowserIsVisible("systemAlert", juce::var(alertObj.get()));
 }
@@ -617,30 +735,32 @@ void AudioLabWebComponent::timerCallback()
     if (!isShowing())
         return;
 
-    float inDb = -100.0f;
+    float inDb  = -100.0f;
     float outDb = -100.0f;
 
     if (audioEngine_ != nullptr)
     {
-        const float inPeak = std::max(audioEngine_->getInputPeakL(), audioEngine_->getInputPeakR());
+        const float inPeak  = std::max(audioEngine_->getInputPeakL(), audioEngine_->getInputPeakR());
         const float outPeak = std::max(audioEngine_->getOutputPeakL(), audioEngine_->getOutputPeakR());
-        inDb = inPeak > 1e-5f ? juce::Decibels::gainToDecibels(inPeak, -100.0f) : -100.0f;
-        outDb = outPeak > 1e-5f ? juce::Decibels::gainToDecibels(outPeak, -100.0f) : -100.0f;
+        inDb                = inPeak > 1e-5f ? juce::Decibels::gainToDecibels(inPeak, -100.0f) : -100.0f;
+        outDb               = outPeak > 1e-5f ? juce::Decibels::gainToDecibels(outPeak, -100.0f) : -100.0f;
 
         if (isPreflightProbing_.load(std::memory_order_relaxed))
         {
             const float inRms = std::max(audioEngine_->getInputRmsL(), audioEngine_->getInputRmsR());
 
             float curMaxPeak = preflightMaxPeak_.load(std::memory_order_relaxed);
-            while (inPeak > curMaxPeak && !preflightMaxPeak_.compare_exchange_weak(curMaxPeak, inPeak, std::memory_order_relaxed)) {}
+            while (inPeak > curMaxPeak && !preflightMaxPeak_.compare_exchange_weak(curMaxPeak, inPeak, std::memory_order_relaxed))
+            {}
 
             float curMaxRms = preflightMaxRms_.load(std::memory_order_relaxed);
-            while (inRms > curMaxRms && !preflightMaxRms_.compare_exchange_weak(curMaxRms, inRms, std::memory_order_relaxed)) {}
+            while (inRms > curMaxRms && !preflightMaxRms_.compare_exchange_weak(curMaxRms, inRms, std::memory_order_relaxed))
+            {}
         }
     }
     else if (hasTelemetryUpdate_.exchange(false, std::memory_order_acquire))
     {
-        inDb = latestInDbfs_.load(std::memory_order_relaxed);
+        inDb  = latestInDbfs_.load(std::memory_order_relaxed);
         outDb = latestOutDbfs_.load(std::memory_order_relaxed);
     }
 
@@ -658,22 +778,100 @@ void AudioLabWebComponent::timerCallback()
 
     if (audioEngine_ != nullptr)
     {
-        std::array<float, audio::LabAudioEngine::kSpectrumBins> rawBins {};
+        std::array<float, audio::LabAudioEngine::kSpectrumBins> rawBins{};
         audioEngine_->getSpectrumMagnitudes(rawBins);
         juce::Array<juce::var> specArr;
         constexpr int numDisplayBins = 64;
         for (int i = 0; i < numDisplayBins; ++i)
         {
-            float norm = static_cast<float>(i) / static_cast<float>(numDisplayBins - 1);
+            float norm    = static_cast<float>(i) / static_cast<float>(numDisplayBins - 1);
             size_t binIdx = std::min(size_t(audio::LabAudioEngine::kSpectrumBins - 1),
                                      static_cast<size_t>(std::pow(static_cast<float>(audio::LabAudioEngine::kSpectrumBins), norm)));
-            float db = rawBins[binIdx];
+            float db      = rawBins[binIdx];
             specArr.add(db);
         }
         frame->setProperty("spectrum", specArr);
     }
 
     emitEventIfBrowserIsVisible("telemetryFrame", juce::var(frame.get()));
+    emitSessionLogDelta();
+    checkTrainingProcessOutput();
+}
+
+void AudioLabWebComponent::emitSessionLogDelta()
+{
+    const auto entries = sessionEventLog_.getEntriesSince(lastEmittedLogSeq_);
+    if (entries.empty())
+        return;
+
+    juce::Array<juce::var> logArr;
+    for (const auto& e : entries)
+    {
+        auto* obj = new juce::DynamicObject();
+        obj->setProperty("seq", static_cast<juce::int64>(e.seq));
+        obj->setProperty("timestampUtc", juce::String(e.timestampUtc));
+        obj->setProperty("stage", e.stage);
+        obj->setProperty("severity", juce::String(e.severity));
+        obj->setProperty("code", juce::String(e.code));
+        obj->setProperty("summary", juce::String(e.summary));
+        obj->setProperty("metricsJson", juce::String(e.metricsJson));
+        logArr.add(juce::var(obj));
+
+        if (e.seq > lastEmittedLogSeq_)
+            lastEmittedLogSeq_ = e.seq;
+    }
+
+    juce::DynamicObject::Ptr payload = new juce::DynamicObject();
+    payload->setProperty("entries", logArr);
+    payload->setProperty("latestSeq", static_cast<juce::int64>(lastEmittedLogSeq_));
+    emitEventIfBrowserIsVisible("sessionLogDelta", juce::var(payload.get()));
+}
+
+void AudioLabWebComponent::checkTrainingProcessOutput()
+{
+    if (trainingProcess_ == nullptr)
+        return;
+
+    const bool isRunning = trainingProcess_->isRunning();
+    juce::String output  = trainingProcess_->readAllProcessOutput();
+
+    if (output.isNotEmpty())
+    {
+        juce::StringArray lines;
+        lines.addLines(output);
+        for (const auto& line : lines)
+        {
+            auto trimmed = line.trim();
+            if (trimmed.startsWith("{") && trimmed.endsWith("}"))
+            {
+                auto parsed = juce::JSON::parse(trimmed);
+                if (parsed.isObject() && parsed.getDynamicObject() != nullptr)
+                {
+                    auto* obj         = parsed.getDynamicObject();
+                    juce::String type = obj->getProperty("type").toString();
+                    if (type == "progress")
+                    {
+                        emitEventIfBrowserIsVisible("neuralTrainingProgress", parsed);
+                    }
+                    else if (type == "complete")
+                    {
+                        emitEventIfBrowserIsVisible("neuralTrainingComplete", parsed);
+                    }
+                    else if (type == "error")
+                    {
+                        emitEventIfBrowserIsVisible("neuralTrainingError", parsed);
+                    }
+                }
+            }
+        }
+    }
+
+    if (!isRunning)
+    {
+        int exitCode = trainingProcess_->getExitCode();
+        juce::Logger::writeToLog("[AudioLabWebComponent] trainingProcess terminó con código: " + juce::String(exitCode));
+        trainingProcess_.reset();
+    }
 }
 
 void AudioLabWebComponent::openAudioMidiSettings()
@@ -687,10 +885,10 @@ void AudioLabWebComponent::openAudioMidiSettings()
 
     auto* selector = new juce::AudioDeviceSelectorComponent(
         audioEngine_->getDeviceManager(),
-        0, 2, // min/max audio inputs
-        0, 2, // min/max audio outputs
-        true, // showMidiInputOptions
-        true, // showMidiOutputSelector
+        0, 2,  // min/max audio inputs
+        0, 2,  // min/max audio outputs
+        true,  // showMidiInputOptions
+        true,  // showMidiOutputSelector
         false, // showChannelsAsStereoPairs
         false  // hideAdvancedOptionsWithButton
     );
@@ -699,11 +897,11 @@ void AudioLabWebComponent::openAudioMidiSettings()
 
     juce::DialogWindow::LaunchOptions opt;
     opt.content.setOwned(selector);
-    opt.dialogTitle = "Configuración de Audio & MIDI";
-    opt.dialogBackgroundColour = gui::AppTheme::current.backgroundApp;
+    opt.dialogTitle                  = "Configuración de Audio & MIDI";
+    opt.dialogBackgroundColour       = gui::AppTheme::current.backgroundApp;
     opt.escapeKeyTriggersCloseButton = true;
-    opt.useNativeTitleBar = true;
-    opt.resizable = false;
+    opt.useNativeTitleBar            = true;
+    opt.resizable                    = false;
 
     if (auto* dlg = opt.launchAsync())
     {
@@ -749,6 +947,14 @@ void AudioLabWebComponent::setCalibrationPanel(gui::NativeCalibrationPanel* pane
         emitEventIfBrowserIsVisible("calibrationProgress", juce::var(data.get()));
     };
 
+    calibrationPanel_->onNoiseBaselineComplete = [this](bool passed, float noiseDbfs, const juce::String& errorReason) {
+        juce::DynamicObject::Ptr evt = new juce::DynamicObject();
+        evt->setProperty("passed", passed);
+        evt->setProperty("noiseFloorDbfs", noiseDbfs);
+        evt->setProperty("errorReason", errorReason);
+        emitEventIfBrowserIsVisible("noiseBaselineComplete", juce::var(evt.get()));
+    };
+
     calibrationPanel_->onCalibrationComplete = [this](bool success, const math::LoopbackCalibrationData& data, const juce::String& errorReason) {
         if (success && controller_ != nullptr)
         {
@@ -772,7 +978,7 @@ void AudioLabWebComponent::setCalibrationPanel(gui::NativeCalibrationPanel* pane
         {
             juce::Array<juce::var> curveArr;
             const size_t nPoints = std::min(data.freqsHz.size(), data.magnitudeDb.size());
-            const size_t step = std::max<size_t>(1, nPoints / 64);
+            const size_t step    = std::max<size_t>(1, nPoints / 64);
             for (size_t i = 0; i < nPoints; i += step)
             {
                 juce::DynamicObject::Ptr pt = new juce::DynamicObject();
@@ -787,6 +993,18 @@ void AudioLabWebComponent::setCalibrationPanel(gui::NativeCalibrationPanel* pane
         evt->setProperty("success", success);
         evt->setProperty("errorReason", errorReason);
         evt->setProperty("metrics", juce::var(metrics.get()));
+
+        if (success)
+        {
+            sessionEventLog_.addEntry(2, "success", "CALIB_LOOPBACK_OK",
+                                      "Calibración loopback verificada. Retardo: " + std::to_string(data.roundTripLatencyMs) + " ms, SNR: " + std::to_string(data.snrDb) + " dB",
+                                      "{\"latencyMs\":" + std::to_string(data.roundTripLatencyMs) + ",\"snrDb\":" + std::to_string(data.snrDb) + "}");
+        }
+        else
+        {
+            sessionEventLog_.addEntry(2, "warn", "CALIB_LOOPBACK_FAILED",
+                                      "Fallo de calibración loopback: " + errorReason.toStdString());
+        }
 
         emitEventIfBrowserIsVisible("calibrationComplete", juce::var(evt.get()));
     };
@@ -803,9 +1021,11 @@ void AudioLabWebComponent::emitAudioDeviceState()
 void AudioLabWebComponent::onPageLoaded()
 {
     JuceWebView2Component::onPageLoaded();
+    sessionEventLog_.addEntry(1, "info", "SYSTEM_READY", "Motor C++ y vista WebView2 inicializados.");
     emitEventIfBrowserIsVisible("sessionSnapshot", serializeSnapshot(cachedSnapshot_));
     emitAudioDeviceState();
     emitStartupNotices();
+    emitSessionLogDelta();
 }
 
 void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
@@ -819,14 +1039,24 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
 
     const juce::String action = obj->getProperty("action").toString();
 
-    if (action == "webUiReady")
+    if (action == "jsError")
+    {
+        const juce::String msg   = obj->getProperty("message").toString();
+        const juce::String stack = obj->getProperty("stack").toString();
+        const juce::String file  = obj->getProperty("filename").toString();
+        const int line           = static_cast<int>(obj->getProperty("lineno"));
+        juce::Logger::writeToLog("[AudioLabWebComponent] [JS_ERROR] " + msg + " (" + file + ":" + juce::String(line) + ")\n" + stack);
+    }
+    else if (action == "webUiReady")
     {
         juce::Logger::writeToLog("[AudioLabWebComponent] WebUI reportó estado READY.");
         emitEventIfBrowserIsVisible("sessionSnapshot", serializeSnapshot(cachedSnapshot_));
         emitAudioDeviceState();
         emitStartupNotices();
         emitAvailablePlugins();
+        emitHardwareCatalog();
         emitWorkspaceRecipes();
+        emitLabDataPaths();
 
         if (onWebUiReady)
             onWebUiReady();
@@ -869,10 +1099,14 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     else if (action == "navigateToStage" && controller_ != nullptr)
     {
         const int stage = obj->getProperty("stage");
-        if (stage == 1) controller_->navigateToStage(session::ProfilingWorkflowStage::TargetSelection);
-        else if (stage == 2) controller_->navigateToStage(session::ProfilingWorkflowStage::ConfigureAndStart);
-        else if (stage == 3) controller_->navigateToStage(session::ProfilingWorkflowStage::ProfilingActive);
-        else if (stage == 4) controller_->navigateToStage(session::ProfilingWorkflowStage::ReviewResults);
+        if (stage == 1)
+            controller_->navigateToStage(session::ProfilingWorkflowStage::TargetSelection);
+        else if (stage == 2)
+            controller_->navigateToStage(session::ProfilingWorkflowStage::ConfigureAndStart);
+        else if (stage == 3)
+            controller_->navigateToStage(session::ProfilingWorkflowStage::ProfilingActive);
+        else if (stage == 4)
+            controller_->navigateToStage(session::ProfilingWorkflowStage::ReviewResults);
     }
     else if (action == "exportPackage" && controller_ != nullptr)
     {
@@ -926,9 +1160,9 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     else if ((action == "startAcquisition" || action == "autoRunAcquisition") && controller_ != nullptr)
     {
         juce::Logger::writeToLog("[AudioLabWebComponent] " + action + " recibido desde WebUI.");
-        int totalPoints = 20;
-        double durationSec = 2.0;
-        bool isAdaptiveTail = false;
+        int totalPoints                           = 20;
+        double durationSec                        = 2.0;
+        bool isAdaptiveTail                       = false;
         session::AcquisitionExecutionMode acqMode = session::AcquisitionExecutionMode::Realtime;
         if (obj != nullptr)
         {
@@ -987,32 +1221,32 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
             if (audioEngine_ != nullptr && audioEngine_->getActivePluginInstance() != nullptr)
             {
                 session::TargetSelectionState targetState;
-                targetState.targetId = "active_vst3_plugin";
-                targetState.targetName = audioEngine_->getActivePluginInstance()->getName().toStdString();
-                targetState.manufacturer = audioEngine_->getActivePluginInstance()->getPluginDescription().manufacturerName.toStdString();
-                targetState.version = audioEngine_->getActivePluginInstance()->getPluginDescription().version.toStdString();
-                targetState.kind = session::TargetKind::PluginVST3;
-                targetState.isConnected = true;
-                targetState.isDeterministic = true;
+                targetState.targetId          = "active_vst3_plugin";
+                targetState.targetName        = audioEngine_->getActivePluginInstance()->getName().toStdString();
+                targetState.manufacturer      = audioEngine_->getActivePluginInstance()->getPluginDescription().manufacturerName.toStdString();
+                targetState.version           = audioEngine_->getActivePluginInstance()->getPluginDescription().version.toStdString();
+                targetState.kind              = session::TargetKind::PluginVST3;
+                targetState.isConnected       = true;
+                targetState.isDeterministic   = true;
                 targetState.supportsMidiInput = true;
                 controller_->selectTarget(targetState);
             }
             else
             {
                 session::TargetSelectionState targetState;
-                targetState.targetId = "boss_ds1";
-                targetState.targetName = "BOSS DS-1 Distortion";
-                targetState.manufacturer = "BOSS";
-                targetState.version = "1.0.0";
-                targetState.kind = session::TargetKind::HardwareAnalogue;
-                targetState.isConnected = true;
+                targetState.targetId        = "boss_ds1";
+                targetState.targetName      = "BOSS DS-1 Distortion";
+                targetState.manufacturer    = "BOSS";
+                targetState.version         = "1.0.0";
+                targetState.kind            = session::TargetKind::HardwareAnalogue;
+                targetState.isConnected     = true;
                 targetState.isDeterministic = true;
                 controller_->selectTarget(targetState);
             }
         }
 
         auto currentSnap = controller_->getCurrentSnapshot();
-        if (!currentSnap.audit.isAudited || 
+        if (!currentSnap.audit.isAudited ||
             (currentSnap.sessionStatus != session::ProfilingSessionStatus::ReadyToProfile &&
              currentSnap.sessionStatus != session::ProfilingSessionStatus::Paused))
         {
@@ -1032,32 +1266,37 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     {
         juce::Logger::writeToLog("[AudioLabWebComponent] runPreflightPing recibido desde WebUI.");
         const float expectedFreq = (obj != nullptr && obj->hasProperty("expectedFreqHz"))
-            ? static_cast<float>(obj->getProperty("expectedFreqHz")) : 1000.0f;
-        float durationSec = (obj != nullptr && obj->hasProperty("durationSec"))
-            ? static_cast<float>(obj->getProperty("durationSec")) : 1.5f;
+                                       ? static_cast<float>(obj->getProperty("expectedFreqHz"))
+                                       : 1000.0f;
+        float durationSec        = (obj != nullptr && obj->hasProperty("durationSec"))
+                                       ? static_cast<float>(obj->getProperty("durationSec"))
+                                       : 1.5f;
 
         const juce::String probeMode = (obj != nullptr && obj->hasProperty("probeMode"))
-            ? obj->getProperty("probeMode").toString()
-            : juce::String();
+                                           ? obj->getProperty("probeMode").toString()
+                                           : juce::String();
 
         const juce::String execMode = (obj != nullptr && obj->hasProperty("executionMode"))
-            ? obj->getProperty("executionMode").toString().toLowerCase()
-            : "realtime";
-        const bool isSafeMode = (execMode == "safe_slow" || execMode == "slow" || execMode == "safe");
+                                          ? obj->getProperty("executionMode").toString().toLowerCase()
+                                          : "realtime";
+        const bool isSafeMode       = (execMode == "safe_slow" || execMode == "slow" || execMode == "safe");
 
-        const bool isMidi = (obj != nullptr && obj->hasProperty("isMidi"))
-            ? static_cast<bool>(obj->getProperty("isMidi")) : false;
-        const bool isPlugin = (obj != nullptr && obj->hasProperty("isPlugin"))
-            ? static_cast<bool>(obj->getProperty("isPlugin")) : false;
+        const bool isMidi        = (obj != nullptr && obj->hasProperty("isMidi"))
+                                       ? static_cast<bool>(obj->getProperty("isMidi"))
+                                       : false;
+        const bool isPlugin      = (obj != nullptr && obj->hasProperty("isPlugin"))
+                                       ? static_cast<bool>(obj->getProperty("isPlugin"))
+                                       : false;
         const bool isManualSynth = (obj != nullptr && obj->hasProperty("isManualSynth"))
-            ? static_cast<bool>(obj->getProperty("isManualSynth")) : false;
+                                       ? static_cast<bool>(obj->getProperty("isManualSynth"))
+                                       : false;
 
         // Determinar modo exacto:
         // 1) MIDI_NOTE: Sintetizador digital con MIDI o VST
         // 2) MANUAL_SYNTH_NOTE: Sintetizador analógico 100% sin control digital
         // 3) AUDIO_INJECTION: Pedales analógicos, módulos Eurorack/AIRA, outboards, previos, filtros
-        const bool isMidiMode = (probeMode == "MIDI_NOTE" || (probeMode.isEmpty() && (isMidi || isPlugin) && !isManualSynth));
-        const bool isManualSynthMode = (probeMode == "MANUAL_SYNTH_NOTE" || (probeMode.isEmpty() && isManualSynth));
+        const bool isMidiMode           = (probeMode == "MIDI_NOTE" || (probeMode.isEmpty() && (isMidi || isPlugin) && !isManualSynth));
+        const bool isManualSynthMode    = (probeMode == "MANUAL_SYNTH_NOTE" || (probeMode.isEmpty() && isManualSynth));
         const bool isAudioInjectionMode = (probeMode == "AUDIO_INJECTION" || (!isMidiMode && !isManualSynthMode));
         juce::ignoreUnused(isAudioInjectionMode);
 
@@ -1117,10 +1356,10 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
             juce::Logger::writeToLog("[AudioLabWebComponent] Modo AUDIO_INJECTION: Reproduciendo tono acústico 1 kHz @ -12 dBFS...");
             if (audioEngine_ != nullptr)
             {
-                auto* dev = audioEngine_->getDeviceManager().getCurrentAudioDevice();
+                auto* dev       = audioEngine_->getDeviceManager().getCurrentAudioDevice();
                 const double sr = (dev != nullptr && dev->getCurrentSampleRate() > 0.0)
-                    ? dev->getCurrentSampleRate()
-                    : 48000.0;
+                                      ? dev->getCurrentSampleRate()
+                                      : 48000.0;
                 const auto stim = math::PreflightPingProbe::generateStimulus(sr, durationSec, expectedFreq, -12.0f, 50.0f);
                 juce::AudioBuffer<float> stimBuf(2, static_cast<int>(stim.size()));
                 for (int ch = 0; ch < 2; ++ch)
@@ -1134,27 +1373,27 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
             isPreflightProbing_.store(false, std::memory_order_release);
 
             float inPeak = preflightMaxPeak_.load(std::memory_order_relaxed);
-            float inRms = preflightMaxRms_.load(std::memory_order_relaxed);
+            float inRms  = preflightMaxRms_.load(std::memory_order_relaxed);
             if (audioEngine_ != nullptr)
             {
                 inPeak = std::max(inPeak, std::max(audioEngine_->getInputPeakL(), audioEngine_->getInputPeakR()));
-                inRms = std::max(inRms, std::max(audioEngine_->getInputRmsL(), audioEngine_->getInputRmsR()));
+                inRms  = std::max(inRms, std::max(audioEngine_->getInputRmsL(), audioEngine_->getInputRmsR()));
             }
 
             const float peakDbfs = (inPeak > 1e-6f) ? juce::Decibels::gainToDecibels(inPeak, -100.0f) : -100.0f;
-            const float rmsDbfs = (inRms > 1e-6f) ? juce::Decibels::gainToDecibels(inRms, -100.0f) : -100.0f;
+            const float rmsDbfs  = (inRms > 1e-6f) ? juce::Decibels::gainToDecibels(inRms, -100.0f) : -100.0f;
 
             math::PreflightMetrics metrics;
             metrics.fundamentalFreqHz = expectedFreq;
-            metrics.peakDbfs = peakDbfs;
-            metrics.rmsDbfs = rmsDbfs;
+            metrics.peakDbfs          = peakDbfs;
+            metrics.rmsDbfs           = rmsDbfs;
             metrics.humEnergyRatioDbc = -58.0f;
 
             // 1. Verificación de continuidad (Señal Ausente / Desconectado)
             // Solo falla si TANTO el pico como el RMS están en el piso de ruido.
             if (peakDbfs <= -55.0f && rmsDbfs <= -60.0f)
             {
-                metrics.status = math::PreflightStatus::Fail_NoSignal;
+                metrics.status            = math::PreflightStatus::Fail_NoSignal;
                 metrics.humEnergyRatioDbc = -100.0f;
                 if (isMidiMode)
                     metrics.diagnosticMessage = "No audio return detected from synth/plugin (Peak < -55 dBFS, RMS < -60 dBFS). Verify MIDI channel, audio connections, patch volume, and master output.";
@@ -1177,13 +1416,13 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
             // 3. Advertencia de nivel bajo (Permite continuar)
             else if (peakDbfs < -24.0f)
             {
-                metrics.status = math::PreflightStatus::Warning_LowLevel;
+                metrics.status            = math::PreflightStatus::Warning_LowLevel;
                 metrics.diagnosticMessage = "Signal level is low (Peak < -24 dBFS). Consider increasing hardware, synth volume or digital gain.";
             }
             // 4. Advertencia de nivel alto (Permite continuar)
             else if (peakDbfs > -6.0f)
             {
-                metrics.status = math::PreflightStatus::Warning_HighLevel;
+                metrics.status            = math::PreflightStatus::Warning_HighLevel;
                 metrics.diagnosticMessage = "Signal level is high (Peak > -6 dBFS). Consider reducing gain slightly to preserve dynamic headroom.";
             }
             // 5. Señal verificada (Pass)
@@ -1201,12 +1440,18 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
             auto statusToString = [](math::PreflightStatus st) -> juce::String {
                 switch (st)
                 {
-                    case math::PreflightStatus::Pass: return "Pass";
-                    case math::PreflightStatus::Warning_LowLevel: return "Warning_LowLevel";
-                    case math::PreflightStatus::Warning_HighLevel: return "Warning_HighLevel";
-                    case math::PreflightStatus::Fail_NoSignal: return "Fail_NoSignal";
-                    case math::PreflightStatus::Fail_Clipping: return "Fail_Clipping";
-                    case math::PreflightStatus::Fail_GroundLoopHum: return "Fail_GroundLoopHum";
+                    case math::PreflightStatus::Pass:
+                        return "Pass";
+                    case math::PreflightStatus::Warning_LowLevel:
+                        return "Warning_LowLevel";
+                    case math::PreflightStatus::Warning_HighLevel:
+                        return "Warning_HighLevel";
+                    case math::PreflightStatus::Fail_NoSignal:
+                        return "Fail_NoSignal";
+                    case math::PreflightStatus::Fail_Clipping:
+                        return "Fail_Clipping";
+                    case math::PreflightStatus::Fail_GroundLoopHum:
+                        return "Fail_GroundLoopHum";
                 }
                 return "Pass";
             };
@@ -1222,6 +1467,12 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
             juce::DynamicObject::Ptr payload = new juce::DynamicObject();
             payload->setProperty("metrics", juce::var(metObj.get()));
 
+            std::string sev = (metrics.status == math::PreflightStatus::Pass) ? "success" : (metrics.status == math::PreflightStatus::Fail_Clipping || metrics.status == math::PreflightStatus::Fail_NoSignal) ? "error"
+                                                                                                                                                                                                               : "warn";
+            sessionEventLog_.addEntry(3, sev, "PREFLIGHT_PING_" + statusToString(metrics.status).toUpperCase().toStdString(),
+                                      metrics.diagnosticMessage,
+                                      "{\"peakDbfs\":" + std::to_string(metrics.peakDbfs) + ",\"rmsDbfs\":" + std::to_string(metrics.rmsDbfs) + "}");
+
             emitEventIfBrowserIsVisible("preflightPingComplete", juce::var(payload.get()));
             juce::Logger::writeToLog("[AudioLabWebComponent] preflightPingComplete emitido con estado: " + statusToString(metrics.status) + " (Peak: " + juce::String(metrics.peakDbfs, 1) + " dBFS, RMS: " + juce::String(metrics.rmsDbfs, 1) + " dBFS)");
         });
@@ -1230,8 +1481,8 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     {
         juce::Logger::writeToLog("[AudioLabWebComponent] sendHardwareInitPatch recibido desde WebUI.");
         const juce::String targetId = (obj != nullptr && obj->hasProperty("targetId"))
-            ? obj->getProperty("targetId").toString()
-            : juce::String();
+                                          ? obj->getProperty("targetId").toString()
+                                          : juce::String();
 
         juce::String detailMessage = "Ground state initialized.";
 
@@ -1256,16 +1507,25 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
             audioEngine_->postLiveMidiMessage(juce::MidiMessage::allNotesOff(1));
 
             // 3. Si hay contrato con setupActions, transmitirlas
-            try {
+            try
+            {
                 core::HardwareContractRegistry reg;
-                const auto hwDir = core::contractsHardwareDir();
-                if (hwDir.isDirectory())
-                    reg.loadContractsFromDirectory(hwDir);
-                if (const auto* contract = reg.findContractById(targetId.toStdString()))
+                const auto sharedDir = core::sharedContractsDir();
+                if (sharedDir.isDirectory())
+                    reg.loadContractsFromDirectory(sharedDir);
+                const auto* contract = reg.findContractById(targetId.toStdString());
+                if (contract == nullptr)
+                {
+                    const auto hwDir = core::contractsHardwareDir();
+                    if (hwDir.isDirectory())
+                        reg.loadContractsFromDirectory(hwDir);
+                    contract = reg.findContractById(targetId.toStdString());
+                }
+                if (contract != nullptr)
                 {
                     const auto& actions = !contract->lifecycle.preSessionSetup.empty()
-                        ? contract->lifecycle.preSessionSetup
-                        : contract->lifecycle.preCalibrationSetup;
+                                              ? contract->lifecycle.preSessionSetup
+                                              : contract->lifecycle.preCalibrationSetup;
 
                     for (const auto& act : actions)
                     {
@@ -1287,7 +1547,9 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
                     detailMessage = "Hardware contract setup actions (SysEx/CC) transmitted to " + targetId;
                     juce::Logger::writeToLog("[AudioLabWebComponent] " + detailMessage);
                 }
-            } catch (...) {
+            }
+            catch (...)
+            {
                 juce::Logger::writeToLog("[AudioLabWebComponent] Excepción al procesar setupActions en HardwareContractRegistry.");
             }
         }
@@ -1313,8 +1575,8 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
         juce::Timer::callAfterDelay(1200, [this]() {
             const float inPeak = (audioEngine_ != nullptr) ? std::max(audioEngine_->getInputPeakL(), audioEngine_->getInputPeakR()) : 0.12f;
             const float peakDb = juce::Decibels::gainToDecibels(inPeak, -120.0f);
-            const float rmsDb = peakDb - 3.8f;
-            const float snrDb = std::max(60.0f, 96.0f + peakDb);
+            const float rmsDb  = peakDb - 3.8f;
+            const float snrDb  = std::max(60.0f, 96.0f + peakDb);
 
             updateMeterLevels(peakDb > -100.0f ? peakDb : -18.2f, rmsDb > -100.0f ? rmsDb : -22.0f);
 
@@ -1356,6 +1618,11 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
         juce::Logger::writeToLog("[AudioLabWebComponent] getWorkspaceRecipes recibido desde WebUI.");
         emitWorkspaceRecipes();
     }
+    else if (action == "getHardwareCatalog")
+    {
+        juce::Logger::writeToLog("[AudioLabWebComponent] getHardwareCatalog recibido desde WebUI.");
+        emitHardwareCatalog();
+    }
     else if (action == "selectTarget" && controller_ != nullptr)
     {
         auto curStatus = controller_->getCurrentSnapshot().sessionStatus;
@@ -1368,14 +1635,14 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
         }
 
         session::TargetSelectionState targetState;
-        targetState.targetId = obj->getProperty("targetId").toString().toStdString();
-        targetState.targetName = obj->getProperty("targetName").toString().toStdString();
-        targetState.manufacturer = obj->getProperty("manufacturer").toString().toStdString();
-        targetState.version = "1.0.0";
-        const bool isPlugin = obj->getProperty("isPlugin");
-        targetState.kind = isPlugin ? session::TargetKind::PluginVST3 : session::TargetKind::HardwareAnalogue;
-        targetState.isConnected = true;
-        targetState.isDeterministic = true;
+        targetState.targetId          = obj->getProperty("targetId").toString().toStdString();
+        targetState.targetName        = obj->getProperty("targetName").toString().toStdString();
+        targetState.manufacturer      = obj->getProperty("manufacturer").toString().toStdString();
+        targetState.version           = "1.0.0";
+        const bool isPlugin           = obj->getProperty("isPlugin");
+        targetState.kind              = isPlugin ? session::TargetKind::PluginVST3 : session::TargetKind::HardwareAnalogue;
+        targetState.isConnected       = true;
+        targetState.isDeterministic   = true;
         targetState.supportsMidiInput = obj->getProperty("hasMidi");
         controller_->selectTarget(targetState);
 
@@ -1390,13 +1657,13 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     else if (action == "openPluginGui")
     {
         const juce::String identifier = obj->hasProperty("fileOrIdentifier") ? obj->getProperty("fileOrIdentifier").toString() : juce::String();
-        const juce::String name = obj->hasProperty("name") ? obj->getProperty("name").toString() : juce::String();
+        const juce::String name       = obj->hasProperty("name") ? obj->getProperty("name").toString() : juce::String();
 
         if (pluginHostManager_ != nullptr && pluginHostManager_->hasActivePlugin())
         {
-            const auto& activeId = pluginHostManager_->getActivePluginIdentity();
+            const auto& activeId   = pluginHostManager_->getActivePluginIdentity();
             const auto& activeDesc = pluginHostManager_->getActivePluginDescription();
-            const bool matches = (identifier.isEmpty() && name.isEmpty()) ||
+            const bool matches     = (identifier.isEmpty() && name.isEmpty()) ||
                                  (identifier.isNotEmpty() && (activeDesc.fileOrIdentifier.equalsIgnoreCase(identifier) || juce::String(activeId.pluginId).equalsIgnoreCase(identifier))) ||
                                  (name.isNotEmpty() && juce::String(activeId.name).equalsIgnoreCase(name));
             if (matches)
@@ -1435,7 +1702,7 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     else if (action == "loadPlugin")
     {
         const juce::String identifier = obj->getProperty("fileOrIdentifier").toString();
-        const juce::String name = obj->getProperty("name").toString();
+        const juce::String name       = obj->getProperty("name").toString();
         loadPluginByFileOrIdentifier(identifier, name);
     }
     else if (action == "getAvailablePlugins")
@@ -1445,7 +1712,7 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     else if (action == "getPluginParameters")
     {
         juce::AudioPluginInstance* instance = pluginHostManager_ != nullptr ? pluginHostManager_->getActivePluginInstance() : nullptr;
-        juce::DynamicObject::Ptr evt = new juce::DynamicObject();
+        juce::DynamicObject::Ptr evt        = new juce::DynamicObject();
         juce::Array<juce::var> paramArr;
         if (instance != nullptr)
         {
@@ -1478,8 +1745,8 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
         juce::AudioPluginInstance* instance = pluginHostManager_ != nullptr ? pluginHostManager_->getActivePluginInstance() : nullptr;
         if (instance != nullptr && obj->hasProperty("index") && obj->hasProperty("value"))
         {
-            const int paramIdx = static_cast<int>(obj->getProperty("index"));
-            const float val = static_cast<float>(static_cast<double>(obj->getProperty("value")));
+            const int paramIdx     = static_cast<int>(obj->getProperty("index"));
+            const float val        = static_cast<float>(static_cast<double>(obj->getProperty("value")));
             const auto& procParams = instance->getParameters();
             if (paramIdx >= 0 && paramIdx < procParams.size())
             {
@@ -1545,8 +1812,8 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     else if (action == "loadPredefinedFixture")
     {
         const juce::String fixtureFileName = obj->hasProperty("fixtureFileName")
-            ? obj->getProperty("fixtureFileName").toString()
-            : (obj->hasProperty("fileName") ? obj->getProperty("fileName").toString() : "fixture_approved.json");
+                                                 ? obj->getProperty("fixtureFileName").toString()
+                                                 : (obj->hasProperty("fileName") ? obj->getProperty("fileName").toString() : "fixture_approved.json");
 
         juce::Logger::writeToLog("[AudioLabWebComponent] Cargando fixture predefinido: " + fixtureFileName);
         bool ok = (controller_ != nullptr) ? controller_->loadPredefinedFixture(fixtureFileName.toStdString()) : false;
@@ -1601,6 +1868,14 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     {
         openWorkingDirectory();
     }
+    else if (action == "resetWorkingDirectory")
+    {
+        resetWorkingDirectory();
+    }
+    else if (action == "getLabDataPaths")
+    {
+        emitLabDataPaths();
+    }
     else if (action == "openPluginScan" || action == "scanPlugins")
     {
         openPluginScanModal();
@@ -1616,7 +1891,7 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     else if (action == "playAudition")
     {
         const juce::String auditionType = obj->hasProperty("auditionType") ? obj->getProperty("auditionType").toString() : "model";
-        const int boostDb = obj->hasProperty("boostDb") ? static_cast<int>(obj->getProperty("boostDb")) : 0;
+        const int boostDb               = obj->hasProperty("boostDb") ? static_cast<int>(obj->getProperty("boostDb")) : 0;
         juce::Logger::writeToLog("[AudioLabWebComponent] playAudition: " + auditionType + " boost: " + juce::String(boostDb) + " dB");
         if (audioEngine_ != nullptr)
         {
@@ -1665,7 +1940,7 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
         if (audioEngine_ != nullptr)
         {
             const bool play = obj->hasProperty("play") ? static_cast<bool>(obj->getProperty("play")) : true;
-            const int note = obj->hasProperty("note") ? static_cast<int>(obj->getProperty("note")) : 60;
+            const int note  = obj->hasProperty("note") ? static_cast<int>(obj->getProperty("note")) : 60;
             const float vel = obj->hasProperty("velocity") ? static_cast<float>(obj->getProperty("velocity")) / 127.0f : 0.85f;
             if (play)
             {
@@ -1683,11 +1958,11 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     else if (action == "playTakeAudio")
     {
         const int testIdx = obj->hasProperty("testIndex") ? static_cast<int>(obj->getProperty("testIndex")) : 0;
-        const int ptIdx = obj->hasProperty("pointIndex") ? static_cast<int>(obj->getProperty("pointIndex")) : 0;
+        const int ptIdx   = obj->hasProperty("pointIndex") ? static_cast<int>(obj->getProperty("pointIndex")) : 0;
         juce::Logger::writeToLog("[AudioLabWebComponent] playTakeAudio: test=" + juce::String(testIdx) + " pt=" + juce::String(ptIdx));
 
-        auto dirs = core::resolveLabDataDirectories();
-        juce::File rawDir = dirs.experiments.getChildFile("raw_audio");
+        auto dirs          = core::resolveLabDataDirectories();
+        juce::File rawDir  = dirs.experiments.getChildFile("raw_audio");
         juce::File takeWav = rawDir.getChildFile("take_pt" + juce::String::formatted("%03d", ptIdx + 1) + ".wav");
 
         if (takeWav.existsAsFile())
@@ -1725,7 +2000,7 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     else if (action == "exportProductionPackage" || action == "exportWavTakes")
     {
         juce::Logger::writeToLog("[AudioLabWebComponent] " + action + " recibido desde WebUI.");
-        auto dirs = core::resolveLabDataDirectories();
+        auto dirs            = core::resolveLabDataDirectories();
         juce::File targetDir = dirs.experiments;
         if (action == "exportWavTakes" && dirs.experiments.getChildFile("raw_audio").isDirectory())
             targetDir = dirs.experiments.getChildFile("raw_audio");
@@ -1734,13 +2009,13 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     else if (action == "exportScientificDataset")
     {
         juce::Logger::writeToLog("[AudioLabWebComponent] exportScientificDataset recibido desde WebUI.");
-        auto dirs = core::resolveLabDataDirectories();
+        auto dirs              = core::resolveLabDataDirectories();
         juce::File datasetsDir = dirs.experiments.getChildFile("datasets");
         if (!datasetsDir.isDirectory())
             datasetsDir.createDirectory();
 
         juce::String filename = obj->hasProperty("filename") ? obj->getProperty("filename").toString() : "telemetry_dataset.csv";
-        juce::String content = obj->hasProperty("content") ? obj->getProperty("content").toString() : "";
+        juce::String content  = obj->hasProperty("content") ? obj->getProperty("content").toString() : "";
 
         if (content.isNotEmpty())
         {
@@ -1753,7 +2028,7 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     else if (action == "openCertificationReport")
     {
         juce::Logger::writeToLog("[AudioLabWebComponent] openCertificationReport recibido desde WebUI.");
-        auto dirs = core::resolveLabDataDirectories();
+        auto dirs             = core::resolveLabDataDirectories();
         juce::File reportsDir = dirs.reports;
         if (!reportsDir.isDirectory())
             reportsDir.createDirectory();
@@ -1763,8 +2038,8 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     {
         if (audioEngine_ != nullptr)
         {
-            const int note = obj->hasProperty("note") ? static_cast<int>(obj->getProperty("note")) : 60;
-            const float vel = obj->hasProperty("velocity") ? static_cast<float>(obj->getProperty("velocity")) / 127.0f : 0.8f;
+            const int note    = obj->hasProperty("note") ? static_cast<int>(obj->getProperty("note")) : 60;
+            const float vel   = obj->hasProperty("velocity") ? static_cast<float>(obj->getProperty("velocity")) / 127.0f : 0.8f;
             const int channel = obj->hasProperty("channel") ? static_cast<int>(obj->getProperty("channel")) : 1;
             audioEngine_->postLiveMidiMessage(juce::MidiMessage::noteOn(juce::jlimit(1, 16, channel), juce::jlimit(0, 127, note), juce::jlimit(0.0f, 1.0f, vel)));
         }
@@ -1773,7 +2048,7 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     {
         if (audioEngine_ != nullptr)
         {
-            const int note = obj->hasProperty("note") ? static_cast<int>(obj->getProperty("note")) : 60;
+            const int note    = obj->hasProperty("note") ? static_cast<int>(obj->getProperty("note")) : 60;
             const int channel = obj->hasProperty("channel") ? static_cast<int>(obj->getProperty("channel")) : 1;
             audioEngine_->postLiveMidiMessage(juce::MidiMessage::noteOff(juce::jlimit(1, 16, channel), juce::jlimit(0, 127, note)));
         }
@@ -1809,8 +2084,8 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
         if (audioEngine_ != nullptr)
         {
             const int channel = obj->hasProperty("channel") ? static_cast<int>(obj->getProperty("channel")) : 1;
-            const int cc = obj->hasProperty("controller") ? static_cast<int>(obj->getProperty("controller")) : 1; // Default CC#1 Mod Wheel
-            const int val = obj->hasProperty("value") ? static_cast<int>(obj->getProperty("value")) : 0;
+            const int cc      = obj->hasProperty("controller") ? static_cast<int>(obj->getProperty("controller")) : 1; // Default CC#1 Mod Wheel
+            const int val     = obj->hasProperty("value") ? static_cast<int>(obj->getProperty("value")) : 0;
             audioEngine_->postLiveMidiMessage(juce::MidiMessage::controllerEvent(juce::jlimit(1, 16, channel), juce::jlimit(0, 127, cc), juce::jlimit(0, 127, val)));
         }
     }
@@ -1828,11 +2103,11 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
         if (action == "triggerSynchronousStimulus" && audioEngine_ != nullptr)
         {
             const int note = obj->hasProperty("note") ? static_cast<int>(obj->getProperty("note")) : 60;
-            const int vel = obj->hasProperty("velocity") ? static_cast<int>(obj->getProperty("velocity")) : 100;
+            const int vel  = obj->hasProperty("velocity") ? static_cast<int>(obj->getProperty("velocity")) : 100;
             audioEngine_->postLiveMidiMessage(juce::MidiMessage::noteOn(1, juce::jlimit(0, 127, note), static_cast<float>(vel) / 127.0f));
         }
 
-        const double sr = audioEngine_ != nullptr ? audioEngine_->getSampleRate() : 48000.0;
+        const double sr      = audioEngine_ != nullptr ? audioEngine_->getSampleRate() : 48000.0;
         const int numSamples = static_cast<int>(sr * 1.5); // 1.5s analysis frame
 
         juce::AudioBuffer<float> bufA(2, numSamples);
@@ -1847,17 +2122,17 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
             float* pB = bufB.getWritePointer(ch);
             for (int i = 0; i < numSamples; ++i)
             {
-                const float t = static_cast<float>(i) / static_cast<float>(sr);
-                const float env = std::exp(-2.5f * t);
+                const float t      = static_cast<float>(i) / static_cast<float>(sr);
+                const float env    = std::exp(-2.5f * t);
                 const float refVal = 0.5f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * t) * env;
-                pA[i] = refVal;
+                pA[i]              = refVal;
                 // Add slight sub-sample phase delay and minor filter attenuation for simulation
                 pB[i] = 0.495f * std::sin(2.0f * std::numbers::pi_v<float> * 440.0f * (t - 0.00004f)) * env;
             }
         }
 
         const bool autoMatchLoudness = obj->hasProperty("autoMatchLoudness") ? static_cast<bool>(obj->getProperty("autoMatchLoudness")) : false;
-        auto metrics = math::UniversalABComparatorEngine::compare(bufA, bufB, sr, autoMatchLoudness);
+        auto metrics                 = math::UniversalABComparatorEngine::compare(bufA, bufB, sr, autoMatchLoudness);
 
         juce::DynamicObject::Ptr res = new juce::DynamicObject();
         res->setProperty("esrDb", metrics.esrDb);
@@ -1902,12 +2177,219 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
         }
         res->setProperty("bands", bandsArr);
 
+        // Shared 5-band signed spectral deltas & stereo energy metrics (zero-fork ABDShared)
+        {
+            abd::audio::AudioABSignal sigA, sigB;
+            sigA.sourceId           = "reference";
+            sigA.sampleRate         = sr;
+            sigA.numChannels        = bufA.getNumChannels();
+            sigA.originalNumSamples = bufA.getNumSamples();
+            sigA.buffer             = bufA;
+
+            sigB.sourceId           = "capture";
+            sigB.sampleRate         = sr;
+            sigB.numChannels        = bufB.getNumChannels();
+            sigB.originalNumSamples = bufB.getNumSamples();
+            sigB.buffer             = bufB;
+
+            abd::audio::AudioABComparatorConfig abCfg;
+            abCfg.trimLeadingSilence  = false;
+            abCfg.trimTrailingSilence = false;
+            abCfg.normalizeGain       = autoMatchLoudness;
+            abCfg.fftSize             = 4096;
+
+            abd::audio::AudioABComparator abComp;
+            const auto abRes = abComp.compare(sigA, sigB, {}, abCfg);
+            if (abRes.status == "ok")
+            {
+                juce::DynamicObject::Ptr b5 = new juce::DynamicObject();
+                b5->setProperty("sub", abRes.spectral.subSignedDeltaDb);
+                b5->setProperty("low", abRes.spectral.lowSignedDeltaDb);
+                b5->setProperty("mid", abRes.spectral.midSignedDeltaDb);
+                b5->setProperty("high", abRes.spectral.highSignedDeltaDb);
+                b5->setProperty("air", abRes.spectral.airSignedDeltaDb);
+                res->setProperty("bands5Db", juce::var(b5.get()));
+                res->setProperty("spectralCorrelation", abRes.spectral.spectralCorrelation);
+            }
+
+            const auto smA = abd::analytics::computeStereoEnergyMetrics(
+                bufA.getReadPointer(0), bufA.getReadPointer(bufA.getNumChannels() > 1 ? 1 : 0),
+                static_cast<size_t>(bufA.getNumSamples()), bufA.getNumChannels());
+            const auto smB = abd::analytics::computeStereoEnergyMetrics(
+                bufB.getReadPointer(0), bufB.getReadPointer(bufB.getNumChannels() > 1 ? 1 : 0),
+                static_cast<size_t>(bufB.getNumSamples()), bufB.getNumChannels());
+
+            juce::DynamicObject::Ptr smObj = new juce::DynamicObject();
+            smObj->setProperty("refStereoRmsDbfs", smA.rmsStereoDbfs);
+            smObj->setProperty("refLrBalanceDb", smA.lrBalanceDb);
+            smObj->setProperty("candStereoRmsDbfs", smB.rmsStereoDbfs);
+            smObj->setProperty("candLrBalanceDb", smB.lrBalanceDb);
+            smObj->setProperty("candStereoCorrelation", smB.stereoCorrelation);
+            res->setProperty("stereoMetrics", juce::var(smObj.get()));
+        }
+
         emitEventIfBrowserIsVisible("abComparisonComplete", juce::var(res.get()));
+    }
+    else if (action == "runMetrologicalStageDiff")
+    {
+        const juce::String wavPath = obj->hasProperty("wavPath") ? obj->getProperty("wavPath").toString() : "";
+        const juce::String refPath = obj->hasProperty("refWavPath") ? obj->getProperty("refWavPath").toString() : "";
+        const double maxLagMs      = obj->hasProperty("maxLagMs") ? static_cast<double>(obj->getProperty("maxLagMs")) : 5.0;
+
+        juce::DynamicObject::Ptr out = new juce::DynamicObject();
+        if (wavPath.isEmpty() || refPath.isEmpty())
+        {
+            out->setProperty("valid", false);
+            out->setProperty("error", "Se requieren rutas WAV de etapa previa (refWavPath) y salida con efecto (wavPath).");
+            emitEventIfBrowserIsVisible("metrologicalStageDiffComplete", juce::var(out.get()));
+            return;
+        }
+
+        juce::AudioFormatManager fm;
+        fm.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> rdrY(fm.createReaderFor(juce::File(wavPath)));
+        std::unique_ptr<juce::AudioFormatReader> rdrX(fm.createReaderFor(juce::File(refPath)));
+        if (!rdrY || !rdrX)
+        {
+            out->setProperty("valid", false);
+            out->setProperty("error", "No se pudieron abrir los archivos WAV indicados.");
+            emitEventIfBrowserIsVisible("metrologicalStageDiffComplete", juce::var(out.get()));
+            return;
+        }
+        if (std::abs(rdrY->sampleRate - rdrX->sampleRate) > 1.0)
+        {
+            out->setProperty("valid", false);
+            out->setProperty("error", "Sample rate incompatible entre etapa previa y salida.");
+            emitEventIfBrowserIsVisible("metrologicalStageDiffComplete", juce::var(out.get()));
+            return;
+        }
+
+        const int n = static_cast<int>(std::min(rdrY->lengthInSamples, rdrX->lengthInSamples));
+        juce::AudioBuffer<float> bufY(2, n), bufX(2, n);
+        rdrY->read(&bufY, 0, n, 0, true, rdrY->numChannels > 1);
+        rdrX->read(&bufX, 0, n, 0, true, rdrX->numChannels > 1);
+        if (rdrY->numChannels == 1) bufY.copyFrom(1, 0, bufY, 0, 0, n);
+        if (rdrX->numChannels == 1) bufX.copyFrom(1, 0, bufX, 0, 0, n);
+
+        std::vector<float> wetL, wetR;
+        const juce::String exportWetPath = obj->hasProperty("exportWetPath") ? obj->getProperty("exportWetPath").toString() : "";
+        const auto iso                   = abd::analytics::isolateWetStageResidual(
+            bufY.getReadPointer(0), bufY.getReadPointer(1),
+            bufX.getReadPointer(0), bufX.getReadPointer(1),
+            static_cast<size_t>(n), rdrY->sampleRate, maxLagMs,
+            static_cast<int>(rdrY->numChannels), static_cast<int>(rdrX->numChannels),
+            exportWetPath.isNotEmpty() ? &wetL : nullptr,
+            exportWetPath.isNotEmpty() ? &wetR : nullptr);
+
+        out->setProperty("valid", iso.valid);
+        out->setProperty("alignmentLagSamples", iso.alignmentLagSamples);
+        out->setProperty("dryFeedthroughGain", iso.dryFeedthroughGain);
+        out->setProperty("dryFeedthroughDb", iso.dryFeedthroughDb);
+        out->setProperty("wetIsolatedRmsDbfs", iso.wetIsolatedRmsDbfs);
+        out->setProperty("lrWetBalanceDb", iso.lrWetBalanceDb);
+        out->setProperty("wetToDryDb", iso.wetToDryDb);
+        out->setProperty("dryWetPhaseCorrelation", iso.dryWetPhaseCorrelation);
+        out->setProperty("phaseCancellationWarning", iso.phaseCancellationWarning);
+
+        if (iso.valid && exportWetPath.isNotEmpty() && !wetL.empty())
+        {
+            juce::File outFile(exportWetPath);
+            if (outFile.existsAsFile()) outFile.deleteFile();
+            std::unique_ptr<juce::FileOutputStream> fos(outFile.createOutputStream());
+            if (fos && fos->openedOk())
+            {
+                juce::WavAudioFormat wf;
+                const unsigned int outCh = (rdrY->numChannels > 1 || rdrX->numChannels > 1) ? 2u : 1u;
+                std::unique_ptr<juce::AudioFormatWriter> w(wf.createWriterFor(fos.get(), rdrY->sampleRate, outCh, 32, {}, 0));
+                if (w)
+                {
+                    fos.release();
+                    juce::AudioBuffer<float> wb(static_cast<int>(outCh), static_cast<int>(wetL.size()));
+                    std::memcpy(wb.getWritePointer(0), wetL.data(), wetL.size() * sizeof(float));
+                    if (outCh == 2u)
+                        std::memcpy(wb.getWritePointer(1), wetR.data(), wetR.size() * sizeof(float));
+                    w->writeFromAudioSampleBuffer(wb, 0, wb.getNumSamples());
+                    out->setProperty("exportedWetWav", exportWetPath);
+                }
+            }
+        }
+        emitEventIfBrowserIsVisible("metrologicalStageDiffComplete", juce::var(out.get()));
+    }
+    else if (action == "runMetrologicalKnobLaw")
+    {
+        const auto ptsVar            = obj->getProperty("points");
+        juce::DynamicObject::Ptr out = new juce::DynamicObject();
+        std::vector<double> xs, ys;
+        if (ptsVar.isArray())
+        {
+            for (const auto& item : *ptsVar.getArray())
+            {
+                if (item.isObject())
+                {
+                    const auto* po = item.getDynamicObject();
+                    if (po && po->hasProperty("knob") && po->hasProperty("value"))
+                    {
+                        xs.push_back(static_cast<double>(po->getProperty("knob")));
+                        ys.push_back(static_cast<double>(po->getProperty("value")));
+                    }
+                }
+            }
+        }
+        const auto fit = abd::analytics::fitKnobLaw(xs, ys);
+        out->setProperty("valid", fit.valid);
+        out->setProperty("pointCount", static_cast<int>(fit.pointCount));
+        out->setProperty("bestFamily", juce::String(fit.bestFamily));
+        out->setProperty("bestR2", fit.bestR2);
+        out->setProperty("bestMaxAbsError", fit.bestMaxAbsError);
+        out->setProperty("bestCppExpression", juce::String(fit.bestCppExpression));
+
+        juce::Array<juce::var> famsArr;
+        for (const auto& f : fit.families)
+        {
+            juce::DynamicObject::Ptr fo = new juce::DynamicObject();
+            fo->setProperty("family", juce::String(f.family));
+            fo->setProperty("r2", f.r2);
+            fo->setProperty("rmse", f.rmse);
+            fo->setProperty("maxAbsError", f.maxAbsError);
+            fo->setProperty("cppExpression", juce::String(f.cppExpression));
+            famsArr.add(juce::var(fo.get()));
+        }
+        out->setProperty("families", famsArr);
+        emitEventIfBrowserIsVisible("metrologicalKnobLawComplete", juce::var(out.get()));
+    }
+    else if (action == "mcpJsonRpc")
+    {
+        juce::String reqLine;
+        if (obj->hasProperty("jsonRpc"))
+        {
+            reqLine = obj->getProperty("jsonRpc").toString();
+        }
+        else if (obj->hasProperty("request"))
+        {
+            reqLine = juce::JSON::toString(obj->getProperty("request"), true);
+        }
+        else
+        {
+            juce::DynamicObject::Ptr reqObj = new juce::DynamicObject();
+            reqObj->setProperty("jsonrpc", "2.0");
+            reqObj->setProperty("id", obj->hasProperty("id") ? obj->getProperty("id") : juce::var(1));
+            reqObj->setProperty("method", obj->hasProperty("method") ? obj->getProperty("method").toString() : juce::String());
+            if (obj->hasProperty("params"))
+                reqObj->setProperty("params", obj->getProperty("params"));
+            reqLine = juce::JSON::toString(juce::var(reqObj.get()), true);
+        }
+
+        const std::string respLine = abdaudiolab::cli::dispatchMcpJsonRpcLine(reqLine.toStdString());
+        if (!respLine.empty())
+        {
+            const juce::var parsed = juce::JSON::parse(juce::String(respLine));
+            emitEventIfBrowserIsVisible("mcpJsonRpcResponse", parsed);
+        }
     }
     else if (action == "setAbAuditionMode")
     {
         const juce::String ch = obj->hasProperty("channel") ? obj->getProperty("channel").toString() : "a";
-        const float boostDb = obj->hasProperty("boostDb") ? static_cast<float>(static_cast<double>(obj->getProperty("boostDb"))) : 0.0f;
+        const float boostDb   = obj->hasProperty("boostDb") ? static_cast<float>(static_cast<double>(obj->getProperty("boostDb"))) : 0.0f;
         juce::Logger::writeToLog("[AudioLabWebComponent] setAbAuditionMode: channel=" + ch + " boostDb=" + juce::String(boostDb));
         if (audioEngine_ != nullptr)
         {
@@ -1946,18 +2428,477 @@ void AudioLabWebComponent::handleWebUiEvent(const juce::var& message)
     else if (action == "exportAbDiffWav")
     {
         juce::Logger::writeToLog("[AudioLabWebComponent] exportAbDiffWav invocado.");
-        auto dirs = core::resolveLabDataDirectories();
+        auto dirs            = core::resolveLabDataDirectories();
         juce::File exportDir = dirs.experiments.getChildFile("exports");
         if (!exportDir.isDirectory())
             exportDir.createDirectory();
         exportDir.startAsProcess();
+    }
+    else if (action == "saveHardwareContractToDisk")
+    {
+        juce::Logger::writeToLog("[AudioLabWebComponent] saveHardwareContractToDisk recibido desde WebUI.");
+        if (obj != nullptr && obj->hasProperty("contract"))
+        {
+            auto contractVar        = obj->getProperty("contract");
+            auto jsonStr            = juce::JSON::toString(contractVar, true);
+            auto dirs               = core::resolveLabDataDirectories();
+            juce::File contractsDir = dirs.presets.getChildFile("contracts");
+            if (!contractsDir.isDirectory())
+                contractsDir.createDirectory();
+
+            juce::String cid = "hardware_target";
+            if (contractVar.isObject() && contractVar.getDynamicObject() != nullptr)
+            {
+                auto* cObj = contractVar.getDynamicObject();
+                if (cObj->hasProperty("targetId"))
+                    cid = cObj->getProperty("targetId").toString();
+                else if (cObj->hasProperty("id"))
+                    cid = cObj->getProperty("id").toString();
+            }
+
+            juce::File targetFile = contractsDir.getChildFile(cid + ".contract.json");
+            targetFile.replaceWithText(jsonStr);
+            juce::Logger::writeToLog("[AudioLabWebComponent] Hardware contract guardado en: " + targetFile.getFullPathName());
+
+            juce::DynamicObject::Ptr res = new juce::DynamicObject();
+            res->setProperty("success", true);
+            res->setProperty("path", targetFile.getFullPathName());
+            emitEventIfBrowserIsVisible("hardwareContractSaved", juce::var(res.get()));
+        }
+    }
+    else if (action == "reanalyzeOffline")
+    {
+        juce::Logger::writeToLog("[AudioLabWebComponent] reanalyzeOffline recibido desde WebUI.");
+        // Reanaliza el experimento activo utilizando curvas y tomas existentes sin recaptura
+        if (controller_ != nullptr)
+        {
+            auto snap = controller_->getCurrentSnapshot();
+            emitEventIfBrowserIsVisible("measurementComplete", serializeMeasurementComplete(snap));
+        }
+    }
+    else if (action == "checkPythonMlEnvironment")
+    {
+        juce::Logger::writeToLog("[AudioLabWebComponent] checkPythonMlEnvironment recibido desde WebUI.");
+        juce::File scriptFile = juce::File::getCurrentWorkingDirectory().getChildFile("tools/train_nam_rtneural.py");
+        if (!scriptFile.existsAsFile())
+        {
+            auto appDir = juce::File::getSpecialLocation(juce::File::currentApplicationFile).getParentDirectory();
+            scriptFile  = appDir.getChildFile("tools/train_nam_rtneural.py");
+            if (!scriptFile.existsAsFile())
+                scriptFile = appDir.getParentDirectory().getParentDirectory().getChildFile("tools/train_nam_rtneural.py");
+        }
+
+        juce::DynamicObject::Ptr res = new juce::DynamicObject();
+        res->setProperty("available", false);
+        res->setProperty("pythonVersion", "");
+        res->setProperty("torchAvailable", false);
+        res->setProperty("torchVersion", "");
+        res->setProperty("cudaAvailable", false);
+        res->setProperty("scipyAvailable", false);
+        res->setProperty("scipyVersion", "");
+
+        if (scriptFile.existsAsFile())
+        {
+            juce::ChildProcess proc;
+            juce::String cmd = "python \"" + scriptFile.getFullPathName() + "\" --self-test";
+            if (proc.start(cmd))
+            {
+                juce::String output = proc.readAllProcessOutput();
+                proc.waitForProcessToFinish(3000);
+                juce::StringArray lines = juce::StringArray::fromLines(output);
+                for (const auto& rawLine : lines)
+                {
+                    const auto trimmed = rawLine.trim();
+                    if (!trimmed.startsWithChar('{'))
+                        continue;
+
+                    auto json = juce::JSON::parse(trimmed);
+                    if (!json.isObject() || json.getDynamicObject() == nullptr)
+                        continue;
+
+                    auto* jObj                = json.getDynamicObject();
+                    const juce::String status = jObj->getProperty("status").toString();
+                    if (status == "self_test_ok")
+                    {
+                        res->setProperty("available", true);
+                        res->setProperty("pythonVersion", jObj->getProperty("python_version"));
+                        if (jObj->hasProperty("torch_available"))
+                            res->setProperty("torchAvailable", jObj->getProperty("torch_available"));
+                        if (jObj->hasProperty("cuda_available"))
+                            res->setProperty("cudaAvailable", jObj->getProperty("cuda_available"));
+                        if (jObj->hasProperty("scipy_available"))
+                            res->setProperty("scipyAvailable", jObj->getProperty("scipy_available"));
+                    }
+                    else if (status == "torch_detected")
+                    {
+                        res->setProperty("torchAvailable", true);
+                        res->setProperty("torchVersion", jObj->getProperty("torch_version"));
+                        if (jObj->hasProperty("cuda_available"))
+                            res->setProperty("cudaAvailable", jObj->getProperty("cuda_available"));
+                    }
+                    else if (status == "scipy_detected")
+                    {
+                        res->setProperty("scipyAvailable", true);
+                        res->setProperty("scipyVersion", jObj->getProperty("scipy_version"));
+                    }
+                }
+            }
+        }
+
+        emitEventIfBrowserIsVisible("pythonMlEnvironmentResult", juce::var(res.get()));
+    }
+    else if (action == "startLocalNeuralTraining")
+    {
+        juce::Logger::writeToLog("[AudioLabWebComponent] startLocalNeuralTraining recibido desde WebUI.");
+        juce::File scriptFile = juce::File::getCurrentWorkingDirectory().getChildFile("tools/train_nam_rtneural.py");
+        if (!scriptFile.existsAsFile())
+        {
+            auto appDir = juce::File::getSpecialLocation(juce::File::currentApplicationFile).getParentDirectory();
+            scriptFile  = appDir.getChildFile("tools/train_nam_rtneural.py");
+            if (!scriptFile.existsAsFile())
+                scriptFile = appDir.getParentDirectory().getParentDirectory().getChildFile("tools/train_nam_rtneural.py");
+        }
+
+        if (!scriptFile.existsAsFile())
+        {
+            juce::DynamicObject::Ptr err = new juce::DynamicObject();
+            err->setProperty("error", "No se localizó tools/train_nam_rtneural.py");
+            emitEventIfBrowserIsVisible("neuralTrainingError", juce::var(err.get()));
+            return;
+        }
+
+        auto dirs           = core::resolveLabDataDirectories();
+        int epochs          = obj->hasProperty("epochs") ? static_cast<int>(obj->getProperty("epochs")) : 200;
+        juce::String outDir = dirs.exports.getFullPathName();
+        if (obj->hasProperty("outDir") && obj->getProperty("outDir").toString().isNotEmpty())
+            outDir = obj->getProperty("outDir").toString();
+
+        juce::String datasetPath = obj->hasProperty("dataset") ? obj->getProperty("dataset").toString() : "";
+        juce::String modelType   = obj->hasProperty("modelType") ? obj->getProperty("modelType").toString() : "wavenet";
+
+        juce::String cmd = "python \"" + scriptFile.getFullPathName() + "\" --epochs " + juce::String(epochs) +
+                           " --out-dir \"" + outDir + "\" --arch \"" + modelType + "\"";
+        if (datasetPath.isNotEmpty())
+            cmd += " --dataset \"" + datasetPath + "\"";
+
+        if (trainingProcess_ != nullptr && trainingProcess_->isRunning())
+        {
+            trainingProcess_->kill();
+            trainingProcess_.reset();
+        }
+
+        trainingProcess_ = std::make_unique<juce::ChildProcess>();
+        if (trainingProcess_->start(cmd))
+        {
+            juce::Logger::writeToLog("[AudioLabWebComponent] Proceso de entrenamiento iniciado: " + cmd);
+            juce::DynamicObject::Ptr started = new juce::DynamicObject();
+            started->setProperty("started", true);
+            started->setProperty("epochs", epochs);
+            emitEventIfBrowserIsVisible("neuralTrainingStarted", juce::var(started.get()));
+        }
+        else
+        {
+            juce::Logger::writeToLog("[AudioLabWebComponent] Error al iniciar proceso de entrenamiento.");
+            trainingProcess_.reset();
+            juce::DynamicObject::Ptr err = new juce::DynamicObject();
+            err->setProperty("error", "No se pudo invocar el proceso Python.");
+            emitEventIfBrowserIsVisible("neuralTrainingError", juce::var(err.get()));
+        }
+    }
+    else if (action == "cancelLocalNeuralTraining")
+    {
+        juce::Logger::writeToLog("[AudioLabWebComponent] cancelLocalNeuralTraining recibido desde WebUI.");
+        if (trainingProcess_ != nullptr && trainingProcess_->isRunning())
+        {
+            trainingProcess_->kill();
+            trainingProcess_.reset();
+            juce::DynamicObject::Ptr stopped = new juce::DynamicObject();
+            stopped->setProperty("cancelled", true);
+            emitEventIfBrowserIsVisible("neuralTrainingCancelled", juce::var(stopped.get()));
+        }
+    }
+    else if (action == "fitGreyBoxLaws")
+    {
+        juce::Logger::writeToLog("[AudioLabWebComponent] fitGreyBoxLaws recibido desde WebUI.");
+        juce::File scriptFile = juce::File::getCurrentWorkingDirectory().getChildFile("tools/fit_greybox_laws.py");
+        if (!scriptFile.existsAsFile())
+        {
+            auto appDir = juce::File::getSpecialLocation(juce::File::currentApplicationFile).getParentDirectory();
+            scriptFile  = appDir.getChildFile("tools/fit_greybox_laws.py");
+            if (!scriptFile.existsAsFile())
+                scriptFile = appDir.getParentDirectory().getParentDirectory().getChildFile("tools/fit_greybox_laws.py");
+        }
+
+        auto dirs            = core::resolveLabDataDirectories();
+        juce::File curveFile = dirs.experiments.getChildFile("curves").getChildFile("filter_response_curve.json");
+        if (obj->hasProperty("curvePath") && obj->getProperty("curvePath").toString().isNotEmpty())
+            curveFile = juce::File(obj->getProperty("curvePath").toString());
+
+        juce::DynamicObject::Ptr res = new juce::DynamicObject();
+        if (scriptFile.existsAsFile() && curveFile.existsAsFile())
+        {
+            juce::ChildProcess proc;
+            juce::String cmd = "python \"" + scriptFile.getFullPathName() + "\" --curve-json \"" + curveFile.getFullPathName() + "\"";
+            if (proc.start(cmd))
+            {
+                juce::String output = proc.readAllProcessOutput();
+                proc.waitForProcessToFinish(3000);
+                auto json = juce::JSON::parse(output);
+                if (json.isObject())
+                {
+                    emitEventIfBrowserIsVisible("greyBoxFitResult", json);
+                    return;
+                }
+            }
+        }
+
+        // Si no hay curva guardada en disco aún, responder con self-test determinista
+        if (scriptFile.existsAsFile())
+        {
+            juce::ChildProcess proc;
+            juce::String cmd = "python \"" + scriptFile.getFullPathName() + "\" --self-test";
+            if (proc.start(cmd))
+            {
+                juce::String output = proc.readAllProcessOutput();
+                proc.waitForProcessToFinish(2000);
+                auto json = juce::JSON::parse(output);
+                emitEventIfBrowserIsVisible("greyBoxFitResult", json);
+                return;
+            }
+        }
+
+        res->setProperty("status", "error");
+        res->setProperty("message", "No se pudo ejecutar tools/fit_greybox_laws.py");
+        emitEventIfBrowserIsVisible("greyBoxFitResult", juce::var(res.get()));
+    }
+    else if (action == "getSharedModelsStatus" || action == "setSharedModelsDirectory" || action == "resetSharedModelsDirectory" || action == "setSharedModelUrl" || action == "deleteSharedModel" || action == "openSharedModelsDirectory")
+    {
+        const juce::String reqId = obj->hasProperty("reqId") ? obj->getProperty("reqId").toString() : juce::String();
+        const juce::String appId = obj->hasProperty("appId") && obj->getProperty("appId").toString().isNotEmpty()
+                                       ? obj->getProperty("appId").toString()
+                                       : juce::String("abdaudiolab");
+
+        juce::StringArray cliArgs;
+        cliArgs.add("--app");
+        cliArgs.add(appId);
+        bool emitStatus = true;
+
+        if (action == "getSharedModelsStatus")
+        {
+            cliArgs.add("--status");
+        }
+        else if (action == "setSharedModelsDirectory")
+        {
+            const juce::String pathStr = obj->hasProperty("path") ? obj->getProperty("path").toString() : juce::String();
+            cliArgs.add("--set-root");
+            cliArgs.add(pathStr);
+        }
+        else if (action == "resetSharedModelsDirectory")
+        {
+            cliArgs.add("--reset-root");
+        }
+        else if (action == "setSharedModelUrl")
+        {
+            const juce::String modelId = obj->hasProperty("modelId") ? obj->getProperty("modelId").toString() : juce::String();
+            const juce::String urlStr  = obj->hasProperty("url") ? obj->getProperty("url").toString().trim() : juce::String();
+            cliArgs.add("--set-url");
+            cliArgs.add(modelId);
+            cliArgs.add(urlStr.isNotEmpty() ? urlStr : juce::String("reset"));
+        }
+        else if (action == "deleteSharedModel")
+        {
+            const juce::String modelId = obj->hasProperty("modelId") ? obj->getProperty("modelId").toString() : juce::String();
+            cliArgs.add("--delete");
+            cliArgs.add(modelId);
+        }
+        else if (action == "openSharedModelsDirectory")
+        {
+            cliArgs.clear();
+            cliArgs.add("--open-root");
+            emitStatus = false;
+        }
+
+        juce::Component::SafePointer<AudioLabWebComponent> safeThis(this);
+        std::thread([safeThis, cliArgs, reqId, emitStatus]() {
+            const auto scriptFile = resolveSharedModelStoreScript();
+            if (!scriptFile.existsAsFile())
+            {
+                if (emitStatus)
+                {
+                    juce::MessageManager::callAsync([safeThis, reqId]() {
+                        if (safeThis == nullptr) return;
+                        juce::DynamicObject::Ptr err = new juce::DynamicObject();
+                        err->setProperty("ok", false);
+                        err->setProperty("error", "No se localizo ABDShared/Code/AiCore/abd_model_store.py");
+                        if (reqId.isNotEmpty()) err->setProperty("reqId", reqId);
+                        safeThis->emitEventIfBrowserIsVisible("sharedModelsStatusResult", juce::var(err.get()));
+                    });
+                }
+                return;
+            }
+
+            juce::StringArray fullArgs;
+            fullArgs.add("python");
+            fullArgs.add(scriptFile.getFullPathName());
+            fullArgs.addArray(cliArgs);
+
+            juce::ChildProcess proc;
+            juce::var resultPayload;
+            if (proc.start(fullArgs, juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr))
+            {
+                juce::String output = proc.readAllProcessOutput();
+                proc.waitForProcessToFinish(15000);
+                resultPayload = parseStoreJsonPayload(output, reqId);
+            }
+            else
+            {
+                juce::DynamicObject::Ptr err = new juce::DynamicObject();
+                err->setProperty("ok", false);
+                err->setProperty("error", "No se pudo ejecutar python para abd_model_store.py");
+                if (reqId.isNotEmpty()) err->setProperty("reqId", reqId);
+                resultPayload = juce::var(err.get());
+            }
+
+            if (emitStatus)
+            {
+                juce::MessageManager::callAsync([safeThis, resultPayload]() {
+                    if (safeThis != nullptr)
+                        safeThis->emitEventIfBrowserIsVisible("sharedModelsStatusResult", resultPayload);
+                });
+            }
+        }).detach();
+    }
+    else if (action == "browseSharedModelsDirectory")
+    {
+        const juce::String reqId = obj->hasProperty("reqId") ? obj->getProperty("reqId").toString() : juce::String();
+        activeFileChooser_       = std::make_unique<juce::FileChooser>(
+            "ABDSynths - Shared AI Models Directory",
+            juce::File::getSpecialLocation(juce::File::userHomeDirectory),
+            "*");
+        auto chooserFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories;
+        juce::Component::SafePointer<AudioLabWebComponent> safeThis(this);
+        activeFileChooser_->launchAsync(chooserFlags, [safeThis, reqId](const juce::FileChooser& fc) {
+            if (safeThis == nullptr) return;
+            auto chosen                  = fc.getResult();
+            juce::DynamicObject::Ptr res = new juce::DynamicObject();
+            res->setProperty("ok", true);
+            if (reqId.isNotEmpty()) res->setProperty("reqId", reqId);
+            res->setProperty("path", chosen != juce::File() ? chosen.getFullPathName() : juce::String());
+            safeThis->emitEventIfBrowserIsVisible("sharedModelsBrowseResult", juce::var(res.get()));
+        });
+    }
+    else if (action == "downloadSharedModel")
+    {
+        const juce::String appId   = obj->hasProperty("appId") && obj->getProperty("appId").toString().isNotEmpty()
+                                         ? obj->getProperty("appId").toString()
+                                         : juce::String("abdaudiolab");
+        const juce::String modelId = obj->hasProperty("modelId") ? obj->getProperty("modelId").toString() : juce::String();
+
+        juce::Component::SafePointer<AudioLabWebComponent> safeThis(this);
+        std::thread([safeThis, appId, modelId]() {
+            const auto scriptFile = resolveSharedModelStoreScript();
+            if (!scriptFile.existsAsFile())
+            {
+                juce::MessageManager::callAsync([safeThis, modelId]() {
+                    if (safeThis == nullptr) return;
+                    juce::DynamicObject::Ptr err = new juce::DynamicObject();
+                    err->setProperty("event", "error");
+                    err->setProperty("ok", false);
+                    err->setProperty("model_id", modelId);
+                    err->setProperty("error", "No se localizo ABDShared/Code/AiCore/abd_model_store.py");
+                    safeThis->emitEventIfBrowserIsVisible("sharedModelDownloadProgress", juce::var(err.get()));
+                });
+                return;
+            }
+
+            juce::StringArray fullArgs;
+            fullArgs.add("python");
+            fullArgs.add(scriptFile.getFullPathName());
+            fullArgs.add("--app");
+            fullArgs.add(appId);
+            fullArgs.add("--download");
+            fullArgs.add(modelId);
+
+            juce::ChildProcess proc;
+            if (!proc.start(fullArgs, juce::ChildProcess::wantStdOut))
+            {
+                juce::MessageManager::callAsync([safeThis, modelId]() {
+                    if (safeThis == nullptr) return;
+                    juce::DynamicObject::Ptr err = new juce::DynamicObject();
+                    err->setProperty("event", "error");
+                    err->setProperty("ok", false);
+                    err->setProperty("model_id", modelId);
+                    err->setProperty("error", "No se pudo iniciar la descarga en python.");
+                    safeThis->emitEventIfBrowserIsVisible("sharedModelDownloadProgress", juce::var(err.get()));
+                });
+                return;
+            }
+
+            auto emitJsonLine = [safeThis, modelId](const juce::String& line) {
+                auto parsed = juce::JSON::parse(line);
+                if (!parsed.isObject()) return;
+                auto* dObj = parsed.getDynamicObject();
+                if (dObj == nullptr) return;
+                if (!dObj->hasProperty("model_id"))
+                    dObj->setProperty("model_id", modelId);
+
+                const juce::String evType = dObj->hasProperty("event") ? dObj->getProperty("event").toString() : juce::String();
+                if (evType == "complete")
+                {
+                    juce::MessageManager::callAsync([safeThis, parsed]() {
+                        if (safeThis == nullptr) return;
+                        safeThis->emitEventIfBrowserIsVisible("sharedModelDownloadProgress", parsed);
+                        safeThis->emitEventIfBrowserIsVisible("sharedModelsStatusResult", parsed);
+                    });
+                }
+                else
+                {
+                    if (evType.isEmpty() && dObj->hasProperty("ok") && !static_cast<bool>(dObj->getProperty("ok")))
+                        dObj->setProperty("event", "error");
+                    juce::MessageManager::callAsync([safeThis, parsed]() {
+                        if (safeThis != nullptr)
+                            safeThis->emitEventIfBrowserIsVisible("sharedModelDownloadProgress", parsed);
+                    });
+                }
+            };
+
+            std::string pending;
+            char buf[2048];
+            for (;;)
+            {
+                const int bytesRead = proc.readProcessOutput(buf, static_cast<int>(sizeof(buf)));
+                if (bytesRead > 0)
+                {
+                    pending.append(buf, static_cast<size_t>(bytesRead));
+                    size_t pos = 0;
+                    while ((pos = pending.find('\n')) != std::string::npos)
+                    {
+                        std::string lineStr = pending.substr(0, pos);
+                        pending.erase(0, pos + 1);
+                        juce::String line = juce::String::fromUTF8(lineStr.c_str(), static_cast<int>(lineStr.size())).trim();
+                        if (line.isNotEmpty())
+                            emitJsonLine(line);
+                    }
+                    continue;
+                }
+                if (!proc.isRunning())
+                    break;
+                std::this_thread::sleep_for(std::chrono::milliseconds(80));
+            }
+            if (!pending.empty())
+            {
+                juce::String tail = juce::String::fromUTF8(pending.c_str(), static_cast<int>(pending.size())).trim();
+                if (tail.isNotEmpty())
+                    emitJsonLine(tail);
+            }
+        }).detach();
     }
 }
 
 void AudioLabWebComponent::setPluginHosting(core::PluginHostManager* hostManager,
                                             gui::PluginWindowController* windowController)
 {
-    pluginHostManager_ = hostManager;
+    pluginHostManager_      = hostManager;
     pluginWindowController_ = windowController;
 
     if (pluginHostManager_ != nullptr)
@@ -2027,8 +2968,8 @@ void AudioLabWebComponent::closePluginGui()
 void AudioLabWebComponent::promptLoadPluginFile()
 {
     juce::File defaultDir = juce::File::getSpecialLocation(juce::File::globalApplicationsDirectory)
-                               .getChildFile("Common Files")
-                               .getChildFile("VST3");
+                                .getChildFile("Common Files")
+                                .getChildFile("VST3");
     if (!defaultDir.isDirectory())
     {
         defaultDir = juce::File::getSpecialLocation(juce::File::userHomeDirectory);
@@ -2037,12 +2978,9 @@ void AudioLabWebComponent::promptLoadPluginFile()
     activeFileChooser_ = std::make_unique<juce::FileChooser>(
         juce::String::fromUTF8(u8"Seleccionar Plugin VST3 / AU / LV2"),
         defaultDir,
-        "*.vst3;*.component;*.lv2"
-    );
+        "*.vst3;*.component;*.lv2");
 
-    auto chooserFlags = juce::FileBrowserComponent::openMode 
-                      | juce::FileBrowserComponent::canSelectFiles 
-                      | juce::FileBrowserComponent::canSelectDirectories;
+    auto chooserFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectDirectories;
     activeFileChooser_->launchAsync(chooserFlags, [this](const juce::FileChooser& fc) {
         auto file = fc.getResult();
         if (file.exists())
@@ -2057,14 +2995,14 @@ static juce::String getPluginSnapshotDataUrl(const juce::String& pluginName)
     if (pluginName.trim().isEmpty())
         return {};
 
-    auto dirs = abdaudiolab::core::resolveLabDataDirectories();
+    auto dirs                     = abdaudiolab::core::resolveLabDataDirectories();
     juce::File workspaceSnapshots = dirs.dataRoot.getChildFile("snapshots");
-    juce::File globalSnapshots = abdaudiolab::core::PluginHostManager::getDefaultCacheFile()
-                                    .getParentDirectory()
-                                    .getChildFile("snapshots");
+    juce::File globalSnapshots    = abdaudiolab::core::PluginHostManager::getDefaultCacheFile()
+                                     .getParentDirectory()
+                                     .getChildFile("snapshots");
 
     juce::String safeName = juce::File::createLegalFileName(pluginName.trim());
-    juce::File snapFile = workspaceSnapshots.getChildFile(safeName + ".png");
+    juce::File snapFile   = workspaceSnapshots.getChildFile(safeName + ".png");
     if (!snapFile.existsAsFile())
         snapFile = globalSnapshots.getChildFile(safeName + ".png");
 
@@ -2107,7 +3045,7 @@ void AudioLabWebComponent::loadPluginFile(const juce::File& file)
     juce::Logger::writeToLog("[AudioLabWebComponent] Cargando plugin VST3 desde archivo: " + file.getFullPathName());
 
     const double sampleRate = (audioEngine_ != nullptr) ? audioEngine_->getCurrentSampleRate() : 48000.0;
-    int blockSize = (audioEngine_ != nullptr) ? audioEngine_->getCurrentBufferSizeSamples() : 256;
+    int blockSize           = (audioEngine_ != nullptr) ? audioEngine_->getCurrentBufferSizeSamples() : 256;
     if (blockSize <= 0)
         blockSize = 256;
 
@@ -2166,13 +3104,13 @@ void AudioLabWebComponent::loadPluginFile(const juce::File& file)
                 if (controller_ != nullptr)
                 {
                     session::TargetSelectionState targetState;
-                    targetState.targetId = res.identity.pluginId.empty() ? file.getFullPathName().toStdString() : res.identity.pluginId;
-                    targetState.targetName = res.identity.name.empty() ? file.getFileNameWithoutExtension().toStdString() : res.identity.name;
-                    targetState.manufacturer = res.identity.vendor.empty() ? "VST3 Developer" : res.identity.vendor;
-                    targetState.version = res.identity.version.empty() ? "1.0.0" : res.identity.version;
-                    targetState.kind = session::TargetKind::PluginVST3;
-                    targetState.isConnected = true;
-                    targetState.isDeterministic = true;
+                    targetState.targetId          = res.identity.pluginId.empty() ? file.getFullPathName().toStdString() : res.identity.pluginId;
+                    targetState.targetName        = res.identity.name.empty() ? file.getFileNameWithoutExtension().toStdString() : res.identity.name;
+                    targetState.manufacturer      = res.identity.vendor.empty() ? "VST3 Developer" : res.identity.vendor;
+                    targetState.version           = res.identity.version.empty() ? "1.0.0" : res.identity.version;
+                    targetState.kind              = session::TargetKind::PluginVST3;
+                    targetState.isConnected       = true;
+                    targetState.isDeterministic   = true;
                     targetState.supportsMidiInput = (instance != nullptr && instance->acceptsMidi());
                     controller_->selectTarget(targetState);
 
@@ -2231,7 +3169,7 @@ void AudioLabWebComponent::loadPluginDescription(const juce::PluginDescription& 
     juce::Logger::writeToLog("[AudioLabWebComponent] Cargando plugin por descripción de catálogo: " + desc.name + " (" + desc.fileOrIdentifier + ")");
 
     const double sampleRate = (audioEngine_ != nullptr) ? audioEngine_->getCurrentSampleRate() : 48000.0;
-    int blockSize = (audioEngine_ != nullptr) ? audioEngine_->getCurrentBufferSizeSamples() : 256;
+    int blockSize           = (audioEngine_ != nullptr) ? audioEngine_->getCurrentBufferSizeSamples() : 256;
     if (blockSize <= 0)
         blockSize = 256;
 
@@ -2290,13 +3228,13 @@ void AudioLabWebComponent::loadPluginDescription(const juce::PluginDescription& 
                 if (controller_ != nullptr)
                 {
                     session::TargetSelectionState targetState;
-                    targetState.targetId = res.identity.pluginId.empty() ? desc.fileOrIdentifier.toStdString() : res.identity.pluginId;
-                    targetState.targetName = pName.toStdString();
-                    targetState.manufacturer = res.identity.vendor.empty() ? desc.manufacturerName.toStdString() : res.identity.vendor;
-                    targetState.version = res.identity.version.empty() ? "1.0.0" : res.identity.version;
-                    targetState.kind = session::TargetKind::PluginVST3;
-                    targetState.isConnected = true;
-                    targetState.isDeterministic = true;
+                    targetState.targetId          = res.identity.pluginId.empty() ? desc.fileOrIdentifier.toStdString() : res.identity.pluginId;
+                    targetState.targetName        = pName.toStdString();
+                    targetState.manufacturer      = res.identity.vendor.empty() ? desc.manufacturerName.toStdString() : res.identity.vendor;
+                    targetState.version           = res.identity.version.empty() ? "1.0.0" : res.identity.version;
+                    targetState.kind              = session::TargetKind::PluginVST3;
+                    targetState.isConnected       = true;
+                    targetState.isDeterministic   = true;
                     targetState.supportsMidiInput = (instance != nullptr && instance->acceptsMidi());
                     controller_->selectTarget(targetState);
 
@@ -2335,9 +3273,7 @@ void AudioLabWebComponent::loadPluginByFileOrIdentifier(const juce::String& iden
     auto available = pluginHostManager_->getAvailablePlugins();
     for (const auto& desc : available)
     {
-        if (desc.fileOrIdentifier == identifier 
-            || (fallbackName.isNotEmpty() && desc.name.equalsIgnoreCase(fallbackName))
-            || juce::File(desc.fileOrIdentifier).getFileNameWithoutExtension().equalsIgnoreCase(identifier))
+        if (desc.fileOrIdentifier == identifier || (fallbackName.isNotEmpty() && desc.name.equalsIgnoreCase(fallbackName)) || juce::File(desc.fileOrIdentifier).getFileNameWithoutExtension().equalsIgnoreCase(identifier))
         {
             loadPluginDescription(desc);
             return;
@@ -2368,11 +3304,11 @@ void AudioLabWebComponent::emitAvailablePlugins()
     auto plugins = pluginHostManager_->getAvailablePlugins();
     juce::Array<juce::var> pluginList;
 
-    auto dirs = abdaudiolab::core::resolveLabDataDirectories();
+    auto dirs                     = abdaudiolab::core::resolveLabDataDirectories();
     juce::File workspaceSnapshots = dirs.dataRoot.getChildFile("snapshots");
-    juce::File globalSnapshots = abdaudiolab::core::PluginHostManager::getDefaultCacheFile()
-                                    .getParentDirectory()
-                                    .getChildFile("snapshots");
+    juce::File globalSnapshots    = abdaudiolab::core::PluginHostManager::getDefaultCacheFile()
+                                     .getParentDirectory()
+                                     .getChildFile("snapshots");
 
     for (const auto& pd : plugins)
     {
@@ -2452,7 +3388,7 @@ void AudioLabWebComponent::promptSaveSession(bool saveAs)
         return;
     }
 
-    juce::File defaultDir = core::resolveLabDataDirectories().exports;
+    juce::File defaultDir      = core::resolveLabDataDirectories().exports;
     juce::String suggestedName = "session_" + juce::Time::getCurrentTime().formatted("%Y%m%d_%H%M%S") + ".abdlabtest";
 
     if (controller_ != nullptr)
@@ -2467,8 +3403,7 @@ void AudioLabWebComponent::promptSaveSession(bool saveAs)
     activeFileChooser_ = std::make_unique<juce::FileChooser>(
         "Guardar Sesión de ABDAudioLab",
         defaultDir.getChildFile(suggestedName),
-        "*.abdlabtest;*.json"
-    );
+        "*.abdlabtest;*.json");
 
     auto chooserFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting;
     activeFileChooser_->launchAsync(chooserFlags, [this](const juce::FileChooser& fc) {
@@ -2487,7 +3422,7 @@ bool AudioLabWebComponent::saveSessionToFile(const juce::File& file)
     if (controller_ == nullptr)
         return false;
 
-    auto snap = controller_->getCurrentSnapshot();
+    auto snap            = controller_->getCurrentSnapshot();
     juce::String jsonStr = juce::JSON::toString(serializeSnapshot(snap));
 
     juce::TemporaryFile tempFile(file);
@@ -2522,8 +3457,7 @@ void AudioLabWebComponent::promptLoadSession()
     activeFileChooser_ = std::make_unique<juce::FileChooser>(
         "Cargar Sesión de ABDAudioLab",
         defaultDir,
-        "*.abdlabtest;*.json"
-    );
+        "*.abdlabtest;*.json");
 
     auto chooserFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
     activeFileChooser_->launchAsync(chooserFlags, [this](const juce::FileChooser& fc) {
@@ -2560,18 +3494,23 @@ bool AudioLabWebComponent::loadSessionFromFile(const juce::File& file)
         {
             auto targetObj = parsed["target"];
             session::TargetSelectionState targetState;
-            targetState.targetId = targetObj.getProperty("targetId", "").toString().toStdString();
-            targetState.targetName = targetObj.getProperty("targetName", "").toString().toStdString();
+            targetState.targetId     = targetObj.getProperty("targetId", "").toString().toStdString();
+            targetState.targetName   = targetObj.getProperty("targetName", "").toString().toStdString();
             targetState.manufacturer = targetObj.getProperty("manufacturer", "").toString().toStdString();
-            targetState.version = targetObj.getProperty("version", "").toString().toStdString();
-            juce::String kindStr = targetObj.getProperty("kind", "HardwareAnalogue").toString();
-            if (kindStr == "PluginVST3") targetState.kind = session::TargetKind::PluginVST3;
-            else if (kindStr == "PluginAU") targetState.kind = session::TargetKind::PluginAU;
-            else if (kindStr == "HardwareDigital") targetState.kind = session::TargetKind::HardwareDigital;
-            else if (kindStr == "SyntheticFixture") targetState.kind = session::TargetKind::SyntheticFixture;
-            else targetState.kind = session::TargetKind::HardwareAnalogue;
+            targetState.version      = targetObj.getProperty("version", "").toString().toStdString();
+            juce::String kindStr     = targetObj.getProperty("kind", "HardwareAnalogue").toString();
+            if (kindStr == "PluginVST3")
+                targetState.kind = session::TargetKind::PluginVST3;
+            else if (kindStr == "PluginAU")
+                targetState.kind = session::TargetKind::PluginAU;
+            else if (kindStr == "HardwareDigital")
+                targetState.kind = session::TargetKind::HardwareDigital;
+            else if (kindStr == "SyntheticFixture")
+                targetState.kind = session::TargetKind::SyntheticFixture;
+            else
+                targetState.kind = session::TargetKind::HardwareAnalogue;
 
-            targetState.isConnected = targetObj.getProperty("isConnected", true);
+            targetState.isConnected     = targetObj.getProperty("isConnected", true);
             targetState.isDeterministic = targetObj.getProperty("isDeterministic", true);
             controller_->selectTarget(targetState);
 
@@ -2584,7 +3523,7 @@ bool AudioLabWebComponent::loadSessionFromFile(const juce::File& file)
     if (ok)
     {
         currentSessionFile_ = file;
-        cachedSnapshot_ = controller_->getCurrentSnapshot();
+        cachedSnapshot_     = controller_->getCurrentSnapshot();
         emitEventIfBrowserIsVisible("sessionSnapshot", serializeSnapshot(cachedSnapshot_));
 
         juce::DynamicObject::Ptr evt = new juce::DynamicObject();
@@ -2617,7 +3556,7 @@ void AudioLabWebComponent::exportProductionPackage()
     }
 
     bool ok = controller_->requestExportProductionPackage();
-    snap = controller_->getCurrentSnapshot();
+    snap    = controller_->getCurrentSnapshot();
 
     juce::DynamicObject::Ptr evt = new juce::DynamicObject();
     evt->setProperty("succeeded", ok);
@@ -2657,7 +3596,7 @@ void AudioLabWebComponent::openCertificationReport()
     if (!htmlFile.existsAsFile())
     {
         controller_->requestExportCertificationReport();
-        snap = controller_->getCurrentSnapshot();
+        snap     = controller_->getCurrentSnapshot();
         htmlFile = juce::File(snap.exportOptions.lastExportedHtmlReportPath);
     }
 
@@ -2667,7 +3606,7 @@ void AudioLabWebComponent::openCertificationReport()
     }
     else
     {
-        auto dirs = core::resolveLabDataDirectories();
+        auto dirs      = core::resolveLabDataDirectories();
         auto htmlFiles = dirs.exports.findChildFiles(juce::File::findFiles, false, "*.html");
         if (!htmlFiles.isEmpty())
         {
@@ -2685,8 +3624,9 @@ void AudioLabWebComponent::openCertificationReport()
 void AudioLabWebComponent::openDataFolder(const juce::String& folderType)
 {
     juce::Logger::writeToLog("[AudioLabWebComponent] openDataFolder: " + folderType);
-    auto dirs = core::resolveLabDataDirectories();
+    auto dirs            = core::resolveLabDataDirectories();
     juce::File targetDir = dirs.exports;
+    bool allowCreate     = true;
 
     if (folderType.equalsIgnoreCase("reports"))
         targetDir = dirs.reports;
@@ -2694,18 +3634,31 @@ void AudioLabWebComponent::openDataFolder(const juce::String& folderType)
         targetDir = dirs.experiments;
     else if (folderType.equalsIgnoreCase("presets"))
         targetDir = dirs.presets;
-    else if (folderType.equalsIgnoreCase("working") || folderType.equalsIgnoreCase("workingDirectory") || folderType.equalsIgnoreCase("root"))
+    else if (folderType.equalsIgnoreCase("working") || folderType.equalsIgnoreCase("workingDirectory") || folderType.equalsIgnoreCase("root") || folderType.equalsIgnoreCase("dataRoot"))
         targetDir = dirs.dataRoot;
-    else if (folderType.equalsIgnoreCase("loopback") || folderType.equalsIgnoreCase("profiles"))
+    else if (folderType.equalsIgnoreCase("loopback") || folderType.equalsIgnoreCase("loopbackProfiles") || folderType.equalsIgnoreCase("profiles"))
         targetDir = dirs.loopbackProfiles;
     else if (folderType.equalsIgnoreCase("exports"))
         targetDir = dirs.exports;
+    else if (folderType.equalsIgnoreCase("contracts"))
+    {
+        targetDir   = core::optionalRepoResource("contracts/hardware");
+        allowCreate = false;
+    }
+    else if (folderType.equalsIgnoreCase("luts") || folderType.equalsIgnoreCase("exported_luts"))
+    {
+        targetDir   = core::optionalRepoResource("exported_luts");
+        allowCreate = false;
+    }
 
-    if (!targetDir.isDirectory())
+    if (allowCreate && targetDir != juce::File() && !targetDir.isDirectory())
         targetDir.createDirectory();
 
-    if (!targetDir.startAsProcess())
-        targetDir.revealToUser();
+    if (targetDir.exists())
+    {
+        if (!targetDir.startAsProcess())
+            targetDir.revealToUser();
+    }
 }
 
 void AudioLabWebComponent::exitApplication()
@@ -2756,12 +3709,11 @@ void AudioLabWebComponent::updateScopeTheme()
 void AudioLabWebComponent::promptSetWorkingDirectory()
 {
     juce::Logger::writeToLog("[AudioLabWebComponent] promptSetWorkingDirectory invocado.");
-    auto currentDirs = core::resolveLabDataDirectories();
+    auto currentDirs   = core::resolveLabDataDirectories();
     activeFileChooser_ = std::make_unique<juce::FileChooser>(
         "Select ABDAudioLab Working Directory...",
         currentDirs.dataRoot,
-        "*"
-    );
+        "*");
 
     auto chooserFlags = juce::FileBrowserComponent::openMode |
                         juce::FileBrowserComponent::canSelectDirectories;
@@ -2774,12 +3726,13 @@ void AudioLabWebComponent::promptSetWorkingDirectory()
             if (core::setAndPersistDataRootOverride(chosen, err))
             {
                 juce::Logger::writeToLog("[AudioLabWebComponent] Working directory updated to: " + chosen.getFullPathName());
-                auto dirs = core::resolveLabDataDirectories();
+                auto dirs                    = core::resolveLabDataDirectories();
                 juce::DynamicObject::Ptr res = new juce::DynamicObject();
                 res->setProperty("success", true);
                 res->setProperty("path", dirs.dataRoot.getFullPathName());
                 emitEventIfBrowserIsVisible("workingDirectoryChanged", juce::var(res.get()));
                 emitWorkspaceRecipes();
+                emitLabDataPaths();
             }
             else
             {
@@ -2804,12 +3757,113 @@ void AudioLabWebComponent::openWorkingDirectory()
         dirs.dataRoot.revealToUser();
 }
 
+void AudioLabWebComponent::resetWorkingDirectory()
+{
+    juce::Logger::writeToLog("[AudioLabWebComponent] resetWorkingDirectory invocado.");
+    core::clearExplicitDataRootOverride();
+    core::clearPersistedDataRootPreference();
+
+    const auto dirs              = core::resolveLabDataDirectories();
+    juce::DynamicObject::Ptr res = new juce::DynamicObject();
+    res->setProperty("success", true);
+    res->setProperty("reset", true);
+    res->setProperty("path", dirs.dataRoot.getFullPathName());
+    emitEventIfBrowserIsVisible("workingDirectoryChanged", juce::var(res.get()));
+    emitWorkspaceRecipes();
+    emitLabDataPaths();
+}
+
+void AudioLabWebComponent::emitLabDataPaths()
+{
+    const auto dirs = core::resolveLabDataDirectories();
+
+    juce::String originKey = "documents_fallback";
+    switch (dirs.origin)
+    {
+        case core::DataRootOrigin::ExplicitOverride:
+            originKey = "explicit";
+            break;
+        case core::DataRootOrigin::EnvironmentVariable:
+            originKey = "env";
+            break;
+        case core::DataRootOrigin::UserPersistedPreference:
+            originKey = "user_preference";
+            break;
+        case core::DataRootOrigin::WorkspaceMarker:
+            originKey = "workspace_marker";
+            break;
+        case core::DataRootOrigin::UserDocumentsFallback:
+            originKey = "documents_fallback";
+            break;
+    }
+
+    const auto settingsFile = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                                  .getChildFile("ABDAudioLab")
+                                  .getChildFile("lab_settings.json");
+
+    const auto contractsDir     = core::optionalRepoResource("contracts/hardware");
+    const auto sharedContracts  = core::sharedContractsDir();
+    const auto lutsDir          = core::optionalRepoResource("exported_luts");
+    const auto vst3SettingsFile = gui::PluginScanDirectoriesModal::getSettingsFile();
+
+    juce::Array<juce::var> vst3ScanDirs;
+    if (vst3SettingsFile.existsAsFile())
+    {
+        if (auto xml = juce::parseXML(vst3SettingsFile))
+        {
+            for (auto* child : xml->getChildIterator())
+            {
+                if (child->hasTagName("Directory"))
+                {
+                    const juce::String p = child->getStringAttribute("path");
+                    if (p.isNotEmpty())
+                        vst3ScanDirs.add(juce::var(p));
+                }
+            }
+        }
+    }
+    if (vst3ScanDirs.isEmpty())
+    {
+#if JUCE_WINDOWS
+        const juce::File commonVst3("C:\\Program Files\\Common Files\\VST3");
+        if (commonVst3.isDirectory())
+            vst3ScanDirs.add(juce::var(commonVst3.getFullPathName()));
+#elif JUCE_MAC
+        const juce::File userVst3("~/Library/Audio/Plug-Ins/VST3");
+        const juce::File sysVst3("/Library/Audio/Plug-Ins/VST3");
+        if (userVst3.isDirectory()) vst3ScanDirs.add(juce::var(userVst3.getFullPathName()));
+        if (sysVst3.isDirectory()) vst3ScanDirs.add(juce::var(sysVst3.getFullPathName()));
+#endif
+    }
+
+    const bool canReset = (dirs.origin == core::DataRootOrigin::UserPersistedPreference || dirs.origin == core::DataRootOrigin::ExplicitOverride);
+
+    juce::DynamicObject::Ptr payload = new juce::DynamicObject();
+    payload->setProperty("dataRoot", dirs.dataRoot.getFullPathName());
+    payload->setProperty("origin", originKey);
+    payload->setProperty("isWritable", dirs.isWritable);
+    payload->setProperty("canReset", canReset);
+    payload->setProperty("settingsFile", settingsFile.getFullPathName());
+    payload->setProperty("experiments", dirs.experiments.getFullPathName());
+    payload->setProperty("exports", dirs.exports.getFullPathName());
+    payload->setProperty("reports", dirs.reports.getFullPathName());
+    payload->setProperty("loopbackProfiles", dirs.loopbackProfiles.getFullPathName());
+    payload->setProperty("presets", dirs.presets.getFullPathName());
+    payload->setProperty("contractsHardwareDir", contractsDir != juce::File() ? contractsDir.getFullPathName() : juce::String());
+    payload->setProperty("sharedContractsDir", sharedContracts.isDirectory() ? sharedContracts.getFullPathName() : juce::String());
+    payload->setProperty("exportedLutsDir", lutsDir != juce::File() ? lutsDir.getFullPathName() : juce::String());
+    payload->setProperty("vst3SettingsFile", vst3SettingsFile.getFullPathName());
+    payload->setProperty("vst3ScanDirs", juce::var(vst3ScanDirs));
+
+    emitEventIfBrowserIsVisible("labDataPathsUpdated", juce::var(payload.get()));
+}
+
 void AudioLabWebComponent::openPluginScanModal()
 {
     juce::Logger::writeToLog("[AudioLabWebComponent] openPluginScanModal invocado.");
     if (pluginScanModal_ == nullptr)
     {
-        pluginScanModal_ = std::make_unique<gui::PluginScanDirectoriesModal>();
+        pluginScanModal_                  = std::make_unique<gui::PluginScanDirectoriesModal>();
         pluginScanModal_->onScanRequested = [this](const juce::FileSearchPath& paths,
                                                    std::function<void(const juce::String&, float)> progressCb) {
             juce::Logger::writeToLog("[AudioLabWebComponent] Plugin scan requested for paths: " + paths.toString());
@@ -2820,7 +3874,7 @@ void AudioLabWebComponent::openPluginScanModal()
                 return;
             }
 
-            auto safePaths = paths;
+            auto safePaths      = paths;
             auto safeProgressCb = std::move(progressCb);
             juce::Thread::launch([this, safePaths, safeProgressCb]() {
                 if (pluginHostManager_ != nullptr)
@@ -2834,7 +3888,7 @@ void AudioLabWebComponent::openPluginScanModal()
                     if (pluginHostManager_ != nullptr)
                     {
                         auto plugins = pluginHostManager_->getAvailablePlugins();
-                        count = static_cast<int>(plugins.size());
+                        count        = static_cast<int>(plugins.size());
                     }
                     juce::Logger::writeToLog("[AudioLabWebComponent] Scan completed: " + juce::String(count) + " plugins found.");
                     if (pluginScanModal_ != nullptr && pluginScanModal_->onScanComplete)
@@ -2846,6 +3900,7 @@ void AudioLabWebComponent::openPluginScanModal()
                     res->setProperty("count", count);
                     emitEventIfBrowserIsVisible("pluginsScanned", juce::var(res.get()));
                     emitAvailablePlugins();
+                    emitLabDataPaths();
                 });
             });
         };
@@ -2860,18 +3915,17 @@ void AudioLabWebComponent::openMeasurementViewerWindow()
     juce::Logger::writeToLog("[AudioLabWebComponent] openMeasurementViewerWindow invocado.");
     if (measurementViewerWindow_ == nullptr)
     {
-        auto* panel = new gui::measurement::MeasurementViewerPanel();
+        auto* panel              = new gui::measurement::MeasurementViewerPanel();
         measurementViewerWindow_ = std::make_unique<gui::MeasurementFloatingWindow>(
             "ABDAudioLab - FAIR / LNL Measurement Viewer",
             panel,
-            1050, 720, 800, 550
-        );
+            1050, 720, 800, 550);
     }
 
     auto* panel = dynamic_cast<gui::measurement::MeasurementViewerPanel*>(measurementViewerWindow_->getContentComponent());
     if (panel != nullptr)
     {
-        auto dirs = core::resolveLabDataDirectories();
+        auto dirs            = core::resolveLabDataDirectories();
         juce::File latestExp = dirs.experiments.getChildFile("latest_experiment");
         if (!latestExp.getChildFile("manifest.json").existsAsFile())
         {
@@ -2887,7 +3941,7 @@ void AudioLabWebComponent::openMeasurementViewerWindow()
                     if (modTime > latestTime)
                     {
                         latestTime = modTime;
-                        latestExp = d;
+                        latestExp  = d;
                     }
                 }
             }
@@ -2916,12 +3970,11 @@ void AudioLabWebComponent::openMeasurementComparisonWindow()
     juce::Logger::writeToLog("[AudioLabWebComponent] openMeasurementComparisonWindow invocado.");
     if (measurementComparisonWindow_ == nullptr)
     {
-        auto* panel = new gui::measurement::MeasurementComparisonPanel();
+        auto* panel                  = new gui::measurement::MeasurementComparisonPanel();
         measurementComparisonWindow_ = std::make_unique<gui::MeasurementFloatingWindow>(
             "ABDAudioLab - Multivariate Measurement Comparison",
             panel,
-            1150, 750, 900, 600
-        );
+            1150, 750, 900, 600);
     }
 
     measurementComparisonWindow_->setVisible(true);
@@ -2953,7 +4006,7 @@ void AudioLabWebComponent::saveRecipeToWorkspace(const juce::var& recipeVar)
         dirs.presets.createDirectory();
 
     const juce::String typologyId = recipeVar.getProperty("typologyId", "").toString();
-    juce::String displayName = recipeVar.getProperty("displayName", "").toString();
+    juce::String displayName      = recipeVar.getProperty("displayName", "").toString();
     if (displayName.isEmpty())
         displayName = typologyId;
 
@@ -3048,6 +4101,128 @@ void AudioLabWebComponent::emitWorkspaceRecipes()
     juce::DynamicObject::Ptr payload = new juce::DynamicObject();
     payload->setProperty("recipes", juce::var(recipeList));
     emitEventIfBrowserIsVisible("workspaceRecipesLoaded", juce::var(payload.get()));
+}
+
+void AudioLabWebComponent::emitHardwareCatalog()
+{
+    std::vector<core::HardwareContract> mergedContracts;
+    std::unordered_set<std::string> seenIds;
+
+    auto collectFromDir = [&](const juce::File& dir) {
+        if (!dir.isDirectory())
+            return;
+
+        core::HardwareContractRegistry reg;
+        reg.loadContractsFromDirectory(dir);
+        for (const auto& c : reg.getContracts())
+        {
+            if (c.id.empty() || seenIds.count(c.id) > 0)
+                continue;
+            seenIds.insert(c.id);
+            mergedContracts.push_back(c);
+        }
+    };
+
+    collectFromDir(core::sharedContractsDir());
+    collectFromDir(core::contractsHardwareDir());
+
+    auto serializeRoutingGuide = [](const core::HardwareRoutingGuide& rg) -> juce::var {
+        juce::DynamicObject::Ptr rgObj = new juce::DynamicObject();
+        rgObj->setProperty("stimulusOutput", juce::String(rg.stimulusOutput));
+        rgObj->setProperty("responseInput", juce::String(rg.responseInput));
+        rgObj->setProperty("notes", juce::String(rg.notes));
+        juce::Array<juce::var> stepsArr;
+        for (const auto& s : rg.steps)
+            stepsArr.add(juce::String(s));
+        rgObj->setProperty("steps", juce::var(stepsArr));
+        return juce::var(rgObj.get());
+    };
+
+    juce::Array<juce::var> contractList;
+    for (const auto& c : mergedContracts)
+    {
+        juce::DynamicObject::Ptr obj = new juce::DynamicObject();
+        obj->setProperty("id", juce::String(c.id));
+        obj->setProperty("displayName", juce::String(c.displayName));
+        obj->setProperty("description", juce::String(c.description));
+        obj->setProperty("deviceType", juce::String(c.deviceType));
+        obj->setProperty("category", juce::String(c.category));
+
+        const std::string resolvedBrand = !c.brand.empty()
+                                              ? c.brand
+                                              : (!c.manufacturer.empty() ? c.manufacturer : (!c.midiIdentity.manufacturer.empty() ? c.midiIdentity.manufacturer : std::string("Generic")));
+        obj->setProperty("brand", juce::String(resolvedBrand));
+        obj->setProperty("brandLogo", juce::String(c.brandLogo));
+        obj->setProperty("modelImage", juce::String(c.modelImage));
+        obj->setProperty("manufacturer", juce::String(c.manufacturer));
+        obj->setProperty("model", juce::String(c.model));
+        obj->setProperty("theme", juce::String(c.theme));
+
+        juce::Array<juce::var> aliasArr;
+        for (const auto& a : c.aliases)
+            aliasArr.add(juce::String(a));
+        obj->setProperty("aliases", juce::var(aliasArr));
+
+        const bool hasMidi = !c.midiIdentity.manufacturerIdHex.empty() || !c.midiIdentity.sysexHeaderHex.empty() || !c.midiIdentity.portNameMatches.empty() || c.deviceType.find("MIDI") != std::string::npos || c.deviceType.find("SYSEX") != std::string::npos || c.deviceType.find("NRPN") != std::string::npos;
+        obj->setProperty("midi", hasMidi);
+
+        juce::DynamicObject::Ptr midiObj = new juce::DynamicObject();
+        midiObj->setProperty("manufacturer", juce::String(c.midiIdentity.manufacturer));
+        midiObj->setProperty("manufacturerIdHex", juce::String(c.midiIdentity.manufacturerIdHex));
+        midiObj->setProperty("model", juce::String(c.midiIdentity.model));
+        midiObj->setProperty("modelIdHex", juce::String(c.midiIdentity.modelIdHex));
+        midiObj->setProperty("familyIdHex", juce::String(c.midiIdentity.familyIdHex));
+        midiObj->setProperty("sysexHeaderHex", juce::String(c.midiIdentity.sysexHeaderHex));
+        juce::Array<juce::var> portArr;
+        for (const auto& pm : c.midiIdentity.portNameMatches)
+            portArr.add(juce::String(pm));
+        midiObj->setProperty("portNameMatches", juce::var(portArr));
+        obj->setProperty("midiIdentification", juce::var(midiObj.get()));
+
+        obj->setProperty("routingGuide", serializeRoutingGuide(c.routingGuide));
+
+        juce::Array<juce::var> fnArr;
+        for (const auto& f : c.functions)
+        {
+            juce::DynamicObject::Ptr fObj = new juce::DynamicObject();
+            fObj->setProperty("id", juce::String(f.id));
+            fObj->setProperty("name", juce::String(f.name));
+            fObj->setProperty("blockType", juce::String(f.blockType));
+            fObj->setProperty("suggestedStimulus", juce::String(f.suggestedStimulus));
+            fObj->setProperty("captureMode", juce::String(f.captureMode));
+            fObj->setProperty("defaultBurstDurationSec", f.defaultBurstDurationSec);
+            fObj->setProperty("routingGuide", serializeRoutingGuide(f.routingGuide));
+
+            juce::Array<juce::var> ctrlArr;
+            for (const auto& ctrl : f.controls)
+            {
+                juce::DynamicObject::Ptr cObj = new juce::DynamicObject();
+                cObj->setProperty("index", ctrl.index);
+                cObj->setProperty("name", juce::String(ctrl.name));
+                cObj->setProperty("type", juce::String(ctrl.type));
+                cObj->setProperty("controlMethod", juce::String(ctrl.controlMethod));
+                cObj->setProperty("cc", ctrl.ccNumber);
+                cObj->setProperty("nrpn", ctrl.nrpnNumber);
+                cObj->setProperty("sysexAddress", juce::String(ctrl.sysexAddress));
+                cObj->setProperty("minVal", ctrl.minVal);
+                cObj->setProperty("maxVal", ctrl.maxVal);
+                cObj->setProperty("defaultVal", ctrl.defaultVal);
+                cObj->setProperty("unit", juce::String(ctrl.unit));
+                ctrlArr.add(juce::var(cObj.get()));
+            }
+            fObj->setProperty("controls", juce::var(ctrlArr));
+            fnArr.add(juce::var(fObj.get()));
+        }
+        obj->setProperty("functions", juce::var(fnArr));
+
+        contractList.add(juce::var(obj.get()));
+    }
+
+    juce::Logger::writeToLog("[AudioLabWebComponent] emitHardwareCatalog: " + juce::String(contractList.size()) + " contratos emitidos.");
+
+    juce::DynamicObject::Ptr payload = new juce::DynamicObject();
+    payload->setProperty("contracts", juce::var(contractList));
+    emitEventIfBrowserIsVisible("hardwareCatalogLoaded", juce::var(payload.get()));
 }
 
 } // namespace abdaudiolab::gui::web

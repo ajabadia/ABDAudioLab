@@ -15,6 +15,8 @@
  */
 
 import { showModalAlert, showModalConfirm, showSoundIdPrompt } from './SoundIdModal.js';
+import { LocalLlmClient, CloudByokClient, parseJsonObjectSafe } from '@abdsynths/shared/ai';
+import { loadLabAiConfig } from '../ai/labAiConfig.js';
 
 export const CANONICAL_DEVICE_TYPES = [
   'AUTOMATED_MIDI_CC',
@@ -313,6 +315,112 @@ export async function optimizeImageToWebP(file, maxDimension = 1600, quality = 0
 }
 
 /**
+ * Pure deterministic MIDI CC / NRPN manual table parser (Grey-Box Contract Drafter).
+ * Every extracted control is stamped with provenance: 'Inferred' until empirically
+ * confirmed in hardware (UserConfirmed).
+ */
+export function parseMidiTableRowsDeterministic(rawText) {
+  const lines = String(rawText || '').split(/\r?\n/);
+  const extracted = [];
+  const seenNames = new Set();
+
+  for (const rawLine of lines) {
+    let line = rawLine.trim();
+    if (!line || /^[\|\-\s:=+]+$/.test(line)) continue;
+    if (/^(param|parameter|control|nombre)\b.*\b(cc|nrpn|range|rango|type|tipo)\b/i.test(line)) continue;
+    if (/^(cc|nrpn)\b.*\b(param|parameter|control|nombre|function)\b/i.test(line)) continue;
+
+    let name = '';
+    let midiCc = undefined;
+    let nrpn = undefined;
+    let rangeHint = '';
+
+    // 1. Pipe-delimited Markdown / manual table: "| CC 74 | Filter Cutoff | 0..127 |" or "| Filter Cutoff | 74 | 0-127 |"
+    if (line.includes('|')) {
+      const cells = line.split('|').map(c => c.trim()).filter(Boolean);
+      if (cells.length >= 2) {
+        const ccCellIdx = cells.findIndex(c => /^(?:CC\s*)?\d{1,3}$/i.test(c) && parseInt(c.replace(/\D+/g, ''), 10) <= 127);
+        const nrpnCellIdx = cells.findIndex(c => /^(?:NRPN\s*)?\d{1,3}\s*[:\/]\s*\d{1,3}$/i.test(c));
+        if (nrpnCellIdx !== -1) {
+          nrpn = cells[nrpnCellIdx].replace(/^NRPN\s*/i, '').trim();
+        } else if (ccCellIdx !== -1) {
+          midiCc = parseInt(cells[ccCellIdx].replace(/\D+/g, ''), 10);
+        }
+        const nameCandidates = cells.filter((_, idx) => idx !== ccCellIdx && idx !== nrpnCellIdx);
+        name = nameCandidates[0] || '';
+        rangeHint = nameCandidates.slice(1).join(' ');
+      }
+    } else if (line.includes(',')) {
+      const cells = line.split(',').map(c => c.trim()).filter(Boolean);
+      if (cells.length >= 2) {
+        if (/^(?:CC\s*)?\d{1,3}$/i.test(cells[0])) {
+          midiCc = parseInt(cells[0].replace(/\D+/g, ''), 10);
+          name = cells[1];
+          rangeHint = cells.slice(2).join(' ');
+        } else {
+          name = cells[0];
+          if (/^(?:CC\s*)?\d{1,3}$/i.test(cells[1])) {
+            midiCc = parseInt(cells[1].replace(/\D+/g, ''), 10);
+          }
+          rangeHint = cells.slice(1).join(' ');
+        }
+      }
+    } else {
+      // 2. Free text row: "NRPN 0:42 VCF Env Depth", "CC 74 Filter Cutoff (0..127)", "74 Resonance"
+      const nrpnMatch = line.match(/NRPN\s*[:#]?\s*(\d{1,3}\s*[:\/]\s*\d{1,3})\s+(.+)/i);
+      const ccMatch = line.match(/(?:MIDI\s*)?CC\s*#?\s*(\d{1,3})\s*[:\-]?\s+(.+)/i);
+      const numFirstMatch = line.match(/^(\d{1,3})\s+([A-Za-z].+)$/);
+      if (nrpnMatch) {
+        nrpn = nrpnMatch[1].replace(/\s+/g, '');
+        name = nrpnMatch[2].trim();
+      } else if (ccMatch) {
+        const val = parseInt(ccMatch[1], 10);
+        if (val >= 0 && val <= 127) midiCc = val;
+        name = ccMatch[2].trim();
+      } else if (numFirstMatch) {
+        const val = parseInt(numFirstMatch[1], 10);
+        if (val >= 0 && val <= 127) midiCc = val;
+        name = numFirstMatch[2].trim();
+      } else if (/^[A-Za-z0-9_\-\s\/]{2,48}$/.test(line)) {
+        name = line;
+      }
+    }
+
+    // Strip trailing range hint like "(0-127)" from name
+    const inlineRange = name.match(/\s*[\(\[]\s*([^\)\]]+)\s*[\)\]]\s*$/);
+    if (inlineRange) {
+      rangeHint = `${rangeHint} ${inlineRange[1]}`.trim();
+      name = name.replace(/\s*[\(\[]\s*([^\)\]]+)\s*[\)\]]\s*$/, '').trim();
+    }
+
+    if (!name || name.length < 2) continue;
+    const normKey = name.toLowerCase();
+    if (seenNames.has(normKey)) continue;
+    seenNames.add(normKey);
+
+    const combinedHints = `${name} ${rangeHint}`.toLowerCase();
+    const isSwitch = /(switch|on\s*\/\s*off|toggle|bypass|mute|enable|\b0\s*[-–\/]\s*1\b)/i.test(combinedHints);
+    const type = isSwitch ? 'Switch' : 'Knob';
+
+    const ctrlObj = {
+      name: name.slice(0, 48),
+      type,
+      defaultVal: 0.5,
+      unit: isSwitch ? 'bool' : '%',
+      provenance: 'Inferred'
+    };
+    if (typeof midiCc === 'number' && !Number.isNaN(midiCc)) {
+      ctrlObj.midiCc = midiCc;
+    }
+    if (nrpn) {
+      ctrlObj.nrpn = nrpn;
+    }
+    extracted.push(ctrlObj);
+  }
+  return extracted;
+}
+
+/**
  * Open the Contract Inspector and Version CRUD Modal
  */
 export function openContractInspectorModal(options = {}) {
@@ -337,6 +445,9 @@ export function openContractInspectorModal(options = {}) {
 
   let activeTab = 'general'; // 'general' | 'cabling' | 'lifecycle' | 'controls' | 'json'
   let showDiffs = !isCustomTarget; // Disable diff markers by default on custom equipment to avoid false alarms
+  let showMidiDrafter = false;
+  let midiDrafterDraftText = '';
+  let midiDrafterStatusMsg = '';
 
   // Working editable copy of the currently selected version's contract
   let currentContract = JSON.parse(JSON.stringify(getActiveVersion().contract));
@@ -886,17 +997,44 @@ export function openContractInspectorModal(options = {}) {
               ${renderDiffMarker('controls')}
             </div>
             ${!isReadOnly ? `
-              <button id="btnAddControl" type="button" class="btn btn-outline btn-sm" style="font-size:10.5px; font-weight:700; color:var(--color-accent); border-color:var(--color-accent); padding:3px 10px;">
-                + Add Control
-              </button>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <button id="btnToggleMidiDrafter" type="button" class="btn btn-outline btn-sm" style="font-size:10.5px; font-weight:700; padding:3px 10px;" title="Extraer controles desde tabla MIDI de un manual y marcarlos como Inferred">
+                  Draft from MIDI Table...
+                </button>
+                <button id="btnAddControl" type="button" class="btn btn-outline btn-sm" style="font-size:10.5px; font-weight:700; color:var(--color-accent); border-color:var(--color-accent); padding:3px 10px;">
+                  + Add Control
+                </button>
+              </div>
             ` : ''}
           </div>
 
+          ${!isReadOnly && showMidiDrafter ? `
+            <div id="midiTableDrafterBox" style="padding:10px 12px; background:var(--color-panel-surface); border:1px solid var(--color-panel-border); border-radius:6px; display:flex; flex-direction:column; gap:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="font-size:11px; color:var(--color-text-main);">Grey-Box Contract Drafter (Ontologia Inferred -> UserConfirmed)</strong>
+                <span style="font-size:10px; color:var(--color-text-dim);">Todo control extraido se marca como <code>Inferred</code> hasta confirmarlo en HIL.</span>
+              </div>
+              <textarea id="txtMidiManualPaste" rows="4" class="soundid-modal-input" placeholder="Pega filas de tabla MIDI del manual (ej: CC 74 | Filter Cutoff | 0-127)..." style="font-family:var(--font-mono, monospace); font-size:10.5px; width:100%; box-sizing:border-box;">${escapeHtml(midiDrafterDraftText)}</textarea>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span id="midiDrafterStatus" style="font-size:10.5px; color:var(--color-text-dim);">${escapeHtml(midiDrafterStatusMsg)}</span>
+                <div style="display:flex; gap:6px;">
+                  <button id="btnExtractMidiDeterministic" type="button" class="btn btn-outline btn-sm" style="font-size:10.5px; font-weight:700;">Extraer (100% Determinista)</button>
+                  <button id="btnExtractMidiAi" type="button" class="btn btn-primary btn-sm" style="font-size:10.5px; font-weight:700;">Extraer con IA (Local / BYOK)</button>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
           <div style="display:flex; flex-direction:column; gap:8px;" id="controlsContainer">
             ${ctrls.length > 0 ? ctrls.map((c, idx) => `
-              <div style="padding:8px 10px; background:var(--color-panel-surface-elevated); border:1px solid var(--color-panel-border); border-radius:6px; display:grid; grid-template-columns:2fr 1fr 1fr 1fr auto; gap:8px; align-items:center;">
+              <div data-provenance="${escapeHtml(c.provenance || '')}" data-midi-cc="${c.midiCc != null ? escapeHtml(String(c.midiCc)) : ''}" data-nrpn="${escapeHtml(c.nrpn || '')}" style="padding:8px 10px; background:var(--color-panel-surface-elevated); border:1px solid var(--color-panel-border); border-radius:6px; display:grid; grid-template-columns:2fr 1fr 1fr 1fr auto; gap:8px; align-items:center;">
                 <div>
-                  <label style="font-size:9px; font-weight:700; color:var(--color-text-dim);">Name</label>
+                  <label style="font-size:9px; font-weight:700; color:var(--color-text-dim); display:flex; align-items:center; gap:5px;">
+                    <span>Name</span>
+                    ${c.provenance === 'Inferred' ? `<span class="badge badge-warning badge-xs" style="font-size:8px; padding:0 4px;">INFERRED</span>` : (c.provenance === 'UserConfirmed' ? `<span class="badge badge-accent badge-xs" style="font-size:8px; padding:0 4px;">CONFIRMED</span>` : '')}
+                    ${c.midiCc != null ? `<span style="font-family:var(--font-mono, monospace); font-size:8.5px; color:var(--color-text-dim);">CC${c.midiCc}</span>` : ''}
+                    ${c.nrpn ? `<span style="font-family:var(--font-mono, monospace); font-size:8.5px; color:var(--color-text-dim);">NRPN ${escapeHtml(c.nrpn)}</span>` : ''}
+                  </label>
                   <input type="text" class="soundid-modal-input ctrl-name" data-ctrl-idx="${idx}" value="${escapeHtml(c.name || '')}" ${disabledAttr} placeholder="TONE, CUTOFF..." style="font-size:11px; padding:5px 8px;" />
                 </div>
                 <div>
@@ -916,7 +1054,8 @@ export function openContractInspectorModal(options = {}) {
                   <input type="text" class="soundid-modal-input ctrl-unit" data-ctrl-idx="${idx}" value="${escapeHtml(c.unit || '%')}" ${disabledAttr} placeholder="%" style="font-size:11px; padding:5px 8px;" />
                 </div>
                 ${!isReadOnly ? `
-                  <div style="padding-top:14px;">
+                  <div style="padding-top:14px; display:flex; align-items:center; gap:4px;">
+                    ${c.provenance === 'Inferred' ? `<button type="button" class="btn btn-outline btn-xs btn-confirm-control-hil" data-ctrl-idx="${idx}" style="font-size:9.5px; padding:3px 6px; color:var(--color-accent); border-color:var(--color-accent);" title="Promover a UserConfirmed tras verificacion HIL">Confirm HIL</button>` : ''}
                     <button type="button" class="btn btn-outline btn-sm btn-delete-control" data-ctrl-idx="${idx}" style="color:var(--color-danger); border-color:rgba(197,34,31,0.3); padding:4px 8px;" title="Delete control">✕</button>
                   </div>
                 ` : '<div></div>'}
@@ -1051,18 +1190,27 @@ export function openContractInspectorModal(options = {}) {
     } else if (activeTab === 'controls') {
       const rows = overlay.querySelectorAll('#controlsContainer > div');
       const updatedCtrls = [];
-      rows.forEach((row, idx) => {
+      rows.forEach((row) => {
         const name = row.querySelector('.ctrl-name')?.value.trim();
         if (!name) return;
         const type = row.querySelector('.ctrl-type')?.value || 'Knob';
         const defVal = parseFloat(row.querySelector('.ctrl-default')?.value);
         const unit = row.querySelector('.ctrl-unit')?.value.trim() || '%';
-        updatedCtrls.push({
+        const ctrlObj = {
           name: name,
           type: type,
           defaultVal: !isNaN(defVal) ? defVal : 0.5,
           unit: unit
-        });
+        };
+        const prov = row.getAttribute('data-provenance');
+        if (prov) ctrlObj.provenance = prov;
+        const ccAttr = row.getAttribute('data-midi-cc');
+        if (ccAttr !== null && ccAttr !== '' && !isNaN(parseInt(ccAttr, 10))) {
+          ctrlObj.midiCc = parseInt(ccAttr, 10);
+        }
+        const nrpnAttr = row.getAttribute('data-nrpn');
+        if (nrpnAttr) ctrlObj.nrpn = nrpnAttr;
+        updatedCtrls.push(ctrlObj);
       });
       currentContract.controls = updatedCtrls;
     } else if (activeTab === 'json') {
@@ -1702,6 +1850,106 @@ export function openContractInspectorModal(options = {}) {
         defaultVal: 0.5,
         unit: '%'
       });
+      render();
+    });
+
+    overlay.querySelectorAll('.btn-confirm-control-hil').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        syncFormToContract();
+        const idx = parseInt(e.currentTarget.getAttribute('data-ctrl-idx'), 10);
+        if (Array.isArray(currentContract.controls) && currentContract.controls[idx]) {
+          currentContract.controls[idx].provenance = 'UserConfirmed';
+          onToast(`Control "${currentContract.controls[idx].name}" promovido a UserConfirmed.`, 'success');
+          render();
+        }
+      });
+    });
+
+    // Grey-Box Contract Drafter (T7.1)
+    overlay.querySelector('#btnToggleMidiDrafter')?.addEventListener('click', () => {
+      syncFormToContract();
+      showMidiDrafter = !showMidiDrafter;
+      render();
+    });
+
+    const appendInferredControls = (items, sourceLabel) => {
+      if (!Array.isArray(currentContract.controls)) currentContract.controls = [];
+      const existing = new Set(currentContract.controls.map(c => String(c.name || '').toLowerCase()));
+      let added = 0;
+      for (const item of items) {
+        if (!item || !item.name) continue;
+        const cleanName = String(item.name).trim().slice(0, 48);
+        if (!cleanName || existing.has(cleanName.toLowerCase())) continue;
+        existing.add(cleanName.toLowerCase());
+        const ctrl = {
+          name: cleanName,
+          type: (item.type === 'Switch' || item.type === 'Slider') ? item.type : 'Knob',
+          defaultVal: (typeof item.defaultVal === 'number' && item.defaultVal >= 0 && item.defaultVal <= 1) ? item.defaultVal : 0.5,
+          unit: String(item.unit || (item.type === 'Switch' ? 'bool' : '%')).slice(0, 12),
+          provenance: 'Inferred'
+        };
+        if (typeof item.midiCc === 'number' && item.midiCc >= 0 && item.midiCc <= 127) {
+          ctrl.midiCc = Math.round(item.midiCc);
+        }
+        if (item.nrpn) ctrl.nrpn = String(item.nrpn);
+        currentContract.controls.push(ctrl);
+        added++;
+      }
+      midiDrafterStatusMsg = added > 0
+        ? `${sourceLabel}: anadidos ${added} control(es) con provenance="Inferred".`
+        : `${sourceLabel}: no se detectaron controles nuevos en el texto pegado.`;
+    };
+
+    overlay.querySelector('#btnExtractMidiDeterministic')?.addEventListener('click', () => {
+      syncFormToContract();
+      const txtEl = overlay.querySelector('#txtMidiManualPaste');
+      midiDrafterDraftText = txtEl ? txtEl.value : '';
+      const parsed = parseMidiTableRowsDeterministic(midiDrafterDraftText);
+      appendInferredControls(parsed, 'Extractor Determinista');
+      render();
+    });
+
+    overlay.querySelector('#btnExtractMidiAi')?.addEventListener('click', async () => {
+      syncFormToContract();
+      const txtEl = overlay.querySelector('#txtMidiManualPaste');
+      midiDrafterDraftText = txtEl ? txtEl.value : '';
+      if (!midiDrafterDraftText.trim()) {
+        midiDrafterStatusMsg = 'Pega primero filas o fragmentos de la tabla MIDI del manual.';
+        render();
+        return;
+      }
+
+      const cfg = loadLabAiConfig();
+      const tier = cfg?.enabled ? (cfg?.tasks?.contractDrafter || 'deterministic') : 'deterministic';
+      if (tier === 'deterministic') {
+        const parsed = parseMidiTableRowsDeterministic(midiDrafterDraftText);
+        appendInferredControls(parsed, 'Modo Determinista activo (sin LLM)');
+        render();
+        return;
+      }
+
+      const statusEl = overlay.querySelector('#midiDrafterStatus');
+      if (statusEl) statusEl.textContent = 'Consultando motor IA en modo borrador Inferred...';
+      try {
+        const client = tier === 'local-llm' ? new LocalLlmClient() : new CloudByokClient();
+        const prompt = `Extrae los controles hardware de esta tabla MIDI y responde SOLO JSON estricto con esquema {"controls":[{"name":"string","type":"Knob|Slider|Switch","defaultVal":0.5,"unit":"%","midiCc":74}]}:\n\n${midiDrafterDraftText.slice(0, 6000)}`;
+        const res = await client.generateText(prompt, {
+          systemPrompt: 'Eres un parser tecnico estricto de tablas MIDI/SysEx para hardware musical. Devuelve JSON valido sin explicaciones.',
+          jsonMode: true,
+          temperature: 0.1
+        });
+        const parsedObj = parseJsonObjectSafe(res?.text || '');
+        const items = Array.isArray(parsedObj?.controls) ? parsedObj.controls : [];
+        if (items.length > 0) {
+          appendInferredControls(items, tier === 'local-llm' ? 'IA Local' : 'IA Cloud BYOK');
+        } else {
+          const detFallback = parseMidiTableRowsDeterministic(midiDrafterDraftText);
+          appendInferredControls(detFallback, 'Fallback Determinista (JSON vacio)');
+        }
+      } catch (err) {
+        const detFallback = parseMidiTableRowsDeterministic(midiDrafterDraftText);
+        appendInferredControls(detFallback, `IA no disponible (${err?.message || 'error'}), aplicado extractor determinista`);
+      }
       render();
     });
 

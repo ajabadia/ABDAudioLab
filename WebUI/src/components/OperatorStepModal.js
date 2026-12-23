@@ -18,6 +18,7 @@
 
 import { renderOperatorCardsContainer } from './hardwareControls.js';
 import { freqToNormX, dbToNormY } from '../stages/stage3_dsp_curves.js';
+import { t } from '../locales/i18nHelper.js';
 
 function computeSvgCurvePath(curveData, width = 480, height = 100) {
   if (curveData && Array.isArray(curveData.points) && curveData.points.length > 0) {
@@ -188,11 +189,19 @@ export class OperatorStepModal {
     if (!this.card) return;
     const d = this.currentData;
     const steps = this.calculateParamSteps(d.controls, d.currentStep, d.totalSteps, d.posPct);
+    const posStr = (d.posPct || 0).toFixed(1);
     const promptMsg = d.promptMessage || (this.isInspectOnly
-      ? `State Inspection: Point #${d.currentStep} of ${d.totalSteps} (${d.posPct.toFixed(1)}% Position)`
+      ? t('audiolab.stage4Acquisition.operatorModal.promptInspect', 'State Inspection: Point #{current} of {total} ({pos}% Position)')
+          .replace('{current}', d.currentStep)
+          .replace('{total}', d.totalSteps)
+          .replace('{pos}', posStr)
       : (this.isManual 
-        ? `Step #${d.currentStep} of ${d.totalSteps}: Set physical hardware knobs to indicated positions, then press [Space] to acquire.` 
-        : `Step #${d.currentStep} of ${d.totalSteps}: Sweeping hardware parameters automatically...`));
+        ? t('audiolab.stage4Acquisition.operatorModal.promptManual', 'Step #{current} of {total}: Set physical hardware knobs to indicated positions, then press [Space] to acquire.')
+            .replace('{current}', d.currentStep)
+            .replace('{total}', d.totalSteps)
+        : t('audiolab.stage4Acquisition.operatorModal.promptAuto', 'Step #{current} of {total}: Sweeping hardware parameters automatically...')
+            .replace('{current}', d.currentStep)
+            .replace('{total}', d.totalSteps)));
 
     const currentCurve = computeSvgCurvePath(d.curve, 480, 95);
     const historyCurves = (d.historyPoints || []).map(hp => {
@@ -203,7 +212,6 @@ export class OperatorStepModal {
     const pctProgress = Math.round((d.currentStep / Math.max(1, d.totalSteps)) * 100);
 
     // Build the horizontal Takes Strip showing measured status and icons for every point
-    // Build the takes matrix strip showing measured status and icons for every point
     let takesStripHtml = '';
     if (d.pointsList && d.pointsList.length > 0) {
       takesStripHtml = `
@@ -265,7 +273,7 @@ export class OperatorStepModal {
 
     const invalidateDisabled = !isExecuted || isInvalid;
     let invalidateTooltip = 'Mark this point as invalid and flag for re-take';
-    let invalidateText = '⚠ Invalidate (Re-Take)';
+    let invalidateText = `⚠ ${t('audiolab.stage4Acquisition.operatorModal.invalidatePointBtn', 'Invalidate (Re-Take)')}`;
     if (!isExecuted) {
       invalidateTooltip = 'Cannot invalidate a point that has not been measured yet';
     } else if (isInvalid) {
@@ -284,7 +292,7 @@ export class OperatorStepModal {
         <div style="display:flex; flex-direction:column; gap:3px;">
           <div style="display:flex; align-items:center; gap:8px;">
             <span class="badge ${this.isInspectOnly ? 'badge-info' : (this.isManual ? 'badge-accent' : 'badge-info')} badge-xs">
-              ${this.isInspectOnly ? 'POINT INSPECTION' : (this.isManual ? 'MANUAL OPERATOR STEP' : 'AUTOMATED SWEEP')}
+              ${this.isInspectOnly ? t('audiolab.stage4Acquisition.operatorModal.inspectTitle', 'POINT INSPECTION') : (this.isManual ? t('audiolab.stage4Acquisition.operatorModal.manualTitle', 'MANUAL OPERATOR STEP') : t('audiolab.stage4Acquisition.operatorModal.autoTitle', 'AUTOMATED SWEEP'))}
             </span>
             <span style="font-size:13px; font-weight:800; color:var(--color-text-main); text-transform:uppercase; letter-spacing:0.5px;">
               ${d.testTitle}
@@ -297,11 +305,11 @@ export class OperatorStepModal {
 
         <div style="display:flex; align-items:center; gap:10px;">
           <div style="padding:4px 12px; background:var(--color-bg-base); border:1px solid var(--color-panel-border); border-radius:6px; font-size:12px; font-weight:800; color:var(--color-accent); font-family:var(--font-mono, monospace); display:flex; align-items:center;">
-            POINT ${d.currentStep} / ${d.totalSteps} <span style="font-weight:600; opacity:0.75; margin-left:4px;">(${d.posPct.toFixed(1)}%)</span>
+            ${t('audiolab.stage4Acquisition.operatorModal.stepIndicator', 'STEP {current} / {total}').replace('{current}', d.currentStep).replace('{total}', d.totalSteps)} <span style="font-weight:600; opacity:0.75; margin-left:4px;">(${d.posPct.toFixed(1)}%)</span>
             ${pointStatusBadge}
           </div>
 
-          <button id="btnOpClose" type="button" class="btn btn-sm btn-ghost" title="Close dialog">
+          <button id="btnOpClose" type="button" class="btn btn-sm btn-ghost" title="${t('audiolab.stage4Acquisition.operatorModal.btnDone', 'Close inspection')}">
             ✕
           </button>
         </div>
@@ -351,19 +359,19 @@ export class OperatorStepModal {
             ${isExecuted ? 'Measured Metrology' : 'Expected Metrology (Pending)'}
           </div>
           <div style="display:flex; justify-content:space-between; font-size:11px; font-family:var(--font-mono, monospace);">
-            <span style="color:var(--color-text-dim);">Peak:</span>
+            <span style="color:var(--color-text-dim);">${t('audiolab.stage4Acquisition.operatorModal.peakLabel', 'Peak Level:')}</span>
             <span style="color:var(--color-text-main); font-weight:700;">
               ${isExecuted && d.telemetry && typeof d.telemetry.peakDbfs === 'number' ? d.telemetry.peakDbfs.toFixed(1) + ' dBFS' : '— (Pending)'}
             </span>
           </div>
           <div style="display:flex; justify-content:space-between; font-size:11px; font-family:var(--font-mono, monospace);">
-            <span style="color:var(--color-text-dim);">RMS:</span>
+            <span style="color:var(--color-text-dim);">${t('audiolab.stage4Acquisition.operatorModal.rmsLabel', 'RMS Level:')}</span>
             <span style="color:var(--color-text-main); font-weight:700;">
               ${isExecuted && d.telemetry && typeof d.telemetry.rmsDbfs === 'number' ? d.telemetry.rmsDbfs.toFixed(1) + ' dBFS' : '— (Pending)'}
             </span>
           </div>
           <div style="display:flex; justify-content:space-between; font-size:11px; font-family:var(--font-mono, monospace);">
-            <span style="color:var(--color-text-dim);">Status:</span>
+            <span style="color:var(--color-text-dim);">${t('audiolab.common.status', 'Status')}:</span>
             <span style="color:${isCompleted ? 'var(--color-accent)' : (isInvalid ? 'var(--color-danger)' : 'var(--color-text-dim)')}; font-weight:700;">
               ${currentStatus}
             </span>
@@ -376,21 +384,21 @@ export class OperatorStepModal {
         <div style="display:flex; align-items:center; gap:8px;">
           ${!this.isInspectOnly ? `
             <button id="btnOpCancel" type="button" class="btn btn-danger btn-sm">
-              ■ Stop
+              ${t('audiolab.stage4Acquisition.operatorModal.btnCancel', 'Cancel Measurement')}
             </button>
             <button id="btnOpPause" type="button" class="btn btn-warning btn-sm">
-              ${this.isPaused ? '▶ Resume' : '⏸ Pause'}
+              ${this.isPaused ? t('audiolab.common.resume', 'REANUDAR') : t('audiolab.common.pause', 'PAUSAR')}
             </button>
           ` : `
             <button id="btnOpReset" type="button" class="btn btn-outline btn-sm" ${resetDisabled ? 'disabled' : ''} style="${resetDisabled ? 'opacity:0.38; cursor:not-allowed; border-color:var(--color-panel-border); color:var(--color-text-dim); pointer-events:none;' : ''}" title="${resetTooltip}">
-              ↺ Reset Point
+              ↺ ${t('audiolab.stage4Acquisition.operatorModal.resetPointBtn', 'Reset Point')}
             </button>
             <button id="btnOpInvalidate" type="button" class="btn btn-outline btn-sm" ${invalidateDisabled ? 'disabled' : ''} style="${invalidateDisabled ? 'opacity:0.38; cursor:not-allowed; border-color:var(--color-panel-border); color:var(--color-text-dim); pointer-events:none;' : 'color:var(--color-danger); border-color:var(--color-danger);'}" title="${invalidateTooltip}">
               ${invalidateText}
             </button>
           `}
           <button id="btnOpPlayTake" type="button" class="btn btn-outline btn-sm" ${!hasRecording ? 'disabled style="opacity:0.38; cursor:not-allowed; border-color:var(--color-panel-border); color:var(--color-text-dim); pointer-events:none;"' : ''} title="${hasRecording ? `Play recorded take audio for Point #${d.currentStep}` : 'No audio recording available for this point yet'}">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="display:inline-block; vertical-align:middle; margin-right:4px;"><polygon points="5 3 19 12 5 21 5 3"/></svg> Play Take
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="display:inline-block; vertical-align:middle; margin-right:4px;"><polygon points="5 3 19 12 5 21 5 3"/></svg> ${t('audiolab.stage4Acquisition.operatorModal.btnPlayTake', '▶ Play Recorded Take')}
           </button>
         </div>
 
@@ -400,15 +408,15 @@ export class OperatorStepModal {
               ${measureText}
             </button>
             <button id="btnOpDone" type="button" class="btn btn-outline btn-sm" title="Close inspection dialog">
-              Done
+              ${t('audiolab.stage4Acquisition.operatorModal.btnDone', 'Close Inspection')}
             </button>
           ` : (this.isManual ? `
             <button id="btnOpRepeat" type="button" class="btn btn-outline btn-sm" ${this.isMeasuring ? 'disabled' : ''} title="Re-measure current point">
-              ↻ Repeat Step
+              ${t('audiolab.stage4Acquisition.operatorModal.btnRepeat', '↻ Repeat Step')}
             </button>
 
             <button id="btnOpAccept" type="button" class="btn btn-primary btn-sm" ${this.isMeasuring || this.isPaused ? 'disabled' : ''}>
-              ${this.isMeasuring ? 'Measuring Audio...' : `▶ Measure Step #${d.currentStep} [Space] →`}
+              ${this.isMeasuring ? t('audiolab.stage4Acquisition.operatorModal.btnMeasureAudio', 'Measuring Audio...') : t('audiolab.stage4Acquisition.operatorModal.btnMeasureStep', '▶ Measure Step #{step} [Space] →').replace('{step}', d.currentStep)}
             </button>
           ` : `
             <div style="font-size:11.5px; font-weight:700; color:var(--color-info); display:flex; align-items:center; gap:6px;">

@@ -2,6 +2,7 @@ import { StudioTopology } from '@components/studioTopology.js';
 import { getAudioInterfaceImage } from './stage2_calibration.js';
 import { showModalAlert } from '../components/SoundIdModal.js';
 import { openContractInspectorModal, ContractVersionStore } from '../components/ContractInspectorModal.js';
+import { t } from '../locales/i18nHelper.js';
 
 export function getThemeHardwareImage() {
   const isLight = document.documentElement.getAttribute('data-theme') === 'audiolab-light' ||
@@ -904,17 +905,17 @@ export function renderStage1(container, state, onUpdate) {
     container.innerHTML = `
       <div class="stage-header" style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; flex-shrink:0;">
         <div>
-          <h2>Step 1: Target Selection &amp; Routing Topology</h2>
-          <p>Select what you want to measure: physical hardware gear or virtual audio plugins.</p>
+          <h2>${t('audiolab.stage1.title', 'Paso 1: Dispositivo y Conexiones Físicas')}</h2>
+          <p>${t('audiolab.stage1.subtitle', 'Indica qué equipo o plugin vas a perfilar para generar su contrato acústico y mapa de cableado.')}</p>
         </div>
 
         ${isTargetLocked ? `
           <div style="display:flex; align-items:center; gap:8px;">
             <span class="status-badge status-active" style="padding:4px 10px; font-size:10px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase;">
-              LOCKED TARGET
+              ${t('audiolab.stepper.lockedBadge', 'Dispositivo Bloqueado')}
             </span>
             <button id="btnUnlockTarget" type="button" class="btn btn-outline btn-sm" style="font-size:10.5px; font-weight:700; color:var(--color-warning); border-color:rgba(255,177,66,0.4);">
-              Change Target...
+              ${t('audiolab.stepper.changeTarget', 'Cambiar Dispositivo...')}
             </button>
           </div>
         ` : ''}
@@ -932,8 +933,8 @@ export function renderStage1(container, state, onUpdate) {
         <!-- RIGHT COLUMN: Interactive Studio Wiring Topology Graph -->
         <div class="module stage1-right-module" style="display:flex; flex-direction:column; min-width:0; height:100%; flex:1;">
           <div class="module-header" style="display:flex; justify-content:space-between; align-items:center;">
-            <span>Interactive Studio Wiring Topology</span>
-            <span style="font-size:10px; font-weight:600; color:var(--color-text-dim);">Live I/O Routing</span>
+            <span>${t('audiolab.stage1.topologyHeader', 'Topología de Cableado de Estudio')}</span>
+            <span style="font-size:10px; font-weight:600; color:var(--color-text-dim);">${t('audiolab.stage1.topologySub', 'Ruta física de audio y MIDI')}</span>
           </div>
 
           <div id="studioTopologyContainer" style="flex:1; display:flex; flex-direction:column; min-height:480px; height:100%; width:100%; position:relative;"></div>
@@ -1010,7 +1011,7 @@ export function renderStage1(container, state, onUpdate) {
         <div style="display:flex; justify-content:space-between; align-items:flex-start;">
           <div>
             <div style="font-size:9.5px; font-weight:700; color:var(--color-accent); text-transform:uppercase; letter-spacing:0.8px;">
-              ACTIVE TARGET (SEALED)
+              ${t('audiolab.stage1.activeTargetSealed', 'DISPOSITIVO ACTIVO (SELLADO)')}
             </div>
             <div style="font-size:18px; font-weight:800; color:var(--color-text-main); margin-top:2px;">
               ${target.name || 'Hardware Target'}
@@ -1021,7 +1022,7 @@ export function renderStage1(container, state, onUpdate) {
           </div>
 
           <span class="status-badge status-active" style="padding:4px 10px; font-size:10px; font-weight:800; border-radius:4px;">
-            CERTIFIED
+            ${t('audiolab.stage1.certifiedBadge', 'CERTIFICADO')}
           </span>
         </div>
 
@@ -1031,10 +1032,10 @@ export function renderStage1(container, state, onUpdate) {
           </div>
 
           <div style="display:flex; flex-direction:column; gap:4px; font-size:11px; flex:1;">
-            <div><strong style="color:var(--color-text-dim);">Device Type:</strong> <span style="color:var(--color-accent); font-weight:700;">${target.deviceType || (target.isPlugin ? 'VIRTUAL_PLUGIN' : 'ANALOGUE_HARDWARE')}</span></div>
-            <div><strong style="color:var(--color-text-dim);">Control Protocol:</strong> <span style="color:var(--color-text-main);">${target.protocol || (target.isPlugin ? (target.midi ? 'VST3 Parameter & MIDI Automation' : 'VST3 Parameter Automation') : (target.midi ? 'MIDI CC / SysEx Automation' : 'Manual Potentiometer Adjustment'))}</span></div>
-            <div><strong style="color:var(--color-text-dim);">Audio Routing:</strong> <span style="color:var(--color-text-main);">${target.routingNotes || (target.isPlugin ? 'DAW / Test Host Internal Bus (Zero Latency Direct I/O)' : 'Probe Out 1 -> Audio In 1')}</span></div>
-            <div><strong style="color:var(--color-text-dim);">Session State:</strong> <span style="color:var(--color-text-dim);">Inmutable • Ready to Save (.abdsess)</span></div>
+            <div><strong style="color:var(--color-text-dim);">${t('audiolab.stage1.deviceTypeLabel', 'Tipo de Dispositivo:')}</strong> <span style="color:var(--color-accent); font-weight:700;">${target.deviceType || (target.isPlugin ? 'VIRTUAL_PLUGIN' : 'ANALOGUE_HARDWARE')}</span></div>
+            <div><strong style="color:var(--color-text-dim);">${t('audiolab.stage1.controlProtocolLabel', 'Protocolo de Control:')}</strong> <span style="color:var(--color-text-main);">${target.protocol || (target.isPlugin ? (target.midi ? 'VST3 Parameter & MIDI Automation' : 'VST3 Parameter Automation') : (target.midi ? 'MIDI CC / SysEx Automation' : 'Manual Potentiometer Adjustment'))}</span></div>
+            <div><strong style="color:var(--color-text-dim);">${t('audiolab.stage1.audioRoutingLabel', 'Enrutamiento de Audio:')}</strong> <span style="color:var(--color-text-main);">${target.routingNotes || (target.isPlugin ? 'DAW / Test Host Internal Bus (Zero Latency Direct I/O)' : 'Probe Out 1 -> Audio In 1')}</span></div>
+            <div><strong style="color:var(--color-text-dim);">${t('audiolab.stage1.sessionStateLabel', 'Estado de la Sesión:')}</strong> <span style="color:var(--color-text-dim);">${t('audiolab.stage1.sessionStateImmutable', 'Inmutable • Lista para Guardar (.abdsess)')}</span></div>
           </div>
         </div>
 
@@ -1042,18 +1043,18 @@ export function renderStage1(container, state, onUpdate) {
         <div style="padding:10px 12px; background:var(--color-panel-surface-elevated); border:1px solid var(--color-panel-border); border-radius:var(--radius-md); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
             <div style="font-size:10.5px; font-weight:700; color:var(--color-text-main); display:flex; align-items:center; gap:6px;">
-              <span>Equipment Profile Contract (.json)</span>
+              <span>${t('audiolab.stage1.contractHeader', 'Contrato de Perfil de Equipo (.json)')}</span>
               ${(() => {
                 const b = getTargetVersionBadge(target);
                 return `<span class="badge ${b.badgeClass} badge-xs" style="font-size:9px; font-weight:800;">${b.text}</span>`;
               })()}
             </div>
-            <div style="font-size:9.5px; color:var(--color-text-dim);">Declarative parameter specification &amp; I/O routing configuration</div>
+            <div style="font-size:9.5px; color:var(--color-text-dim);">${t('audiolab.stage1.contractDesc', 'Especificación declarativa de parámetros y configuración de E/S')}</div>
           </div>
           <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-            <button id="btnInspectContractLocked" type="button" class="btn btn-outline btn-sm" style="display:flex; align-items:center; gap:5px; font-size:10.5px; font-weight:700; padding:4px 10px; color:var(--color-accent); border-color:var(--color-accent);" title="Manage hardware contract, versions, and JSON profile">
+            <button id="btnInspectContractLocked" type="button" class="btn btn-outline btn-sm" style="display:flex; align-items:center; gap:5px; font-size:10.5px; font-weight:700; padding:4px 10px; color:var(--color-accent); border-color:var(--color-accent);" title="${t('audiolab.stage1.manageContractTooltip', 'Gestionar contrato de hardware, versiones y perfil JSON')}">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-              <span>Manage Contract...</span>
+              <span>${t('audiolab.stage1.manageContractBtn', 'Gestionar Contrato...')}</span>
             </button>
           </div>
         </div>
@@ -1062,31 +1063,38 @@ export function renderStage1(container, state, onUpdate) {
           <!-- VST3 Locked Controls: GUI, Image Import, Snapshot & Audition -->
           <div style="padding:12px 14px; background:var(--color-panel-surface-elevated); border:1px solid var(--color-panel-border); border-radius:var(--radius-md); display:flex; flex-direction:column; gap:8px;">
             <div style="font-size:10px; font-weight:700; color:var(--color-accent); text-transform:uppercase; letter-spacing:0.6px; display:flex; justify-content:space-between; align-items:center;">
-              <span>VST3 PLUGIN HOST ACTIONS</span>
-              <span class="badge badge-success badge-xs">${state.isPluginWindowOpen ? 'GUI WINDOW OPEN' : 'PLUGIN ACTIVE'}</span>
+              <span>${t('audiolab.stage1.vstHostActions', 'ACCIONES DE HOST DE PLUGIN VST3')}</span>
+              <span class="badge badge-success badge-xs">${state.isPluginWindowOpen ? t('audiolab.stage1.vstGuiOpen', 'VENTANA GUI ABIERTA') : t('audiolab.stage1.vstActive', 'PLUGIN ACTIVO')}</span>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button id="btnTogglePluginGuiLocked" type="button" class="btn btn-primary btn-sm" style="flex:1; min-width:130px; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:6px;">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
-                <span>${state.isPluginWindowOpen ? 'Close VST GUI' : 'Open VST GUI'}</span>
+                <span>${state.isPluginWindowOpen ? t('audiolab.stage1.closeVstGui', 'Cerrar GUI VST') : t('audiolab.stage1.openVstGui', 'Abrir GUI VST')}</span>
               </button>
 
               <input type="file" id="fileVstCoverLocked" accept="image/png,image/jpeg,image/webp" style="display:none;" />
-              <button id="btnImportVstCoverLocked" type="button" class="btn btn-outline btn-sm" style="font-size:11px; font-weight:700; display:flex; align-items:center; gap:5px;" title="Import screenshot or cover photo for this plugin">
+              <button id="btnImportVstCoverLocked" type="button" class="btn btn-outline btn-sm" style="font-size:11px; font-weight:700; display:flex; align-items:center; gap:5px;" title="${t('audiolab.stage1.importCoverTooltip', 'Importar captura o imagen de portada para este plugin')}">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-                <span>Import Cover Image...</span>
+                <span>${t('audiolab.stage1.importCoverBtn', 'Importar Portada...')}</span>
               </button>
 
-              <button id="btnCaptureVstImageLocked" type="button" class="btn btn-outline btn-sm" style="font-size:11px; font-weight:700; display:flex; align-items:center; gap:5px;" title="Capture snapshot from VST window">
+              <button id="btnCaptureVstImageLocked" type="button" class="btn btn-outline btn-sm" style="font-size:11px; font-weight:700; display:flex; align-items:center; gap:5px;" title="${t('audiolab.stage1.captureSnapshotTooltip', 'Capturar instantánea desde la ventana VST')}">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-                <span>Capture Snapshot</span>
+                <span>${t('audiolab.stage1.captureSnapshotBtn', 'Capturar Instantánea')}</span>
+              </button>
+
+              <button id="btnAuditVst3Locked" type="button" class="btn btn-outline btn-sm" style="font-size:11px; font-weight:700; display:flex; align-items:center; gap:5px; border-color:var(--color-accent); color:var(--color-accent);" title="${t('audiolab.stage1.auditVstTooltip', 'Auditar determinismo, reinicio limpio y persistencia de estado del plugin')}">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <span>${t('audiolab.stage1.auditVstBtn', 'Auditar VST3...')}</span>
               </button>
             </div>
 
+            <div id="vst3AuditResultsBox" style="display:none; margin-top:4px; padding:10px 12px; background:rgba(0,0,0,0.35); border:1px solid var(--color-panel-border-dim); border-radius:6px; font-size:11px;"></div>
+
             <div style="display:flex; justify-content:space-between; align-items:center; padding-top:6px; border-top:1px solid var(--color-panel-border);">
-              <span style="font-size:10.5px; color:var(--color-text-dim);">Audition sound via MIDI keyboard:</span>
+              <span style="font-size:10.5px; color:var(--color-text-dim);">${t('audiolab.stage1.auditionMidiLabel', 'Audicionar sonido mediante teclado MIDI:')}</span>
               <button id="btnOpenVirtualKeyboardLocked" type="button" class="btn btn-outline btn-sm" style="font-size:10.5px; font-weight:700; color:var(--color-accent); border-color:var(--color-accent);">
-                🎹 Open MIDI Keyboard (Ctrl+K)
+                🎹 ${t('audiolab.stage1.openVirtualKeyboardBtn', 'Abrir Teclado MIDI (Ctrl+K)')}
               </button>
             </div>
           </div>
@@ -1099,16 +1107,16 @@ export function renderStage1(container, state, onUpdate) {
               <polyline points="17 21 17 13 7 13 7 21"></polyline>
               <polyline points="7 3 7 8 15 8"></polyline>
             </svg>
-            <span>Save Session (.abdsess)</span>
+            <span>${t('audiolab.stage1.saveSessionBtn', 'Guardar Sesión (.abdsess)')}</span>
           </button>
 
           <button id="btnSaveSessionAs" type="button" class="btn btn-outline" style="padding:9px 14px; font-weight:700; font-size:11.5px; border-radius:6px;">
-            Save As...
+            ${t('audiolab.stage1.saveSessionAsBtn', 'Guardar Como...')}
           </button>
         </div>
 
         <div style="padding:10px 12px; background:rgba(0, 230, 118, 0.08); border:1px solid rgba(0, 230, 118, 0.2); border-radius:6px; font-size:11px; line-height:1.4; color:var(--color-text-main);">
-          The target device is locked into the session context. To measure a different physical device or VST3, start a new session from the File menu.
+          ${t('audiolab.stage1.lockedSessionNotice', 'El dispositivo objetivo está sellado en el contexto de la sesión. Para medir un dispositivo físico o VST3 diferente, inicia una nueva sesión desde el menú Archivo.')}
         </div>
       </div>
     `;
@@ -1121,7 +1129,7 @@ export function renderStage1(container, state, onUpdate) {
       ${!selectedRootType ? `
         <div style="flex:1; display:flex; flex-direction:column; min-height:0;">
           <div style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.6px; margin-bottom:8px; flex-shrink:0;">
-            1. Choose What You Want to Measure
+            ${t('audiolab.stage1.step1Title', '1. Elige lo que deseas medir')}
           </div>
 
           <div class="target-root-grid">
@@ -1130,9 +1138,9 @@ export function renderStage1(container, state, onUpdate) {
                 <img src="${getThemeHardwareImage()}" alt="Physical Hardware" class="target-choice-img theme-img-hard" />
               </div>
               <div>
-                <div style="font-weight:800; font-size:13px; color:var(--color-text-main);">PHYSICAL HARDWARE</div>
+                <div style="font-weight:800; font-size:13px; color:var(--color-text-main);">${t('audiolab.stage1.physicalHardware', 'HARDWARE FÍSICO')}</div>
                 <div style="font-size:10.5px; color:var(--color-text-dim); margin-top:4px; line-height:1.35;">
-                  Analogue pedals, synthesizers, Eurorack modules, outboard gear &amp; unlisted devices.
+                  ${t('audiolab.stage1.physicalHardwareDesc', 'Pedales analógicos, sintetizadores, módulos Eurorack, equipo outboard y dispositivos a medida.')}
                 </div>
               </div>
             </div>
@@ -1142,9 +1150,9 @@ export function renderStage1(container, state, onUpdate) {
                 <img src="${getThemeVstImage()}" alt="VST3 Plugin" class="target-choice-img theme-img-vst" />
               </div>
               <div>
-                <div style="font-weight:800; font-size:13px; color:var(--color-text-main);">VST3 PLUGIN</div>
+                <div style="font-weight:800; font-size:13px; color:var(--color-text-main);">${t('audiolab.stage1.vst3Plugin', 'PLUGIN VST3')}</div>
                 <div style="font-size:10.5px; color:var(--color-text-dim); margin-top:4px; line-height:1.35;">
-                  Virtual studio instruments and audio effect plugins installed on this computer.
+                  ${t('audiolab.stage1.vst3PluginDesc', 'Instrumentos virtuales y plugins de efectos de audio instalados en este ordenador.')}
                 </div>
               </div>
             </div>
@@ -1156,18 +1164,18 @@ export function renderStage1(container, state, onUpdate) {
           <div class="target-type-header-left">
             <img src="${selectedRootType === 'PHYSICAL' ? getThemeHardwareImage() : getThemeVstImage()}" alt="${selectedRootType}" class="target-type-header-icon ${selectedRootType === 'PHYSICAL' ? 'theme-img-hard' : 'theme-img-vst'}" />
             <div class="target-type-header-info">
-              <div class="target-type-header-badge">TARGET TYPE</div>
+              <div class="target-type-header-badge">${t('audiolab.stage1.targetTypeBadge', 'TIPO DE TARGET')}</div>
               <div class="target-type-header-title">
-                ${selectedRootType === 'PHYSICAL' ? 'PHYSICAL HARDWARE' : 'VST3 PLUGIN'}
+                ${selectedRootType === 'PHYSICAL' ? t('audiolab.stage1.physicalHardware', 'HARDWARE FÍSICO') : t('audiolab.stage1.vst3Plugin', 'PLUGIN VST3')}
               </div>
             </div>
           </div>
-          <button id="btnChangeTargetType" type="button" class="btn btn-sm btn-outline target-change-btn" title="Change Target Type">
+          <button id="btnChangeTargetType" type="button" class="btn btn-sm btn-outline target-change-btn" title="${t('audiolab.stage1.changeTargetTooltip', 'Cambiar tipo de objetivo (Físico vs VST3)')}">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
             </svg>
-            <span>Change Type</span>
+            <span>${t('audiolab.stage1.changeBtn', 'Cambiar')}</span>
           </button>
         </div>
       `}
@@ -1178,14 +1186,14 @@ export function renderStage1(container, state, onUpdate) {
           <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px; flex:1; min-height:0;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-shrink:0;">
               <div style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.6px;">
-                2. Select Manufacturer / Brand
+                ${t('audiolab.stage1.step2SelectBrand', '2. Selecciona Fabricante / Marca')}
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
-                <button id="btnStage1AutoDetectMidi" type="button" class="btn btn-sm btn-outline" style="border-color:var(--color-accent); color:var(--color-accent); font-size:10.5px; padding:3px 10px; font-weight:700; display:flex; align-items:center; gap:4px;" title="Query connected MIDI/USB ports via ABDShared SysEx Identity Inquiry to auto-detect hardware">
+                <button id="btnStage1AutoDetectMidi" type="button" class="btn btn-sm btn-outline" style="border-color:var(--color-accent); color:var(--color-accent); font-size:10.5px; padding:3px 10px; font-weight:700; display:flex; align-items:center; gap:4px;" title="${t('audiolab.stage1.autoDetectMidiTooltip', 'Consultar puertos MIDI/USB para auto-detectar dispositivo')}">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                   </svg>
-                  Auto-Detect MIDI Device
+                  ${t('audiolab.stage1.autoDetectMidiBtn', 'Auto-Detectar Dispositivo MIDI')}
                 </button>
                 <div class="view-mode-toggle-group">
                   <button id="btnViewBrandGrid" type="button" class="view-mode-btn ${brandViewMode === 'grid' ? 'active' : ''}" title="Vista Rejilla (Grid View)">
@@ -1214,10 +1222,10 @@ export function renderStage1(container, state, onUpdate) {
               ${brandViewMode === 'grid' ? `
                 <div class="brand-cards-grid">
                   <!-- 1st Option: Unlisted / Custom Hardware -->
-                  <div data-brand="unlisted" class="brand-card-item brand-unlisted-card" title="Unlisted / Custom Hardware">
+                  <div data-brand="unlisted" class="brand-card-item brand-unlisted-card" title="${t('audiolab.stage1.unlistedTitle', 'Dispositivo no catalogado / Personalizado')}">
                     <div style="font-size:24px; font-weight:800; color:var(--color-info); line-height:1;">+</div>
-                    <div style="font-size:11px; font-weight:700; color:var(--color-text-main); margin-top:4px;">Unlisted Device</div>
-                    <span class="brand-tooltip">Custom / DIY Hardware</span>
+                    <div style="font-size:11px; font-weight:700; color:var(--color-text-main); margin-top:4px;">${t('audiolab.stage1.unlistedDevice', 'Dispositivo No Catalogado')}</div>
+                    <span class="brand-tooltip">${t('audiolab.stage1.unlistedTooltip', 'Hardware Personalizado / DIY')}</span>
                   </div>
 
                   <!-- Factory Brands: Logo ONLY, name in popup tooltip -->
@@ -1231,13 +1239,13 @@ export function renderStage1(container, state, onUpdate) {
               ` : `
                 <div class="brand-list-view">
                   <!-- 1st Option: Unlisted / Custom Hardware -->
-                  <div data-brand="unlisted" class="brand-list-item brand-unlisted-list-item" title="Unlisted / Custom Hardware">
+                  <div data-brand="unlisted" class="brand-list-item brand-unlisted-list-item" title="${t('audiolab.stage1.unlistedTitle', 'Dispositivo no catalogado / Personalizado')}">
                     <div class="brand-list-logo-box brand-unlisted-logo-box">
                       <span style="font-size:20px; font-weight:800; color:var(--color-info); line-height:1;">+</span>
                     </div>
                     <div class="brand-list-info">
-                      <div class="brand-list-name">Unlisted / Custom Hardware</div>
-                      <div class="brand-list-meta">Define custom device parameters or import contract profile</div>
+                      <div class="brand-list-name">${t('audiolab.stage1.unlistedDevice', 'Dispositivo No Catalogado')}</div>
+                      <div class="brand-list-meta">${t('audiolab.stage1.unlistedMeta', 'Define parámetros personalizados o importa un contrato JSON')}</div>
                     </div>
                     <div class="brand-list-action">
                       <span class="brand-list-count">Custom</span>
@@ -1331,7 +1339,7 @@ export function renderStage1(container, state, onUpdate) {
         <div class="stage1-confirm-card" style="display:flex; flex-direction:column; gap:10px; margin-top:auto; padding:14px; background:var(--color-panel-surface); border:1px solid var(--color-panel-border); border-radius:var(--radius-md); box-sizing:border-box;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <div style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.5px;">
-              Ready to Confirm Target
+              ${t('audiolab.stage1.readyToConfirm', 'Listo para Confirmar Dispositivo')}
             </div>
             <span style="font-size:9.5px; font-weight:700; color:var(--color-accent); background:rgba(0,230,118,0.1); padding:2px 8px; border-radius:4px;">
               ${candidateTarget.deviceType || (candidateTarget.isPlugin ? 'VIRTUAL_PLUGIN' : 'CUSTOM')}
@@ -1344,7 +1352,7 @@ export function renderStage1(container, state, onUpdate) {
             </div>
             <div style="flex:1;">
               <div style="font-size:13.5px; font-weight:800; color:var(--color-text-main);">${candidateTarget.name}</div>
-              <div style="font-size:10.5px; color:var(--color-text-dim); margin-top:2px;">${candidateTarget.category || 'Target Device'} • ${candidateTarget.midi ? 'MIDI Enabled' : 'Manual Audio Only'}</div>
+              <div style="font-size:10.5px; color:var(--color-text-dim); margin-top:2px;">${candidateTarget.category || 'Target Device'} • ${candidateTarget.midi ? t('audiolab.stage1.midiEnabled', 'MIDI Habilitado') : t('audiolab.stage1.manualAudioOnly', 'Solo Audio Manual')}</div>
             </div>
           </div>
 
@@ -1352,25 +1360,25 @@ export function renderStage1(container, state, onUpdate) {
           <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; background:var(--color-panel-surface-elevated); border:1px solid var(--color-panel-border); border-radius:var(--radius-sm); gap:8px; flex-wrap:wrap;">
             <div>
               <div style="font-size:10px; font-weight:700; color:var(--color-text-main); display:flex; align-items:center; gap:6px;">
-                <span>Equipment Profile Contract (.json)</span>
+                <span>${t('audiolab.stage1.equipmentProfileContract', 'Contrato de Perfil de Equipo (.json)')}</span>
                 ${(() => {
                   const b = getTargetVersionBadge(candidateTarget);
                   return `<span class="badge ${b.badgeClass} badge-xs" style="font-size:8.5px; font-weight:800;">${b.text}</span>`;
                 })()}
               </div>
-              <div style="font-size:9px; color:var(--color-text-dim);">Declarative parameter specification &amp; I/O routing configuration</div>
+              <div style="font-size:9px; color:var(--color-text-dim);">${t('audiolab.stage1.equipmentContractDesc', 'Especificación declarativa de parámetros y conexionado E/S')}</div>
             </div>
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-              <button id="btnInspectContractCandidate" type="button" class="btn btn-outline btn-sm" style="display:flex; align-items:center; gap:5px; font-size:9.5px; font-weight:700; padding:3px 8px; color:var(--color-accent); border-color:var(--color-accent);" title="Manage hardware contract, versions, and JSON profile">
+              <button id="btnInspectContractCandidate" type="button" class="btn btn-outline btn-sm" style="display:flex; align-items:center; gap:5px; font-size:9.5px; font-weight:700; padding:3px 8px; color:var(--color-accent); border-color:var(--color-accent);" title="${t('audiolab.stage1.manageContractTooltip', 'Gestionar contrato de hardware, versiones y perfil JSON')}">
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                <span>Manage Contract...</span>
+                <span>${t('audiolab.stage1.manageContractBtn', 'Gestionar Contrato...')}</span>
               </button>
             </div>
           </div>
 
           <button id="btnConfirmAndLock" type="button" class="btn btn-confirm-lock-glow" style="width:100%; padding:13px; font-weight:800; font-size:12.5px; text-transform:uppercase; letter-spacing:0.8px;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; vertical-align:middle; margin-right:4px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-            Confirm &amp; Lock Target (Seals Session) &rarr;
+            ${t('audiolab.stage1.confirmLockBtn', 'Confirmar y Bloquear Dispositivo (Sella la Sesión) &rarr;')}
           </button>
         </div>
       ` : ''}
@@ -1384,9 +1392,9 @@ export function renderStage1(container, state, onUpdate) {
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
             <span style="font-size:10px; font-weight:700; color:var(--color-info); text-transform:uppercase; letter-spacing:0.5px;">
-              Custom Hardware Setup
+              ${t('audiolab.stage1.customHardwareSetup', 'Configuración de Hardware Personalizado')}
             </span>
-            <div style="font-size:9.5px; color:var(--color-text-dim);">Define manual device parameters or import contract profile</div>
+            <div style="font-size:9.5px; color:var(--color-text-dim);">${t('audiolab.stage1.customHardwareSub', 'Define parámetros manuales o importa un perfil de contrato')}</div>
           </div>
         </div>
 
@@ -1394,7 +1402,7 @@ export function renderStage1(container, state, onUpdate) {
         ${!unlistedTypologyId ? `
           <div>
             <label style="font-size:10px; font-weight:700; color:var(--color-text-muted); display:block; margin-bottom:8px; text-transform:uppercase;">
-              Hardware Typology
+              ${t('audiolab.stage1.hardwareTypologyLabel', 'Tipología de Hardware')}
             </label>
             <div class="hardware-typology-grid">
               ${UNLISTED_TYPOLOGIES.map(t => {
@@ -1414,20 +1422,20 @@ export function renderStage1(container, state, onUpdate) {
           <!-- Contract Profile Row (Available when typology is not yet selected) -->
           <div style="padding-top:4px; border-top:1px solid rgba(255,255,255,0.06);">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <label style="font-size:10px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase;">Hardware Profile Contract</label>
+              <label style="font-size:10px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase;">${t('audiolab.stage1.equipmentProfileContract', 'Contrato de Perfil de Equipo (.json)')}</label>
               <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
                 <input type="file" id="fileUnlistedContract" accept=".json" style="display:none;" />
-                <button id="btnImportContract" type="button" class="btn btn-outline btn-sm" style="display:flex; align-items:center; gap:5px; font-size:10px; font-weight:700; padding:4px 10px;" title="Import a JSON hardware profile contract">
+                <button id="btnImportContract" type="button" class="btn btn-outline btn-sm" style="display:flex; align-items:center; gap:5px; font-size:10px; font-weight:700; padding:4px 10px;" title="${t('audiolab.stage1.importContractTooltip', 'Importar perfil de hardware en formato JSON')}">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                  <span>Import Contract (.json)</span>
+                  <span>${t('audiolab.stage1.importContractBtn', 'Importar Contrato (.json)')}</span>
                 </button>
-                <button id="btnExportUnlistedContract" type="button" class="btn btn-outline btn-sm" style="display:flex; align-items:center; gap:5px; font-size:10px; font-weight:700; padding:4px 10px;" title="Generate and download a sample JSON contract template">
+                <button id="btnExportUnlistedContract" type="button" class="btn btn-outline btn-sm" style="display:flex; align-items:center; gap:5px; font-size:10px; font-weight:700; padding:4px 10px;" title="${t('audiolab.stage1.generateSampleTooltip', 'Generar y descargar plantilla JSON de ejemplo')}">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                  <span>Generate Sample (.json)</span>
+                  <span>${t('audiolab.stage1.generateSampleBtn', 'Generar Ejemplo (.json)')}</span>
                 </button>
-                <button id="btnDownloadContractSpec" type="button" class="btn btn-outline btn-sm" style="display:flex; align-items:center; gap:5px; font-size:10px; font-weight:700; padding:4px 10px;" title="Download technical specifications and JSON templates (.md)">
+                <button id="btnDownloadContractSpec" type="button" class="btn btn-outline btn-sm" style="display:flex; align-items:center; gap:5px; font-size:10px; font-weight:700; padding:4px 10px;" title="${t('audiolab.stage1.downloadSpecTooltip', 'Descargar especificaciones técnicas y plantillas Markdown (.md)')}">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-                  <span>Get Spec &amp; Templates (.md)</span>
+                  <span>${t('audiolab.stage1.getSpecBtn', 'Especificación y Plantillas (.md)')}</span>
                 </button>
               </div>
             </div>
@@ -1445,7 +1453,7 @@ export function renderStage1(container, state, onUpdate) {
                     <img src="${imgSrc}" alt="${t.name}" style="max-width:100%; max-height:100%; object-fit:contain;" class="${isModular ? 'theme-img-eurorack' : ''}" />
                   </div>
                   <div class="target-type-header-info">
-                    <div class="target-type-header-badge">HARDWARE TYPOLOGY</div>
+                    <div class="target-type-header-badge">${t('audiolab.stage1.hardwareTypologyBadge', 'TIPOLOGÍA HARDWARE')}</div>
                     <div class="target-type-header-title">
                       ${t.name}
                     </div>
@@ -1453,35 +1461,35 @@ export function renderStage1(container, state, onUpdate) {
                 `;
               })()}
             </div>
-            <button id="btnChangeTypology" type="button" class="btn btn-sm btn-outline target-change-btn" title="Change Hardware Typology">
+            <button id="btnChangeTypology" type="button" class="btn btn-sm btn-outline target-change-btn" title="${t('audiolab.stage1.changeTypologyTooltip', 'Cambiar tipología hardware')}">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
               </svg>
-              <span>Change Typology</span>
+              <span>${t('audiolab.stage1.changeBtn', 'Cambiar')}</span>
             </button>
           </div>
 
           <!-- Configuration parameters for the chosen typology -->
           <div>
-            <label style="font-size:10px; font-weight:700; color:var(--color-text-muted); display:block; margin-bottom:4px; text-transform:uppercase;">Device Name</label>
-            <input id="txtUnlistedName" type="text" class="btn btn-sm" style="width:100%; text-align:left; background:var(--color-panel-surface-elevated); color:var(--color-text-main); font-size:11.5px; padding:8px 10px;" value="${unlistedCustomName}" placeholder="e.g. My Custom DIY Overdrive Pedal" />
+            <label style="font-size:10px; font-weight:700; color:var(--color-text-muted); display:block; margin-bottom:4px; text-transform:uppercase;">${t('audiolab.stage1.customNamePrompt', 'Nombre del equipo personalizado:')}</label>
+            <input id="txtUnlistedName" type="text" class="btn btn-sm" style="width:100%; text-align:left; background:var(--color-panel-surface-elevated); color:var(--color-text-main); font-size:11.5px; padding:8px 10px;" value="${unlistedCustomName}" placeholder="${t('audiolab.stage1.customNamePlaceholder', 'ej. Mi Pedal Overdrive DIY')}" />
           </div>
 
           <!-- Hardware Profile Contract (JSON) -->
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
               <div style="display:flex; align-items:center; gap:6px;">
-                <label style="font-size:10px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase;">Hardware Profile Contract</label>
+                <label style="font-size:10px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase;">${t('audiolab.stage1.equipmentProfileContract', 'Contrato de Perfil de Equipo (.json)')}</label>
                 ${(() => {
                   const b = getTargetVersionBadge(candidateTarget || state.selectedTarget);
                   return `<span class="badge ${b.badgeClass} badge-xs" style="font-size:8.5px; font-weight:800;">${b.text}</span>`;
                 })()}
               </div>
               <div style="display:flex; gap:6px; align-items:center;">
-                <button id="btnInspectContractUnlisted" type="button" class="btn btn-outline btn-sm" style="display:flex; align-items:center; gap:5px; font-size:10px; font-weight:700; padding:4px 10px; color:var(--color-accent); border-color:var(--color-accent);" title="Manage hardware contract, versions, photos, and automation">
+                <button id="btnInspectContractUnlisted" type="button" class="btn btn-outline btn-sm" style="display:flex; align-items:center; gap:5px; font-size:10px; font-weight:700; padding:4px 10px; color:var(--color-accent); border-color:var(--color-accent);" title="${t('audiolab.stage1.manageContractTooltip', 'Gestionar contrato de hardware, versiones y perfil JSON')}">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                  <span>Manage Contract...</span>
+                  <span>${t('audiolab.stage1.manageContractBtn', 'Gestionar Contrato...')}</span>
                 </button>
               </div>
             </div>
@@ -1498,17 +1506,17 @@ export function renderStage1(container, state, onUpdate) {
                   ${candidateTarget?.name || unlistedCustomName || typo.name}
                 </div>
                 <div style="font-size:9.5px; color:var(--color-text-dim);">
-                  ${candidateTarget?.midi ? 'MIDI Automation Enabled' : 'Manual Audio Only'} • Artwork Gallery
+                  ${candidateTarget?.midi ? t('audiolab.stage1.midiEnabled', 'MIDI Habilitado') : t('audiolab.stage1.manualAudioOnly', 'Solo Audio Manual')} • ${t('audiolab.stage1.artworkGallery', 'Galería Visual')}
                 </div>
               </div>
             </div>
-            <button id="btnOpenContractQuickSummary" type="button" class="btn btn-outline btn-xs" style="font-size:9px; font-weight:700; flex-shrink:0;" title="Edit artwork photos, MIDI automation, and circuit profile in Contract modal">
-              Configure &rarr;
+            <button id="btnOpenContractQuickSummary" type="button" class="btn btn-outline btn-xs" style="font-size:9px; font-weight:700; flex-shrink:0;" title="${t('audiolab.stage1.configureArtworkTooltip', 'Configurar fotos, automatización MIDI y perfil en el modal de Contrato')}">
+              ${t('audiolab.stage1.configureBtn', 'Configurar &rarr;')}
             </button>
           </div>
 
           <button id="btnConfirmUnlistedModel" type="button" class="btn btn-primary" style="padding:10px 18px; font-weight:700; font-size:11.5px; border-radius:6px; width:100%; margin-top:6px;">
-            Select This Hardware &rarr;
+            ${t('audiolab.stage1.selectThisHardwareBtn', 'Seleccionar Este Equipo &rarr;')}
           </button>
         `}
       </div>
@@ -1524,7 +1532,7 @@ export function renderStage1(container, state, onUpdate) {
       <div style="display:flex; flex-direction:column; gap:8px; flex:1; min-height:0;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-shrink:0;">
           <div style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.6px;">
-            3. Select ${brand.name} Model
+            ${t('audiolab.stage1.step3SelectModel', '3. Selecciona Modelo {brand}').replace('{brand}', brand.name)}
           </div>
           <div class="view-mode-toggle-group">
             <button id="btnViewModelGrid" type="button" class="view-mode-btn ${modelViewMode === 'grid' ? 'active' : ''}" title="Vista Rejilla (Grid View)">
@@ -1611,12 +1619,12 @@ export function renderStage1(container, state, onUpdate) {
               </div>
             </div>
           </div>
-          <button id="btnChangeVst" type="button" class="btn btn-sm btn-outline target-change-btn" title="Change VST Plugin">
+          <button id="btnChangeVst" type="button" class="btn btn-sm btn-outline target-change-btn" title="${t('audiolab.stage1.changeVstTooltip', 'Cambiar plugin VST3')}">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
             </svg>
-            <span>Change VST</span>
+            <span>${t('audiolab.stage1.changeBtn', 'Cambiar')}</span>
           </button>
         </div>
       `;
@@ -1627,12 +1635,12 @@ export function renderStage1(container, state, onUpdate) {
       <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px; flex:1; min-height:0;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-shrink:0;">
           <div style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.6px;">
-            2. Select VST3 Plugin
+            ${t('audiolab.stage1.step2SelectVst', '2. Selecciona Plugin VST3')}
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
-            <button id="btnRescanPlugins" type="button" class="btn btn-sm btn-outline" style="border-color:var(--color-accent); color:var(--color-accent); font-size:10.5px; padding:3px 10px; font-weight:700; display:flex; align-items:center; gap:5px;" title="Scan VST3 directories for plugins">
+            <button id="btnRescanPlugins" type="button" class="btn btn-sm btn-outline" style="border-color:var(--color-accent); color:var(--color-accent); font-size:10.5px; padding:3px 10px; font-weight:700; display:flex; align-items:center; gap:5px;" title="${t('audiolab.stage1.scanFoldersTooltip', 'Escanear carpetas del sistema en busca de plugins VST3')}">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
-              <span>Scan Folders...</span>
+              <span>${t('audiolab.stage1.scanFoldersBtn', 'Escanear Carpetas...')}</span>
             </button>
             <div class="view-mode-toggle-group">
               <button id="btnViewPluginGrid" type="button" class="view-mode-btn ${pluginViewMode === 'grid' ? 'active' : ''}" title="Vista Rejilla (Grid View)">
@@ -2301,6 +2309,96 @@ export function renderStage1(container, state, onUpdate) {
           state.toggleVirtualKeyboard(true);
         } else if (window.app && typeof window.app.toggleVirtualKeyboard === 'function') {
           window.app.toggleVirtualKeyboard(true);
+        }
+      });
+    }
+
+    const btnAuditVstLocked = container.querySelector('#btnAuditVst3Locked');
+    const auditResultsBox = container.querySelector('#vst3AuditResultsBox');
+    if (btnAuditVstLocked && auditResultsBox) {
+      btnAuditVstLocked.addEventListener('click', async () => {
+        const pluginPath = (state.activePlugin && state.activePlugin.fileOrIdentifier)
+          || (state.selectedTarget && state.selectedTarget.fileOrIdentifier)
+          || (state.activePlugin && state.activePlugin.path);
+        if (!pluginPath) {
+          showModalAlert({
+            title: t('audiolab.stage1.auditNoPluginTitle', 'Plugin no encontrado'),
+            message: t('audiolab.stage1.auditNoPluginMsg', 'No se ha detectado una ruta válida de archivo .vst3 para auditar.'),
+            type: 'warning'
+          });
+          return;
+        }
+
+        auditResultsBox.style.display = 'block';
+        auditResultsBox.innerHTML = `
+          <div style="display:flex; align-items:center; gap:8px; color:var(--color-accent);">
+            <span>${t('audiolab.stage1.auditRunning', 'Ejecutando auditoría metrológica de determinismo y estado en arnés virtual headless...')}</span>
+          </div>
+        `;
+        btnAuditVstLocked.disabled = true;
+
+        try {
+          const adapter = state.guideAdapter || (window.app && window.app.guideAdapter) || window.labGuideAdapter;
+          if (!adapter || typeof adapter.callMcpTool !== 'function') {
+            throw new Error('Puente metrológico MCP no disponible.');
+          }
+
+          const res = await adapter.callMcpTool('audiolab_render_vst3', {
+            action: 'audit',
+            plugin: pluginPath,
+            durSec: 1.0,
+            midiNote: 60
+          });
+
+          let auditData = res;
+          if (res && res.hw) auditData = res.hw;
+          else if (res && res.content && Array.isArray(res.content)) {
+            const txt = res.content.find(c => c.type === 'text')?.text;
+            if (txt) {
+              try { auditData = JSON.parse(txt); } catch { auditData = { error: txt }; }
+              if (auditData.hw) auditData = auditData.hw;
+            }
+          }
+
+          if (auditData.error) {
+            auditResultsBox.innerHTML = `
+              <div style="color:var(--color-danger); font-weight:700; margin-bottom:4px;">[ ✗ ERROR EN AUDITORÍA ]</div>
+              <div style="color:var(--color-text-dim);">${auditData.error}</div>
+            `;
+            return;
+          }
+
+          const isDet = auditData.deterministic !== false;
+          const isReset = auditData.resetClean !== false;
+          const isState = auditData.stateRoundtripOk !== false;
+          const noNan = !auditData.hasNanOrInf;
+          const isOverallPass = auditData.valid !== false && isDet && isReset && isState && noNan;
+
+          auditResultsBox.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.08);">
+              <strong style="color:var(--color-text-main); font-size:11.5px;">${t('audiolab.stage1.auditReportHeader', 'CERTIFICACIÓN DE CALIDAD VST3')}</strong>
+              <span class="badge ${isOverallPass ? 'badge-pass' : 'badge-danger'}" style="font-size:10px; font-weight:800;">
+                ${isOverallPass ? '[ ✓ 100% DETERMINISTA ]' : '[ ⚠ FALLO DE DETERMINISMO ]'}
+              </span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-family:var(--font-mono, monospace); font-size:10px;">
+              <div>• Determinismo Bit a Bit: <strong style="color:${isDet ? 'var(--color-accent)' : 'var(--color-danger)'}">${isDet ? 'PASSED (0.0 diff)' : 'FAILED'}</strong></div>
+              <div>• Reinicio Limpio (Buffers): <strong style="color:${isReset ? 'var(--color-accent)' : 'var(--color-danger)'}">${isReset ? 'PASSED' : 'FAILED'}</strong></div>
+              <div>• Roundtrip de Estado (Save/Load): <strong style="color:${isState ? 'var(--color-accent)' : 'var(--color-danger)'}">${isState ? 'PASSED' : 'DRIFT'}</strong></div>
+              <div>• Integridad Numérica (NaN/Inf): <strong style="color:${noNan ? 'var(--color-accent)' : 'var(--color-danger)'}">${noNan ? '0 NaNs (Clean)' : 'DETECTED'}</strong></div>
+            </div>
+            <div style="margin-top:6px; font-size:9.5px; color:var(--color-text-dim); display:flex; justify-content:space-between;">
+              <span>Muestras: ${auditData.numSamples || '--'} @ ${auditData.sampleRate || 48000} Hz</span>
+              <span>Pico: ${(auditData.peakDbfs != null ? auditData.peakDbfs.toFixed(1) : '-120.0')} dBFS • RMS: ${(auditData.rmsDbfs != null ? auditData.rmsDbfs.toFixed(1) : '-120.0')} dBFS</span>
+            </div>
+          `;
+        } catch (err) {
+          auditResultsBox.innerHTML = `
+            <div style="color:var(--color-danger); font-weight:700;">[ ✗ ERROR AL INVOCAR AUDITORÍA ]</div>
+            <div style="color:var(--color-text-dim);">${err.message || err}</div>
+          `;
+        } finally {
+          btnAuditVstLocked.disabled = false;
         }
       });
     }

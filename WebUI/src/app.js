@@ -13,7 +13,11 @@
 import { SynthNavBar } from '@components/SynthNavBar/index.js';
 import { VuMeter } from '@components/vuMeter.js';
 import { AboutDialog } from '@components/AboutDialog/AboutDialog.js';
+import { createSynthI18n } from '@components/I18n/index.js';
+import { t } from './locales/i18nHelper.js';
 import { VirtualKeyboardDrawer } from './components/VirtualKeyboardDrawer.js';
+import { AUDIOLAB_EN } from './locales/en.js';
+import { AUDIOLAB_ES } from './locales/es.js';
 
 import { renderStage0 } from './stages/stage0_studio.js';
 import { renderStage1, resolveThemeImage, getTargetImageByIdOrName, getThemeVstImage } from './stages/stage1_target.js';
@@ -24,6 +28,14 @@ import { renderStage4 } from './stages/stage4_export.js';
 import { createDefaultSuite } from './stages/stage3_data.js';
 import { showModalAlert, showModalConfirm, patchBrowserDialogs } from './components/SoundIdModal.js';
 import { openUniversalABComparatorModal } from './components/UniversalABComparatorModal.js';
+import { AiSettingsModal } from './components/AiSettingsModal.js';
+import { loadLabAiConfig, computeCanonicalAiHudStatus } from './ai/labAiConfig.js';
+import { CopilotShell } from '@abdsynths/shared/components/copilot';
+import { CopilotOrchestrator, LocalLlmClient, CloudByokClient as SharedCloudByokClient } from '@abdsynths/shared/ai';
+import { LabGuideAdapter } from './ai/labGuideAdapter.js';
+import { ContextPackBuilder } from './ai/ContextPackBuilder.js';
+import '@abdsynths/shared/components/copilot/CopilotShell.css';
+import './styles/ai-settings-modal.css';
 
 class AudioLabApp {
   constructor() {
@@ -58,6 +70,8 @@ class AudioLabApp {
     this.activeTargetImage = '';
     this.activeAudioDeviceImage = getAudioInterfaceImage(this.currentAudioDevice?.deviceName);
     this.availablePlugins = [];
+    this.labDataPaths = null;
+    this.sharedModelsStatus = null;
     this.isNativeHost = typeof window !== 'undefined' && !!(window.__JUCE__ && window.__JUCE__.backend);
 
     // Persistencia y resolución del tema inicial (default: audiolab oscuro)
@@ -73,6 +87,20 @@ class AudioLabApp {
       isSidebarCollapsed = localStorage.getItem('abdaudiolab_sidebar_collapsed') === 'true';
     } catch (_) {}
     this.isSidebarCollapsed = isSidebarCollapsed;
+
+    // Clientes IA transversales compartidos (Copilot, Modal de Ajustes y Comparador A/B)
+    this.guideAdapter = new LabGuideAdapter();
+    if (typeof window !== 'undefined') {
+      window.app = this;
+      window.labGuideAdapter = this.guideAdapter;
+    }
+    this.localLlmClient = new LocalLlmClient();
+    this.cloudByokClient = new SharedCloudByokClient();
+    this.copilotOrchestrator = new CopilotOrchestrator(this.localLlmClient, this.cloudByokClient);
+    const initAiCfg = loadLabAiConfig();
+    this.copilotOrchestrator.saveToStorage({
+      engineMode: initAiCfg.enabled ? (initAiCfg.tasks?.guideAndLogs || 'deterministic') : 'deterministic'
+    });
   }
 
   resetSessionState() {
@@ -148,11 +176,11 @@ class AudioLabApp {
 
   async newSession() {
     const confirmed = await showModalConfirm({
-      title: 'New Profiling Session',
-      message: 'Are you sure you want to initialize a new profiling session? Any unsaved measurements and configuration will be reset.',
+      title: t('audiolab.dialogs.newSessionTitle', 'Nueva Sesión de Perfilado'),
+      message: t('audiolab.dialogs.newSessionMsg', '¿Estás seguro de que deseas iniciar una nueva sesión? Cualquier medición y configuración no guardada se restablecerá.'),
       type: 'warning',
-      confirmText: 'Start New Session',
-      cancelText: 'Cancel'
+      confirmText: t('audiolab.dialogs.newSessionConfirm', 'Iniciar Nueva Sesión'),
+      cancelText: t('audiolab.dialogs.cancelBtn', 'Cancelar')
     });
     if (confirmed) {
       if (this.isNativeHost && window.__JUCE__ && window.__JUCE__.backend) {
@@ -369,10 +397,10 @@ class AudioLabApp {
       window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'exportProductionPackage' });
     } else {
       await showModalAlert({
-        title: 'Export Production Package',
-        message: 'Running in preview mode. In native desktop mode, this compiles and seals the production C++20 header package into the exports folder.',
+        title: t('audiolab.dialogs.exportPackageTitle', 'Exportar Paquete de Producción'),
+        message: t('audiolab.dialogs.exportPackageMsg', 'En modo preview. En modo escritorio nativo, esto compila y sella el paquete C++20 en la carpeta de exportaciones.'),
         type: 'info',
-        confirmText: 'Got it'
+        confirmText: t('audiolab.dialogs.gotItBtn', 'Entendido')
       });
     }
   }
@@ -416,10 +444,10 @@ class AudioLabApp {
       window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'openDataFolder', folder });
     } else {
       await showModalAlert({
-        title: 'Open Data Folder',
-        message: `Folder: ${folder}\nThis feature requires the native ABDAudioLab desktop application to reveal system directories.`,
+        title: t('audiolab.dialogs.openDataFolderTitle', 'Abrir Carpeta de Datos'),
+        message: `${t('audiolab.dialogs.folderLabel', 'Carpeta')}: ${folder}\n${t('audiolab.dialogs.openDataFolderMsg', 'Esta función requiere la aplicación de escritorio nativa ABDAudioLab para mostrar directorios del sistema.')}`,
         type: 'info',
-        confirmText: 'Got it'
+        confirmText: t('audiolab.dialogs.gotItBtn', 'Entendido')
       });
     }
   }
@@ -429,11 +457,11 @@ class AudioLabApp {
       window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'exitApplication' });
     } else {
       const shouldExit = await showModalConfirm({
-        title: 'Exit ABDAudioLab',
-        message: 'Are you sure you want to exit the application? Make sure your current session is saved.',
+        title: t('audiolab.dialogs.exitTitle', 'Salir de ABDAudioLab'),
+        message: t('audiolab.dialogs.exitMessage', '¿Estás seguro de que deseas salir de la aplicación? Asegúrate de que tu sesión actual esté guardada.'),
         type: 'warning',
-        confirmText: 'Exit Application',
-        cancelText: 'Cancel'
+        confirmText: t('audiolab.dialogs.exitConfirm', 'Salir de la Aplicación'),
+        cancelText: t('audiolab.dialogs.cancelBtn', 'Cancelar')
       });
       if (shouldExit) {
         window.close();
@@ -446,10 +474,10 @@ class AudioLabApp {
       window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'toggleScopeWindow' });
     } else {
       await showModalAlert({
-        title: 'High-Speed Scope',
-        message: 'In native mode, this toggles the high-speed multi-lane oscilloscope window with real-time waveform display.',
+        title: t('audiolab.dialogs.scopeTitle', 'Osciloscopio de Alta Velocidad'),
+        message: t('audiolab.dialogs.scopeMsg', 'En modo nativo, abre la ventana independiente del osciloscopio multicanal con visualización de formas de onda en tiempo real.'),
         type: 'info',
-        confirmText: 'Got it'
+        confirmText: t('audiolab.dialogs.gotItBtn', 'Entendido')
       });
     }
   }
@@ -459,10 +487,10 @@ class AudioLabApp {
       window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'setWorkingDirectory' });
     } else {
       await showModalAlert({
-        title: 'Set Working Directory',
-        message: 'Please run inside the native ABDAudioLab desktop app to choose the system working directory.',
+        title: t('audiolab.dialogs.setWorkDirTitle', 'Establecer Directorio de Trabajo'),
+        message: t('audiolab.dialogs.setWorkDirMsg', 'Ejecuta dentro de la aplicación de escritorio nativa ABDAudioLab para seleccionar el directorio de trabajo del sistema.'),
         type: 'info',
-        confirmText: 'Got it'
+        confirmText: t('audiolab.dialogs.gotItBtn', 'Entendido')
       });
     }
   }
@@ -472,10 +500,10 @@ class AudioLabApp {
       window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'openWorkingDirectory' });
     } else {
       await showModalAlert({
-        title: 'Open Working Directory',
-        message: 'Please run inside the native ABDAudioLab desktop app to open the workspace folder in Explorer.',
+        title: t('audiolab.dialogs.openWorkDirTitle', 'Abrir Directorio de Trabajo'),
+        message: t('audiolab.dialogs.openWorkDirMsg', 'Ejecuta dentro de la aplicación de escritorio nativa ABDAudioLab para abrir la carpeta de trabajo en el Explorador.'),
         type: 'info',
-        confirmText: 'Got it'
+        confirmText: t('audiolab.dialogs.gotItBtn', 'Entendido')
       });
     }
   }
@@ -485,10 +513,10 @@ class AudioLabApp {
       window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'openPluginScan' });
     } else {
       await showModalAlert({
-        title: 'Scan VST3 Plugins',
-        message: 'Please run inside the native ABDAudioLab desktop app to discover installed VST3 instruments and effects.',
+        title: t('audiolab.dialogs.scanPluginsTitle', 'Escanear Plugins VST3'),
+        message: t('audiolab.dialogs.scanPluginsMsg', 'Ejecuta dentro de la aplicación de escritorio nativa ABDAudioLab para detectar instrumentos y efectos VST3 instalados.'),
         type: 'info',
-        confirmText: 'Got it'
+        confirmText: t('audiolab.dialogs.gotItBtn', 'Entendido')
       });
     }
   }
@@ -498,10 +526,10 @@ class AudioLabApp {
       window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'openFairLnlViewer' });
     } else {
       await showModalAlert({
-        title: 'FAIR / LNL Measurement Viewer',
-        message: 'Native measurement container viewer requires the running ABDAudioLab desktop session.',
+        title: t('audiolab.dialogs.fairViewerTitle', 'Visor de Mediciones FAIR / LNL'),
+        message: t('audiolab.dialogs.fairViewerMsg', 'El visor nativo de contenedores de medición requiere una sesión de escritorio activa de ABDAudioLab.'),
         type: 'info',
-        confirmText: 'Got it'
+        confirmText: t('audiolab.dialogs.gotItBtn', 'Entendido')
       });
     }
   }
@@ -511,6 +539,8 @@ class AudioLabApp {
       snapshot: this.currentSnapshot,
       availablePlugins: this.availablePlugins || window.__availablePlugins__ || [],
       audioDevice: this.currentAudioDevice || window.__audioDeviceState__ || null,
+      localLlmClient: this.localLlmClient,
+      cloudByokClient: this.cloudByokClient,
       navigateToStage: (stage) => this.navigateToStage(stage),
       loadPlugin: (p) => this.loadPlugin(p),
       openPluginGui: (info) => {
@@ -551,13 +581,51 @@ class AudioLabApp {
   }
 
   init() {
+    window.addEventListener('error', (e) => {
+      console.error('[WebUI Uncaught Error]', e);
+      if (window.__JUCE__ && window.__JUCE__.backend) {
+        window.__JUCE__.backend.emitEvent('nativeEvent', {
+          action: 'jsError',
+          message: e.message || String(e),
+          filename: e.filename || '',
+          lineno: e.lineno || 0,
+          colno: e.colno || 0,
+          stack: e.error ? (e.error.stack || e.error.toString()) : ''
+        });
+      }
+    });
+
+    window.addEventListener('unhandledrejection', (e) => {
+      console.error('[WebUI Unhandled Rejection]', e);
+      if (window.__JUCE__ && window.__JUCE__.backend) {
+        window.__JUCE__.backend.emitEvent('nativeEvent', {
+          action: 'jsError',
+          message: 'UnhandledRejection: ' + (e.reason ? (e.reason.stack || e.reason.message || String(e.reason)) : 'unknown')
+        });
+      }
+    });
+
     patchBrowserDialogs();
+    this.i18n = createSynthI18n({
+      locales: {
+        en: AUDIOLAB_EN,
+        es: AUDIOLAB_ES
+      },
+      storageKey: 'abdaudiolab.locale',
+      defaultLocale: 'es',
+      detectBrowserLocale: false
+    });
+    window.__audiolab_i18n = this.i18n;
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = this.i18n?.getLocale?.() || 'es';
+    }
     this.applyTheme(this.currentTheme);
     this.renderShell();
     this.mountNavBar();
     this.mountVuMeters();
     this.mountAboutDialog();
     this.mountVirtualKeyboard();
+    this.mountCopilotShell();
     this.attachGlobalEvents();
     this.updateSessionSummary();
     this.renderCurrentStage();
@@ -671,10 +739,10 @@ class AudioLabApp {
       });
     } else {
       await showModalAlert({
-        title: 'Audio & MIDI Configuration',
-        message: 'This feature invokes the native audio device and buffer configuration dialog when running inside the desktop application.',
+        title: t('audiolab.dialogs.audioConfigTitle', 'Configuración de Audio y MIDI'),
+        message: t('audiolab.dialogs.audioConfigMsg', 'Esta función abre el diálogo nativo de configuración de búfer y dispositivo de audio al ejecutar dentro de la aplicación de escritorio.'),
         type: 'info',
-        confirmText: 'Got it'
+        confirmText: t('audiolab.dialogs.gotItBtn', 'Entendido')
       });
     }
   }
@@ -687,18 +755,87 @@ class AudioLabApp {
     } else {
       console.log("[AutoDetect] Physical MIDI / USB hardware inquiry requires the running ABDAudioLab desktop session.");
       await showModalAlert({
-        title: 'Hardware Auto-Detection',
-        message: 'This queries connected physical MIDI interfaces via SysEx identity inquiry. Please run inside the native ABDAudioLab desktop app to scan physical ports.',
+        title: t('audiolab.dialogs.autoDetectTitle', 'Detección Automática de Hardware'),
+        message: t('audiolab.dialogs.autoDetectMsg', 'Consulta interfaces MIDI físicas conectadas mediante SysEx identity inquiry. Ejecuta dentro de la aplicación nativa para escanear puertos.'),
         type: 'info',
-        confirmText: 'Got it'
+        confirmText: t('audiolab.dialogs.gotItBtn', 'Entendido')
       });
       window.dispatchEvent(new CustomEvent('hardwareDetected', { detail: {} }));
     }
   }
 
+  getNavBarMenus() {
+    return [
+      {
+        name: t('audiolab.navBar.menus.file', 'File'),
+        items: [
+          { id: 101, label: t('audiolab.navBar.file.newSession', 'New Profiling Session'), action: 'newSession', shortcut: 'Ctrl+N' },
+          { id: 102, label: t('audiolab.navBar.file.loadSession', 'Load Session / JSON...'), action: 'loadSession', shortcut: 'Ctrl+O' },
+          { id: 108, label: t('audiolab.navBar.file.recalculateOffline', 'Recalculate Model (Offline / No Retake)'), action: 'reanalyzeOffline' },
+          { id: 103, label: t('audiolab.navBar.file.saveSession', 'Save Session Snapshot'), action: 'saveSession', shortcut: 'Ctrl+S' },
+          { id: 104, label: t('audiolab.navBar.file.saveSessionAs', 'Save Session As...'), action: 'saveSessionAs', shortcut: 'Ctrl+Shift+S' },
+          { separator: true },
+          { id: 111, label: t('audiolab.navBar.file.setWorkingDir', 'Set Working Directory...'), action: 'setWorkingDirectory' },
+          { id: 113, label: t('audiolab.navBar.file.scanVst', 'Scan VST Directories...'), action: 'openPluginScan', shortcut: 'F4' },
+          {
+            id: 112,
+            label: t('audiolab.navBar.file.openFolder', 'Open Folder...'),
+            submenu: [
+              { id: 1121, label: t('audiolab.navBar.file.folders.working', 'Working'), action: 'openFolderWorking' },
+              { id: 1122, label: t('audiolab.navBar.file.folders.presets', 'Presets'), action: 'openFolderPresets' },
+              { id: 1123, label: t('audiolab.navBar.file.folders.exports', 'Exports'), action: 'openFolderExports' },
+              { id: 1124, label: t('audiolab.navBar.file.folders.reports', 'Reports'), action: 'openFolderReports' },
+              { id: 1125, label: t('audiolab.navBar.file.folders.sessions', 'Sessions'), action: 'openFolderSessions' },
+              { id: 1126, label: t('audiolab.navBar.file.folders.loopback', 'Loopback / profiles'), action: 'openFolderLoopback' }
+            ]
+          },
+          { separator: true },
+          { id: 106, label: t('audiolab.navBar.file.exportPackage', 'Export Production Package (1-Click)'), action: 'exportPackage', shortcut: 'Ctrl+E' },
+          { separator: true },
+          { id: 107, label: t('audiolab.navBar.file.exit', 'Exit Application'), action: 'exit', shortcut: 'Alt+F4' }
+        ]
+      },
+      {
+        name: t('audiolab.navBar.menus.tools', 'Tools'),
+        items: [
+          { id: 300, label: t('audiolab.navBar.tools.audioSettings', 'Audio & MIDI Settings...'), action: 'openAudioSettings', shortcut: 'F3' },
+          { id: 308, label: t('audiolab.navBar.tools.aiSettings', 'Ajustes y Motor IA...'), action: 'openAiSettings', shortcut: 'Ctrl+,' },
+          { id: 301, label: t('audiolab.navBar.tools.loopbackWizard', 'Run Loopback Calibration Wizard'), action: 'goto2', shortcut: 'Ctrl+L' },
+          { id: 304, label: t('audiolab.navBar.tools.toggleKeyboard', 'Toggle Virtual MIDI Keyboard'), action: 'toggleVirtualKeyboard', shortcut: 'Ctrl+K' },
+          { id: 302, label: t('audiolab.navBar.tools.toggleScope', 'Toggle Floating Scope (ABDScope)...'), action: 'toggleScopeWindow' },
+          { separator: true },
+          { id: 305, label: t('audiolab.navBar.tools.openFairViewer', 'Open FAIR / LNL Viewer...'), action: 'openFairLnlViewer' },
+          { id: 306, label: t('audiolab.navBar.tools.openAbComparator', 'Universal A/B Diff & Null-Test Comparator...'), action: 'openUniversalABComparator', shortcut: 'Ctrl+Alt+A' },
+          { separator: true },
+          {
+            id: 307,
+            label: t('audiolab.navBar.tools.language', 'Language / Idioma'),
+            submenu: [
+              { id: 3071, label: t('audiolab.navBar.tools.languages.es', 'Español (ES)'), action: 'setLangEs', value: 'es' },
+              { id: 3072, label: t('audiolab.navBar.tools.languages.en', 'English (EN)'), action: 'setLangEn', value: 'en' }
+            ]
+          },
+          { separator: true },
+          { id: 303, label: t('audiolab.navBar.tools.openHtmlReport', 'Open Publication-Grade HTML Report'), action: 'openHtmlReport', shortcut: 'F2' }
+        ]
+      },
+      {
+        name: t('audiolab.navBar.menus.help', 'Help'),
+        items: [
+          { id: 901, label: t('audiolab.navBar.help.wiki', 'Metrological Documentation / Wiki'), action: 'wiki', shortcut: 'F1' },
+          { id: 902, label: t('audiolab.navBar.help.updates', 'Check for Updates...'), action: 'updates' },
+          { separator: true },
+          { id: 900, label: t('audiolab.navBar.help.about', 'About ABDAudioLab...'), action: 'about' }
+        ]
+      }
+    ];
+  }
+
   mountNavBar() {
     const navContainer = document.getElementById('navBarContainer');
     if (!navContainer) return;
+
+    const currentLang = (this.i18n && typeof this.i18n.getLocale === 'function') ? this.i18n.getLocale() : 'es';
 
     this.navBar = new SynthNavBar({
       container: navContainer,
@@ -711,72 +848,11 @@ class AudioLabApp {
         title: 'ABDAudioLab',
         subtitle: 'Metrology & DSP Profiler'
       },
-      menus: [
-        {
-          name: 'File',
-          items: [
-            { id: 101, label: 'New Profiling Session', action: 'newSession', shortcut: 'Ctrl+N' },
-            { id: 102, label: 'Load Session / JSON...', action: 'loadSession', shortcut: 'Ctrl+O' },
-            {
-              id: 105,
-              label: 'Load Example Evaluation...',
-              submenu: [
-                { id: 1051, label: '1. Fixture Aprobado (Limpio, Verificado)', action: 'loadFixtureApproved' },
-                { id: 1052, label: '2. Dexed FM (Aceptado con Advertencias)', action: 'loadFixtureDexed' },
-                { id: 1053, label: '3. Adulterado / Tampered (Fallo de Hash)', action: 'loadFixtureTampered' },
-                { id: 1054, label: '4. Inconcluso (Falta Holdout)', action: 'loadFixtureInconclusive' },
-                { id: 1055, label: '5. Rechazado (Falta de Fidelidad ESR)', action: 'loadFixtureRejected' },
-                { separator: true },
-                { id: 1056, label: 'Examinar archivo JSON en disco...', action: 'loadSession' }
-              ]
-            },
-            { id: 103, label: 'Save Session Snapshot', action: 'saveSession', shortcut: 'Ctrl+S' },
-            { id: 104, label: 'Save Session As...', action: 'saveSessionAs', shortcut: 'Ctrl+Shift+S' },
-            { separator: true },
-            { id: 111, label: 'Set Working Directory...', action: 'setWorkingDirectory' },
-            { id: 113, label: 'Scan VST Directories...', action: 'openPluginScan', shortcut: 'F4' },
-            {
-              id: 112,
-              label: 'Open Folder...',
-              submenu: [
-                { id: 1121, label: 'Working', action: 'openFolderWorking' },
-                { id: 1122, label: 'Presets', action: 'openFolderPresets' },
-                { id: 1123, label: 'Exports', action: 'openFolderExports' },
-                { id: 1124, label: 'Reports', action: 'openFolderReports' },
-                { id: 1125, label: 'Sessions', action: 'openFolderSessions' },
-                { id: 1126, label: 'Loopback / profiles', action: 'openFolderLoopback' }
-              ]
-            },
-            { separator: true },
-            { id: 106, label: 'Export Production Package (1-Click)', action: 'exportPackage', shortcut: 'Ctrl+E' },
-            { separator: true },
-            { id: 107, label: 'Exit Application', action: 'exit', shortcut: 'Alt+F4' }
-          ]
-        },
-        {
-          name: 'Tools',
-          items: [
-            { id: 300, label: 'Audio & MIDI Settings...', action: 'openAudioSettings', shortcut: 'F3' },
-            { id: 301, label: 'Run Loopback Calibration Wizard', action: 'goto2', shortcut: 'Ctrl+L' },
-            { id: 304, label: 'Toggle Virtual MIDI Keyboard', action: 'toggleVirtualKeyboard', shortcut: 'Ctrl+K' },
-            { id: 302, label: 'Toggle Floating Scope (ABDScope)...', action: 'toggleScopeWindow' },
-            { separator: true },
-            { id: 305, label: 'Open FAIR / LNL Viewer...', action: 'openFairLnlViewer' },
-            { id: 306, label: 'Universal A/B Diff & Null-Test Comparator...', action: 'openUniversalABComparator', shortcut: 'Ctrl+Alt+A' },
-            { separator: true },
-            { id: 303, label: 'Open Publication-Grade HTML Report', action: 'openHtmlReport', shortcut: 'F2' }
-          ]
-        },
-        {
-          name: 'Help',
-          items: [
-            { id: 901, label: 'Metrological Documentation / Wiki', action: 'wiki', shortcut: 'F1' },
-            { id: 902, label: 'Check for Updates...', action: 'updates' },
-            { separator: true },
-            { id: 900, label: 'About ABDAudioLab...', action: 'about' }
-          ]
-        }
-      ],
+      activeValues: {
+        setLangEs: currentLang === 'es' ? 'es' : null,
+        setLangEn: currentLang === 'en' ? 'en' : null
+      },
+      menus: this.getNavBarMenus(),
       actions: {
         newSession: () => this.newSession(),
         loadSession: () => this.loadSession(),
@@ -799,12 +875,17 @@ class AudioLabApp {
         goto2: () => this.navigateToStage(2),
         goto3: () => this.navigateToStage(3),
         goto4: () => this.navigateToStage(4),
+        goto5: () => this.navigateToStage(5),
         openAudioSettings: () => this.openAudioSettings(),
+        openAiSettings: () => this.openAiSettingsModal(),
         toggleVirtualKeyboard: () => this.toggleVirtualKeyboard(),
+        toggleCopilot: () => this.toggleCopilot(),
         toggleScopeWindow: () => this.toggleScopeWindow(),
         openFairLnlViewer: () => this.openFairLnlViewer(),
         openUniversalABComparator: () => this.openUniversalABComparator(),
         openMultiContainerComparator: () => this.openUniversalABComparator(),
+        setLangEs: () => this.setLanguage('es'),
+        setLangEn: () => this.setLanguage('en'),
         openHtmlReport: () => this.openCertificationReport(),
         exportPackage: () => this.exportProductionPackage(),
         exit: () => this.exitApplication(),
@@ -850,6 +931,12 @@ class AudioLabApp {
             </span>
           </div>
 
+          <!-- AI Engine & Metrological Policy HUD Status Pill -->
+          <button id="navAiStatusPill" type="button" class="btn btn-sm" title="Ajustes de Motor IA y Metrología (Ctrl+,)" style="position:relative; background:var(--color-panel-surface); border:1px solid var(--color-panel-border); color:var(--color-text-main); font-weight:700; cursor:pointer; padding:3px 9px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; gap:6px; height:28px; box-sizing:border-box; font-size:10px; letter-spacing:0.5px; transition:all 0.15s ease;">
+            <span id="navAiStatusDot" style="width:6px; height:6px; border-radius:50%; background:var(--color-accent, #00e676); display:inline-block;"></span>
+            <span id="navAiStatusText">100% DETERMINISTA</span>
+          </button>
+
           <!-- Universal A/B Comparator Quick Launch Button -->
           <button id="navAbCompareBtn" type="button" class="btn btn-sm" title="Universal A/B Diff & Null-Test Comparator (Ctrl+Alt+A)" style="position:relative; background:var(--color-panel-surface); border:1px solid rgba(var(--color-accent-rgb, 0, 230, 118), 0.4); color:var(--color-accent); font-weight:700; cursor:pointer; padding:3px 8px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; gap:5px; height:28px; box-sizing:border-box; font-size:10.5px; transition:all 0.15s ease;">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -871,6 +958,14 @@ class AudioLabApp {
               <line x1="14" y1="4" x2="14" y2="12"></line>
               <line x1="18" y1="4" x2="18" y2="12"></line>
             </svg>
+          </button>
+
+          <!-- Copilot & Contextual Log Quick Toggle Button -->
+          <button id="navCopilotBtn" type="button" class="btn btn-sm" title="Copilot Asistente y Registro Metrológico (F1)" style="position:relative; background:var(--color-panel-surface); border:1px solid rgba(var(--color-accent-rgb, 0, 230, 118), 0.35); color:var(--color-accent, #00e676); cursor:pointer; padding:3px 8px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; gap:5px; height:28px; box-sizing:border-box; font-size:10.5px; font-weight:700; transition:all 0.15s ease;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 14v-4m0-4h.01"/>
+            </svg>
+            <span>COPILOT</span>
           </button>
 
           <!-- Target Device Thumbnail Icon (Left of Theme Button) -->
@@ -925,6 +1020,33 @@ class AudioLabApp {
           e.preventDefault();
           this.openAudioSettings();
         }
+      });
+    }
+
+    const aiPill = document.getElementById('navAiStatusPill');
+    if (aiPill) {
+      aiPill.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.openAiSettingsModal();
+      });
+      this.updateAiHudPill();
+    }
+
+    window.addEventListener('abdaudiolab:ai-config-changed', () => {
+      const cfg = loadLabAiConfig();
+      if (this.copilotOrchestrator && typeof this.copilotOrchestrator.saveToStorage === 'function') {
+        this.copilotOrchestrator.saveToStorage({
+          engineMode: cfg.enabled ? (cfg.tasks?.guideAndLogs || 'deterministic') : 'deterministic'
+        });
+      }
+      this.updateAiHudPill();
+    });
+
+    const copilotBtn = document.getElementById('navCopilotBtn');
+    if (copilotBtn) {
+      copilotBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.toggleCopilot();
       });
     }
 
@@ -1139,6 +1261,10 @@ class AudioLabApp {
     window.__JUCE__.backend.addEventListener('calibrationProgress', (data) => {
       window.dispatchEvent(new CustomEvent('calibrationProgress', { detail: data }));
     });
+    window.__JUCE__.backend.addEventListener('noiseBaselineComplete', (data) => {
+      console.log("[WebUI] noiseBaselineComplete:", data);
+      window.dispatchEvent(new CustomEvent('noiseBaselineComplete', { detail: data }));
+    });
     window.__JUCE__.backend.addEventListener('calibrationComplete', (data) => {
       console.log("[WebUI] calibrationComplete:", data);
       if (data && data.metrics) {
@@ -1161,6 +1287,17 @@ class AudioLabApp {
     });
     window.__JUCE__.backend.addEventListener('hardwareInitPatchApplied', (data) => {
       window.dispatchEvent(new CustomEvent('hardwareInitPatchApplied', { detail: data }));
+    });
+    window.__JUCE__.backend.addEventListener('sessionLogDelta', (payload) => {
+      if (payload && Array.isArray(payload.entries)) {
+        if (!this.guideAdapter) {
+          this.guideAdapter = new LabGuideAdapter();
+        }
+        this.guideAdapter.appendLogEntries(payload.entries);
+        if (this.copilotShell && typeof this.copilotShell.updateLogs === 'function') {
+          this.copilotShell.updateLogs(this.guideAdapter.getFormattedLogEntries());
+        }
+      }
     });
     const handleMeasurementData = (data) => {
       console.log("[WebUI] measurementComplete procesado:", data);
@@ -1453,15 +1590,32 @@ class AudioLabApp {
 
     window.__JUCE__.backend.addEventListener('workingDirectoryChanged', (data) => {
       if (data && data.success) {
-        this.showToast(`Directorio de trabajo: ${data.path}`);
+        const msgTemplate = data.reset
+          ? t('audiolab.aiSettings.workdirResetToast', 'Directorio de trabajo restablecido al valor por defecto: {path}')
+          : t('audiolab.aiSettings.workdirChangedToast', 'Directorio de trabajo actualizado: {path}');
+        this.showToast(msgTemplate.replaceAll('{path}', String(data.path || '')));
       } else {
+        const errDetail = (data && data.error) ? data.error : t('audiolab.aiSettings.workdirDefaultErr', 'Ruta no válida o inaccesible.');
+        const errTemplate = t('audiolab.aiSettings.workdirErrorMsg', 'Error al cambiar directorio: {error}');
         showModalAlert({
-          title: 'Directory Change Failed',
-          message: `Error al cambiar directorio: ${data && data.error ? data.error : 'Ruta no válida o inaccesible.'}`,
+          title: t('audiolab.aiSettings.workdirErrorTitle', 'Error al cambiar directorio'),
+          message: errTemplate.replaceAll('{error}', String(errDetail)),
           type: 'error',
-          confirmText: 'Got it'
+          confirmText: t('audiolab.dialogs.understoodBtn', 'Entendido')
         });
       }
+    });
+
+    window.__JUCE__.backend.addEventListener('labDataPathsUpdated', (data) => {
+      this.labDataPaths = data || null;
+      window.dispatchEvent(new CustomEvent('labDataPathsUpdated', { detail: data }));
+    });
+
+    window.__JUCE__.backend.addEventListener('sharedModelsStatusResult', (data) => {
+      if (data && data.workdir) {
+        this.sharedModelsStatus = data;
+      }
+      window.dispatchEvent(new CustomEvent('sharedModelsStatusResult', { detail: data }));
     });
 
     // System Alert (e.g. incorrect audio interface settings, sample rate mismatch)
@@ -1535,6 +1689,23 @@ class AudioLabApp {
         this.renderCurrentStage();
       }
     });
+
+    const forwardedNativeEvents = [
+      'pythonMlEnvironmentResult',
+      'sharedModelsBrowseResult',
+      'sharedModelDownloadProgress',
+      'neuralTrainingStarted',
+      'neuralTrainingProgress',
+      'neuralTrainingComplete',
+      'neuralTrainingError',
+      'neuralTrainingCancelled',
+      'greyBoxFitResult'
+    ];
+    for (const evtName of forwardedNativeEvents) {
+      window.__JUCE__.backend.addEventListener(evtName, (data) => {
+        window.dispatchEvent(new CustomEvent(evtName, { detail: data }));
+      });
+    }
 
     window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'setTheme', theme: this.currentTheme });
     window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'webUiReady' });
@@ -1619,38 +1790,38 @@ class AudioLabApp {
 
   getStepTooltip(stage) {
     const stageTitles = {
-      1: '1. Target & Routing',
-      2: '2. Interface Calibration',
-      3: '3. Hookup & Preflight',
-      4: '4. Run Acquisition',
-      5: '5. Export & Report'
+      1: t('audiolab.steps.step1', '1. Dispositivo y Conexiones'),
+      2: t('audiolab.steps.step2', '2. Calibración de Interfaz'),
+      3: t('audiolab.steps.step3', '3. Conexión y Verificación'),
+      4: t('audiolab.steps.step4', '4. Adquisición de Medidas'),
+      5: t('audiolab.steps.step5', '5. Resultados y Exportación')
     };
     const baseTitle = stageTitles[stage] || `Paso ${stage}`;
     if (!this.isStepAccessible(stage)) {
-      let lockReason = 'Completa los pasos previos requeridos.';
-      if (stage === 2) lockReason = 'Confirma y bloquea el dispositivo en el Paso 1.';
-      else if (stage === 3) lockReason = 'Completa la calibración de la interfaz en el Paso 2.';
-      else if (stage === 4) lockReason = 'Verifica el cableado y señal en el Paso 3.';
-      else if (stage === 5) lockReason = 'Completa las medidas de adquisición en el Paso 4.';
-      return `${baseTitle} (Bloqueado: ${lockReason})`;
+      let lockReason = t('audiolab.readiness.notReady', 'Completa los pasos previos requeridos.');
+      if (stage === 2) lockReason = t('audiolab.stage1.confirmAndLock', 'Confirma y bloquea el dispositivo en el Paso 1.');
+      else if (stage === 3) lockReason = t('audiolab.stage2.title', 'Completa la calibración de la interfaz en el Paso 2.');
+      else if (stage === 4) lockReason = t('audiolab.stage3Preflight.title', 'Verifica el cableado y señal en el Paso 3.');
+      else if (stage === 5) lockReason = t('audiolab.stage4Acquisition.title', 'Completa las medidas de adquisición en el Paso 4.');
+      return `${baseTitle} (${t('audiolab.stepper.lockedBadge', 'Bloqueado')}: ${lockReason})`;
     }
     if (this.isStepCompleted(stage)) {
-      return `${baseTitle} (Completado)`;
+      return `${baseTitle} (OK)`;
     }
-    return `${baseTitle} (Disponible)`;
+    return `${baseTitle}`;
   }
 
   notifyStepLockedReason(stageNum) {
     if (stageNum === 2 && !this.isTargetConfirmed()) {
-      this.showToast('Paso 2 bloqueado: Confirma y bloquea el dispositivo en el Paso 1 antes de continuar.', 'warning');
+      this.showToast(t('audiolab.toasts.step2Locked', 'Paso 2 bloqueado: Confirma y bloquea el dispositivo en el Paso 1 antes de continuar.'), 'warning');
     } else if (stageNum === 3 && !this.isStepCompleted(2)) {
-      this.showToast('Paso 3 bloqueado: Completa la calibración de interfaz (Paso 2) antes de continuar.', 'warning');
+      this.showToast(t('audiolab.toasts.step3Locked', 'Paso 3 bloqueado: Completa la calibración de interfaz (Paso 2) antes de continuar.'), 'warning');
     } else if (stageNum === 4 && !this.isStepCompleted(3)) {
-      this.showToast('Paso 4 bloqueado: Verifica la ruta de señal en el Paso 3 antes de iniciar la adquisición.', 'warning');
+      this.showToast(t('audiolab.toasts.step4Locked', 'Paso 4 bloqueado: Verifica la ruta de señal en el Paso 3 antes de iniciar la adquisición.'), 'warning');
     } else if (stageNum === 5 && !this.isStepCompleted(4)) {
-      this.showToast('Paso 5 bloqueado: Realiza las medidas del Paso 4 para generar el informe.', 'warning');
+      this.showToast(t('audiolab.toasts.step5Locked', 'Paso 5 bloqueado: Realiza las medidas del Paso 4 para generar el informe.'), 'warning');
     } else {
-      this.showToast(`Paso ${stageNum} bloqueado: Completa los pasos previos requeridos.`, 'warning');
+      this.showToast(t('audiolab.toasts.stepGenericLocked', `Paso ${stageNum} bloqueado: Completa los pasos previos requeridos.`), 'warning');
     }
   }
 
@@ -1804,7 +1975,7 @@ class AudioLabApp {
     const loopbackEl = document.getElementById('summaryLoopbackStatus');
     const progressEl = document.getElementById('summaryProgressLine');
 
-    let targetName = 'None Selected';
+    let targetName = t('audiolab.navBar.summary.noneSelected', 'None Selected');
     if (this.selectedTarget && this.selectedTarget.name) {
       targetName = this.selectedTarget.name;
     } else if (this.currentSnapshot && this.currentSnapshot.target && this.currentSnapshot.target.targetName) {
@@ -1825,30 +1996,39 @@ class AudioLabApp {
 
     const navBtn = document.getElementById('navTargetDeviceBtn');
     if (navBtn) {
-      navBtn.title = `Target Device: ${targetName}`;
+      navBtn.title = `${t('audiolab.common.targetDevice', 'Target Device')}: ${targetName}`;
+    }
+
+    const summaryCardTitles = document.querySelectorAll('.summary-card-title');
+    if (summaryCardTitles.length >= 2) {
+      summaryCardTitles[0].textContent = t('audiolab.navBar.summary.audioInterfaceTitle', 'AUDIO INTERFACE');
+      summaryCardTitles[1].textContent = t('audiolab.navBar.summary.sessionSummaryTitle', 'SESSION SUMMARY');
     }
 
     if (loopbackEl) {
       const isCalibrated = (this.currentSnapshot && this.currentSnapshot.calibration && this.currentSnapshot.calibration.audioCompleted)
         || !!this.currentCalibrationMetrics;
-      const loopbackText = isCalibrated
-        ? `• Loopback: Calibrated (${this.currentCalibrationMetrics && typeof this.currentCalibrationMetrics.snrDb === 'number' ? `SNR ${this.currentCalibrationMetrics.snrDb.toFixed(1)} dB` : 'Verified'})`
-        : '• Loopback: Uncalibrated';
+      const calibStr = isCalibrated
+        ? `${t('audiolab.navBar.summary.loopbackCalibrated', '• Loopback: Calibrated')} (${this.currentCalibrationMetrics && typeof this.currentCalibrationMetrics.snrDb === 'number' ? `SNR ${this.currentCalibrationMetrics.snrDb.toFixed(1)} dB` : 'Verified'})`
+        : t('audiolab.navBar.summary.loopbackUncalibrated', '• Loopback: Uncalibrated');
       const loopbackColor = isCalibrated ? 'var(--color-accent-active)' : 'var(--color-warning)';
-      loopbackEl.textContent = loopbackText;
+      loopbackEl.textContent = calibStr;
       loopbackEl.style.color = loopbackColor;
 
       const popupLoopbackEl = document.getElementById('popupSummaryLoopbackStatus');
       if (popupLoopbackEl) {
-        popupLoopbackEl.textContent = loopbackText;
+        popupLoopbackEl.textContent = calibStr;
         popupLoopbackEl.style.color = loopbackColor;
       }
     }
 
     if (progressEl) {
       const progText = (this.currentSnapshot && this.currentSnapshot.summary && typeof this.currentSnapshot.summary.pointsMeasured === 'number')
-        ? `Progress: ${this.currentSnapshot.summary.pointsMeasured} / ${this.currentSnapshot.summary.totalPointsPlanned || 32} pts`
-        : `Progress: ${this.currentStage} / 5 steps`;
+        ? t('audiolab.navBar.summary.progressPoints', 'Progress: {points} / {total} pts')
+            .replace('{points}', this.currentSnapshot.summary.pointsMeasured)
+            .replace('{total}', this.currentSnapshot.summary.totalPointsPlanned || 32)
+        : t('audiolab.navBar.summary.progressSteps', 'Progress: {stage} / 5 steps')
+            .replace('{stage}', this.currentStage);
       progressEl.textContent = progText;
 
       const popupProgressEl = document.getElementById('popupSummaryProgressLine');
@@ -1909,8 +2089,8 @@ class AudioLabApp {
         <!-- Sidebar: Stepper Bar (Collapsible) -->
         <aside class="workflow-sidebar ${this.isSidebarCollapsed ? 'collapsed' : ''}" id="workflowSidebar">
           <div class="sidebar-header">
-            <span class="sidebar-title">WORKFLOW</span>
-            <button id="sidebarCollapseBtn" class="sidebar-collapse-btn" title="${this.isSidebarCollapsed ? 'Expandir Workflow' : 'Colapsar Workflow'}" aria-label="Toggle Workflow Sidebar">
+            <span class="sidebar-title">${t('audiolab.stepper.workflow', 'WORKFLOW')}</span>
+            <button id="sidebarCollapseBtn" class="sidebar-collapse-btn" title="${this.isSidebarCollapsed ? t('audiolab.stepper.expand', 'Expandir Workflow') : t('audiolab.stepper.collapse', 'Colapsar Workflow')}" aria-label="Toggle Workflow Sidebar">
               ${this.isSidebarCollapsed ? this.getChevronRightSvg() : this.getChevronLeftSvg()}
             </button>
           </div>
@@ -1918,40 +2098,40 @@ class AudioLabApp {
           <div class="${this.getStepClasses(1)}" data-stage="1" title="${this.getStepTooltip(1)}">
             <div class="step-icon">${this.getStepIconHtml(1)}</div>
             <div class="step-text">
-              <span class="step-title">1. Target &amp; Routing</span>
-              <span class="step-sub">Hardware profile &amp; topology</span>
+              <span class="step-title">${t('audiolab.steps.step1', '1. Target & Routing')}</span>
+              <span class="step-sub">${t('audiolab.steps.step1Sub', 'Hardware profile & topology')}</span>
             </div>
           </div>
 
           <div class="${this.getStepClasses(2)}" data-stage="2" title="${this.getStepTooltip(2)}">
             <div class="step-icon">${this.getStepIconHtml(2)}</div>
             <div class="step-text">
-              <span class="step-title">2. Interface Calibration</span>
-              <span class="step-sub">${(this.selectedTarget && this.selectedTarget.isPlugin) ? 'Bypassed for digital VST' : 'Loopback latency &amp; SNR'}</span>
+              <span class="step-title">${t('audiolab.steps.step2', '2. Interface Calibration')}</span>
+              <span class="step-sub">${(this.selectedTarget && this.selectedTarget.isPlugin) ? t('audiolab.stage2.bypassNotice', 'Bypassed for digital VST') : t('audiolab.steps.step2Sub', 'Loopback latency & SNR')}</span>
             </div>
           </div>
 
           <div class="${this.getStepClasses(3)}" data-stage="3" title="${this.getStepTooltip(3)}">
             <div class="step-icon">${this.getStepIconHtml(3)}</div>
             <div class="step-text">
-              <span class="step-title">3. Hookup &amp; Preflight</span>
-              <span class="step-sub">Physical wiring &amp; ping test</span>
+              <span class="step-title">${t('audiolab.steps.step3', '3. Hookup & Preflight')}</span>
+              <span class="step-sub">${t('audiolab.steps.step3Sub', 'Physical wiring & ping test')}</span>
             </div>
           </div>
 
           <div class="${this.getStepClasses(4)}" data-stage="4" title="${this.getStepTooltip(4)}">
             <div class="step-icon">${this.getStepIconHtml(4)}</div>
             <div class="step-text">
-              <span class="step-title">4. Run Acquisition</span>
-              <span class="step-sub">Excitation &amp; tracking</span>
+              <span class="step-title">${t('audiolab.steps.step4', '4. Run Acquisition')}</span>
+              <span class="step-sub">${t('audiolab.steps.step4Sub', 'Excitation & tracking')}</span>
             </div>
           </div>
 
           <div class="${this.getStepClasses(5)}" data-stage="5" title="${this.getStepTooltip(5)}">
             <div class="step-icon">${this.getStepIconHtml(5)}</div>
             <div class="step-text">
-              <span class="step-title">5. Export &amp; Report</span>
-              <span class="step-sub">Metrología y validación</span>
+              <span class="step-title">${t('audiolab.steps.step5', '5. Export & Report')}</span>
+              <span class="step-sub">${t('audiolab.steps.step5Sub', 'Metrología y validación')}</span>
             </div>
           </div>
 
@@ -1994,7 +2174,7 @@ class AudioLabApp {
               <div class="summary-card-title">SESSION SUMMARY</div>
               <div class="summary-target-name" id="summaryTargetName">None Selected</div>
               <div class="summary-status-line" id="summaryLoopbackStatus">• Loopback: Uncalibrated</div>
-              <div class="summary-progress-line" id="summaryProgressLine">Progress: ${this.currentStage} / 4 steps</div>
+              <div class="summary-progress-line" id="summaryProgressLine">Progress: ${this.currentStage} / 5 steps</div>
             </div>
 
             <!-- Floating Popup when Sidebar is Collapsed -->
@@ -2002,7 +2182,7 @@ class AudioLabApp {
               <div class="summary-card-title">SESSION SUMMARY</div>
               <div class="summary-target-name" id="popupSummaryTargetName">None Selected</div>
               <div class="summary-status-line" id="popupSummaryLoopbackStatus">• Loopback: Uncalibrated</div>
-              <div class="summary-progress-line" id="popupSummaryProgressLine">Progress: ${this.currentStage} / 4 steps</div>
+              <div class="summary-progress-line" id="popupSummaryProgressLine">Progress: ${this.currentStage} / 5 steps</div>
             </div>
           </div>
         </aside>
@@ -2017,6 +2197,9 @@ class AudioLabApp {
           <div id="vuMetersMount" class="vu-meters-container"></div>
           <div id="telemetryStatusChip" style="font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.6px; padding:4px 8px; border-radius:12px; background:rgba(0, 230, 118, 0.12); color:var(--color-accent); border:1px solid rgba(0, 230, 118, 0.3); text-align:center; width:100%; box-sizing:border-box;">● IDLE / READY</div>
         </aside>
+
+        <!-- Docked Copilot Slot (ABDShared CopilotShell) -->
+        <aside id="copilot-mount" class="copilot-shell-slot"></aside>
       </div>
 
       <!-- Bottom Collapsible Virtual MIDI Keyboard Drawer -->
@@ -2073,8 +2256,278 @@ class AudioLabApp {
       } else if (e.ctrlKey && e.altKey && e.code === 'KeyA') {
         e.preventDefault();
         this.openUniversalABComparator();
+      } else if (e.ctrlKey && (e.code === 'Comma' || e.key === ',')) {
+        e.preventDefault();
+        this.openAiSettingsModal();
+      } else if (e.key === 'F1') {
+        e.preventDefault();
+        this.toggleCopilot();
       }
     });
+  }
+
+  toggleCopilot() {
+    if (!this.copilotShell) {
+      this.mountCopilotShell();
+    }
+    if (this.copilotShell) {
+      const workspace = document.querySelector('.workspace-container');
+      const isDocked = workspace && workspace.getAttribute('data-copilot-docked') === 'true';
+      if (isDocked && typeof this.copilotShell.setCollapsed === 'function') {
+        if (!this.copilotShell.isOpen && typeof this.copilotShell.toggle === 'function') {
+          this.copilotShell.toggle(true);
+        } else {
+          this.copilotShell.setCollapsed(!this.copilotShell.isCollapsed);
+        }
+        return;
+      }
+      if (typeof this.copilotShell.toggle === 'function') {
+        this.copilotShell.toggle();
+      } else {
+        this.copilotShell.isOpen = !this.copilotShell.isOpen;
+        if (typeof this.copilotShell.render === 'function') {
+          this.copilotShell.render();
+        }
+      }
+    }
+  }
+
+  mountCopilotShell() {
+    if (this.copilotShell) return;
+
+    if (!this.guideAdapter) {
+      this.guideAdapter = new LabGuideAdapter();
+    }
+    this.guideAdapter.updateState(this.currentStage, this);
+
+    let copilotContainer = document.getElementById('copilot-mount') || document.getElementById('copilot-shell-mount');
+    if (!copilotContainer) {
+      copilotContainer = document.createElement('div');
+      copilotContainer.id = 'copilot-mount';
+      const workspace = document.querySelector('.workspace-container');
+      if (workspace) {
+        workspace.appendChild(copilotContainer);
+      } else {
+        document.body.appendChild(copilotContainer);
+      }
+    }
+
+    try {
+      const authorizedTools = ContextPackBuilder.getAuthorizedNavigationTools(this);
+      const orchestrator = this.copilotOrchestrator || new CopilotOrchestrator(
+        this.localLlmClient || new LocalLlmClient(),
+        this.cloudByokClient || new SharedCloudByokClient()
+      );
+      this.copilotOrchestrator = orchestrator;
+      for (const t of authorizedTools) {
+        const rawProps = t.parameters?.properties || {};
+        const reqList = Array.isArray(t.parameters?.required) ? t.parameters.required : [];
+        const convertedParams = {};
+        for (const [paramKey, propDef] of Object.entries(rawProps)) {
+          convertedParams[paramKey] = {
+            type: propDef?.type === 'integer' ? 'number' : (propDef?.type || 'string'),
+            required: reqList.includes(paramKey),
+            description: propDef?.description || paramKey,
+            ...(t.name === 'goToStage' && paramKey === 'stage' ? { min: 1, max: 5 } : {}),
+            ...(Array.isArray(propDef?.enum) ? { enumValues: propDef.enum } : {})
+          };
+        }
+        orchestrator.registerTool({
+          name: t.name,
+          description: t.description,
+          scopes: ['global'],
+          readOnlyNavigation: true,
+          params: convertedParams,
+          execute: async (args) => {
+            const res = await t.execute(args);
+            return { ok: res.ok, summary: res.message || res.error || '' };
+          }
+        });
+      }
+      // Registro asíncrono no bloqueante de las 15 herramientas MCP nativas en memoria (ABDAudioLab Desktop)
+      this.guideAdapter.registerMcpTools(orchestrator).catch(() => {});
+
+      this.copilotShell = new CopilotShell({
+        container: copilotContainer,
+        hostShellEl: document.querySelector('.workspace-container') || document.getElementById('app') || document.body,
+        dockMinViewportWidth: 1200,
+        i18n: this.i18n,
+        orchestrator: orchestrator,
+        kbArticles: this.guideAdapter.getArticles(),
+        getHostContext: () => ContextPackBuilder.buildContextPack(this, this.guideAdapter),
+        onNavigateTarget: (targetId) => {
+          if (!targetId) return;
+          // Soporte para botones y selectores directos
+          if (targetId.startsWith('#') || targetId.startsWith('.')) {
+            const el = document.querySelector(targetId);
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              if (typeof el.click === 'function') el.click();
+              return;
+            }
+          }
+          // Enrutamiento semántico por ID de target canónico
+          switch (targetId) {
+            case 'navAudioMidiPill':
+            case 'audio-settings':
+              this.openAudioSettings();
+              break;
+            case 'navAbCompareBtn':
+            case 'ab-comparator':
+              this.openUniversalABComparator();
+              break;
+            case 'navVirtualKeyboardBtn':
+            case 'virtual-keyboard':
+              this.toggleVirtualKeyboard();
+              break;
+            case 'navAiStatusPill':
+            case 'ai-settings':
+              this.openAiSettingsModal();
+              break;
+            case 'stage-1':
+            case 'target-step':
+              this.navigateToStage(1);
+              break;
+            case 'stage-2':
+            case 'calib-step':
+              this.navigateToStage(2);
+              break;
+            case 'stage-3':
+            case 'preflight-step':
+              this.navigateToStage(3);
+              break;
+            case 'stage-4':
+            case 'acquisition-step':
+              this.navigateToStage(4);
+              break;
+            case 'stage-5':
+            case 'export-step':
+              this.navigateToStage(5);
+              break;
+            case 'contract-inspector':
+              const contractBtn = document.getElementById('btnInspectContract');
+              if (contractBtn) contractBtn.click();
+              break;
+            default:
+              const matchedEl = document.querySelector(`[data-ai-target="${CSS.escape(targetId)}"]`) || document.getElementById(targetId);
+              if (matchedEl) {
+                matchedEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                if (typeof matchedEl.click === 'function') matchedEl.click();
+              }
+              break;
+          }
+        },
+        onExecuteAction: async (action) => {
+          const toolName = action?.tool || action?.name;
+          const tool = authorizedTools.find(t => t.name === toolName);
+          if (tool) {
+            return await tool.execute(action.args || {});
+          }
+          if (toolName && toolName.startsWith('audiolab_')) {
+            return await orchestrator.executeApprovedAction(action);
+          }
+          return { ok: false, error: 'Acción no autorizada en modo metrológico.' };
+        }
+      });
+      if (typeof this.copilotShell.setCollapsed === 'function') {
+        this.copilotShell.setCollapsed(true);
+      }
+    } catch (e) {
+      console.warn('[ABDAudioLab] No se pudo montar CopilotShell:', e);
+    }
+  }
+
+  openAiSettingsModal(tab = 'ai-matrix') {
+    if (!this.aiSettingsModal) {
+      this.aiSettingsModal = new AiSettingsModal({
+        setLanguage: (lang) => this.setLanguage(lang),
+        setTheme: (th) => {
+          this.applyTheme(th);
+          if (this.isNativeHost && window.__JUCE__ && window.__JUCE__.backend) {
+            window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'setTheme', theme: th });
+          }
+        },
+        i18n: this.i18n,
+        getLabDataPaths: () => this.labDataPaths,
+        getSharedModelsStatus: () => this.sharedModelsStatus,
+        openUniversalABComparator: () => this.openUniversalABComparator(),
+        localLlmClient: this.localLlmClient,
+        cloudByokClient: this.cloudByokClient,
+        copilotOrchestrator: this.copilotOrchestrator
+      });
+    }
+    this.aiSettingsModal.open(tab);
+  }
+
+  updateAiHudPill() {
+    const textEl = document.getElementById('navAiStatusText');
+    const dotEl = document.getElementById('navAiStatusDot');
+    const pillBtn = document.getElementById('navAiStatusPill');
+    if (!textEl || !dotEl) return;
+
+    const cfg = loadLabAiConfig();
+    const locale = (this.i18n && typeof this.i18n.getLocale === 'function')
+      ? this.i18n.getLocale()
+      : (document.documentElement.lang || 'es');
+    const hud = computeCanonicalAiHudStatus(cfg, {}, locale);
+
+    textEl.textContent = hud.text;
+    if (pillBtn) pillBtn.title = `${hud.tooltip} (Ctrl+,)`;
+
+    if (hud.badgeClass === 'ai-badge-cloud') {
+      dotEl.style.background = '#00c3ff';
+      dotEl.style.boxShadow = '0 0 6px rgba(0, 195, 255, 0.6)';
+    } else if (hud.badgeClass === 'ai-badge-local') {
+      dotEl.style.background = 'var(--color-accent, #00e676)';
+      dotEl.style.boxShadow = '0 0 6px rgba(0, 230, 118, 0.6)';
+    } else {
+      dotEl.style.background = 'var(--color-text-muted, #7e8b9b)';
+      dotEl.style.boxShadow = 'none';
+    }
+  }
+
+  setLanguage(locale) {
+    if (this.i18n && typeof this.i18n.setLocale === 'function') {
+      this.i18n.setLocale(locale);
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = locale;
+      }
+      if (this.guideAdapter) {
+        this.guideAdapter.updateState(this.currentStage, this);
+        if (this.copilotShell) {
+          this.copilotShell.kbArticles = this.guideAdapter.getArticles();
+          if (typeof this.copilotShell.applyI18n === 'function') {
+            this.copilotShell.applyI18n();
+          } else if (typeof this.copilotShell.refreshDeterministicHud === 'function') {
+            this.copilotShell.refreshDeterministicHud();
+          }
+          if (this.copilotShell.activeTab === 'manual') {
+            this.copilotShell.searchManual('');
+          }
+        }
+      }
+      if (this.navBar) {
+        if (typeof this.navBar.setLocale === 'function') {
+          this.navBar.setLocale(locale);
+        }
+        if (typeof this.navBar.setMenus === 'function') {
+          this.navBar.setMenus(this.getNavBarMenus());
+        }
+        if (typeof this.navBar.setActiveValues === 'function') {
+          this.navBar.setActiveValues({
+            setLangEs: locale === 'es' ? 'es' : null,
+            setLangEn: locale === 'en' ? 'en' : null
+          });
+        }
+      }
+      this.renderCurrentStage();
+      this.updateStepperUi();
+      this.updateSessionSummary();
+      this.updateAiHudPill();
+      if (this.aiSettingsModal && typeof this.aiSettingsModal.isOpen === 'function' && this.aiSettingsModal.isOpen()) {
+        this.aiSettingsModal.refreshLocale(locale);
+      }
+    }
   }
 
   navigateToStage(stageNum) {
@@ -2100,6 +2553,8 @@ class AudioLabApp {
     stepperItems.forEach(item => {
       const stage = parseInt(item.getAttribute('data-stage'), 10);
       const icon = item.querySelector('.step-icon');
+      const titleEl = item.querySelector('.step-title');
+      const subEl = item.querySelector('.step-sub');
 
       item.className = this.getStepClasses(stage);
       item.title = this.getStepTooltip(stage);
@@ -2107,7 +2562,22 @@ class AudioLabApp {
       if (icon) {
         icon.innerHTML = this.getStepIconHtml(stage);
       }
+      if (titleEl) {
+        titleEl.textContent = t(`audiolab.steps.step${stage}`, `Paso ${stage}`);
+      }
+      if (subEl) {
+        if (stage === 2 && this.selectedTarget && this.selectedTarget.isPlugin) {
+          subEl.textContent = t('audiolab.stage2.bypassNotice', 'Bypassed for digital VST');
+        } else {
+          subEl.textContent = t(`audiolab.steps.step${stage}Sub`, '');
+        }
+      }
     });
+
+    const sidebarTitle = document.querySelector('.sidebar-title');
+    if (sidebarTitle) {
+      sidebarTitle.textContent = t('audiolab.stepper.workflow', 'WORKFLOW');
+    }
   }
 
   renderCurrentStage() {

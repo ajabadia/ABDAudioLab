@@ -9,9 +9,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Enable MSVC optimizations & UTF-8
 if(MSVC)
     add_compile_options("$<$<C_COMPILER_ID:MSVC>:/utf-8>" "$<$<CXX_COMPILER_ID:MSVC>:/utf-8>")
-    add_compile_options(/W4 /permissive- /Zc:__cplusplus /MP)
+    add_compile_options(/W4 /permissive- /Zc:__cplusplus /bigobj)
     add_compile_definitions(_CRT_SECURE_NO_WARNINGS NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
+
+option(ABDAUDIOLAB_BUILD_LEGACY_CPP_GUI "Compilar antiguo ejecutable GUI C++ nativo (deprecado)" OFF)
 
 set(JUCE_USE_WIN_WEBVIEW2 ON CACHE BOOL "Use WebView2 on Windows" FORCE)
 
@@ -119,7 +121,7 @@ endif()
 # que ya contiene la absorcion del modulo Scope.
 
 # ------------------------------------------------------------------------------
-# Target: ABDAudioLab (Standalone Executable)
+# Target: ABDAudioLab (Official Standalone Executable - WebView2 Architecture)
 # ------------------------------------------------------------------------------
 juce_add_gui_app(ABDAudioLab
     PRODUCT_NAME "ABDAudioLab"
@@ -129,8 +131,8 @@ juce_add_gui_app(ABDAudioLab
     NEEDS_WEBVIEW2 TRUE
 )
 
-# Source files
-set(ABDAUDIOLAB_COMMON_SOURCES
+# Core & Host sources used by official WebView2 application and test infrastructure
+set(ABDAUDIOLAB_CORE_AND_HOST_SOURCES
     src/BuildVersion.h
         
         # Core Architecture
@@ -144,6 +146,8 @@ set(ABDAUDIOLAB_COMMON_SOURCES
         src/core/ProfilingAudioCapture.cpp
         src/core/ProfilingSequencer.h
         src/core/ProfilingSequencer.cpp
+        src/core/SessionEventLog.h
+        src/core/SessionEventLog.cpp
         src/core/HardwareContractRegistry.h
         src/core/HardwareContractRegistry.cpp
         # GENERADO desde ABDSharedAssets/contracts/hardware_profile.schema.json.
@@ -410,6 +414,20 @@ set(ABDAUDIOLAB_COMMON_SOURCES
         src/gui/measurement/MeasurementStateEquivalenceCard.cpp
         src/gui/measurement/MeasurementComparisonPanel.h
         src/gui/measurement/MeasurementComparisonPanel.cpp
+        src/gui/MeasurementFloatingWindow.h
+        src/gui/MeasurementFloatingWindow.cpp
+        src/gui/SessionReportManager.h
+        src/gui/SessionReportManager.cpp
+        src/gui/NativeCalibrationPanel.h
+        src/gui/NativeCalibrationPanel.cpp
+        src/gui/NativeCalibrationPanelLayout.cpp
+        src/gui/NativeCalibrationPanelProfiles.cpp
+        src/gui/NativeCalibrationPanelUiState.cpp
+        src/gui/NativeCalibrationPanelWorkflow.cpp
+        src/gui/calibration/CalibrationPanelPainterInstructions.cpp
+        src/gui/calibration/CalibrationPanelPainterPrimitives.cpp
+        src/gui/calibration/CalibrationPanelPainterReports.cpp
+        src/gui/calibration/CalibrationPanelPainterStepper.cpp
         
         # Digital Synth Profiler (Phase 20)
         src/synth/Sha256.h
@@ -494,7 +512,29 @@ set(ABDAUDIOLAB_COMMON_SOURCES
         src/gui/session/ProfilingSessionController.h
         src/gui/session/ProfilingSessionController.cpp
 
-        # Unified Workbench Recipe Presentation Adapter (HITO-09B, HITO-09C)
+        # Exporting & Code Generation
+        src/export/LutExporter.h
+        src/export/LutExporter.cpp
+        src/export/CertificationReportExporter.h
+        src/export/CertificationReportExporter.cpp
+        src/export/ProfileValidationScopeReportExporter.h
+        src/export/ProfileValidationScopeReportExporter.cpp
+        src/export/ExportReadinessEvaluator.h
+        src/export/ExportReadinessEvaluator.cpp
+        src/export/CurveReportExporter.cpp
+        src/export/ReportExportService.h
+        src/export/ReportExportService.cpp
+        src/export/NamDatasetExporter.h
+        src/export/NamDatasetExporter.cpp
+        src/export/ModulationPresetExporter.h
+        src/export/ModulationPresetExporter.cpp
+        src/export/ModelExportNaming.h
+        src/export/ModelExportNaming.cpp
+        src/config/AutoUpdaterConfig.h
+)
+
+# Legacy C++ JUCE GUI components (deprecated, only compiled if ABDAUDIOLAB_BUILD_LEGACY_CPP_GUI=ON or in legacy tests)
+set(ABDAUDIOLAB_LEGACY_CPP_GUI_SOURCES
         src/gui/recipes/RecipeCatalogModel.h
         src/gui/recipes/RecipeCatalogModel.cpp
         src/gui/recipes/RecipeSummaryCardComponent.h
@@ -509,7 +549,6 @@ set(ABDAUDIOLAB_COMMON_SOURCES
         src/gui/recipes/RecipeEditorComponent.cpp
 
         # GUI & Interactive Visualizers (SoundID Architecture)
-        src/gui/SoundIdTheme.h
         src/gui/SoundIdCurvePlotter.h
         src/gui/SoundIdCurvePlotter.cpp
         src/gui/SoundIdMeterStrip.h
@@ -532,9 +571,6 @@ set(ABDAUDIOLAB_COMMON_SOURCES
         src/gui/presentation/SessionStatusPresenter.cpp
         src/gui/MainContentComponent.h
         src/gui/MainContentComponent.cpp
-        # El resto de las unidades de MainContentComponent, una por seccion. Antes
-        # eran 3925 lineas en el fichero de arriba; el constructor sigue ahi porque
-        # se lee de arriba abajo y trocearlo solo anadiria firmas a la cabecera.
         src/gui/MainContentComponentUiGovernance.cpp
         src/gui/MainContentComponentHardware.cpp
         src/gui/MainContentComponentProfilingSession.cpp
@@ -542,8 +578,6 @@ set(ABDAUDIOLAB_COMMON_SOURCES
         src/gui/MainContentComponentPersistence.cpp
         src/gui/MainContentComponentPluginUiHost.cpp
         src/gui/MainContentComponentWorkflowMode.cpp
-        src/gui/MeasurementFloatingWindow.h
-        src/gui/MeasurementFloatingWindow.cpp
         src/gui/StartupWarningsPanel.h
         src/gui/StartupWarningsPanel.cpp
         src/gui/LabApplication.h
@@ -565,20 +599,6 @@ set(ABDAUDIOLAB_COMMON_SOURCES
         src/gui/HardwareWiringDiagramComponent.cpp
         src/gui/HardwareDeviceDisplayCardComponent.h
         src/gui/HardwareDeviceDisplayCardComponent.cpp
-        src/gui/NativeCalibrationPanel.h
-        src/gui/NativeCalibrationPanel.cpp
-        src/gui/NativeCalibrationPanelLayout.cpp
-        src/gui/NativeCalibrationPanelProfiles.cpp
-        src/gui/NativeCalibrationPanelUiState.cpp
-        src/gui/NativeCalibrationPanelWorkflow.cpp
-        src/gui/calibration/CalibrationPanelTypes.h
-        src/gui/calibration/CalibrationPanelMetrics.h
-        src/gui/calibration/CalibrationPanelViewState.h
-        src/gui/calibration/CalibrationPanelPainter.h
-        src/gui/calibration/CalibrationPanelPainterPrimitives.cpp
-        src/gui/calibration/CalibrationPanelPainterStepper.cpp
-        src/gui/calibration/CalibrationPanelPainterInstructions.cpp
-        src/gui/calibration/CalibrationPanelPainterReports.cpp
         src/gui/TestConfigModal.h
         src/gui/TestConfigModal.cpp
         src/gui/MatrixResolutionTableComponent.h
@@ -589,7 +609,6 @@ set(ABDAUDIOLAB_COMMON_SOURCES
         src/gui/TestEditorPanel.cpp
         src/gui/HardwareControlRenderer.h
         src/gui/HardwareControlRenderer.cpp
-        src/gui/SoundIdSplashScreen.h
         src/gui/HardwareSelectorPill.h
         src/gui/WorkflowStepperBar.h
         src/gui/soundid/SoundIdSidebarStepper.h
@@ -606,28 +625,14 @@ set(ABDAUDIOLAB_COMMON_SOURCES
         src/gui/soundid/SoundIdProfilingRunView.cpp
         src/gui/soundid/SoundIdResultsSummaryView.h
         src/gui/soundid/SoundIdResultsSummaryView.cpp
-        src/gui/ScopeWebFloatingWindow.h
-        ${ABDSHARED_CODE_DIR}/StudioTopology/StudioTopologyResourceProvider.h
-        ${ABDSHARED_CODE_DIR}/StudioTopology/StudioTopologyResourceProvider.cpp
-        ${ABDSHARED_CODE_DIR}/StudioTopology/JuceStudioTopologyComponent.h
-        ${ABDSHARED_CODE_DIR}/StudioTopology/StudioTopologyFloatingWindow.h
-        ${ABDSHARED_CODE_DIR}/MidiKeyboard/MidiKeyboardResourceProvider.h
-        ${ABDSHARED_CODE_DIR}/MidiKeyboard/MidiKeyboardResourceProvider.cpp
-        ${ABDSHARED_CODE_DIR}/MidiKeyboard/JuceMidiKeyboardComponent.h
-        ${ABDSHARED_CODE_DIR}/MidiKeyboard/MidiKeyboardFloatingWindow.h
         src/gui/MeasurementHealthPanel.h
         src/gui/OperatorCardsContainerComponent.h
         src/gui/OperatorCardsContainerComponent.cpp
         src/gui/OperatorStepModalDialog.h
         src/gui/OperatorStepModalDialog.cpp
         src/gui/ConfirmationModalDialog.h
-        src/gui/SessionReportManager.h
-        src/gui/SessionReportManager.cpp
         src/gui/MainHeaderController.h
         src/gui/MainHeaderController.cpp
-        ${ABDSHARED_CODE_DIR}/StudioTopology/AudioMidiInterfaceDetector.h
-        ${ABDSHARED_CODE_DIR}/StudioTopology/StudioTopologyController.h
-        ${ABDSHARED_CODE_DIR}/StudioTopology/StudioTopologyController.cpp
         src/gui/SessionExecutionCoordinator.h
         src/gui/SessionExecutionCoordinator.cpp
         src/gui/controllers/SessionIoController.h
@@ -647,66 +652,23 @@ set(ABDAUDIOLAB_COMMON_SOURCES
         src/gui/PlotterFrequencyCurveRenderer.h
         src/gui/PlotterFrequencyCurveRenderer.cpp
         src/gui/ControlIcon.h
-        
-        # Profiling Recipes & Assistance Levels (Phase 20 / HITO-09)
-        src/profiling/MeasurementRecipe.h
-        src/profiling/MeasurementRecipeService.h
-        src/profiling/MeasurementRecipeService.cpp
-        src/profiling/ExperimentPlanCompiler.h
-        src/profiling/ExperimentPlanCompiler.cpp
-        src/profiling/RecipePromotionService.h
-        src/profiling/RecipePromotionService.cpp
-        src/gui/recipes/RecipeCatalogModel.h
-        src/gui/recipes/RecipeCatalogModel.cpp
-        src/gui/recipes/RecipeCatalogComponent.h
-        src/gui/recipes/RecipeCatalogComponent.cpp
-        src/gui/recipes/RecipeSummaryCardComponent.h
-        src/gui/recipes/RecipeSummaryCardComponent.cpp
-        src/gui/recipes/RecipeExecutionController.h
-        src/gui/recipes/RecipeExecutionController.cpp
-        src/gui/recipes/RecipeAssistanceLevelSelectorComponent.h
-        src/gui/recipes/RecipeAssistanceLevelSelectorComponent.cpp
-        src/gui/recipes/RecipeEditorComponent.h
-        src/gui/recipes/RecipeEditorComponent.cpp
+)
 
-        # Exporting & Code Generation
-        src/export/LutExporter.h
-        src/export/LutExporter.cpp
-        src/export/CertificationReportExporter.h
-        src/export/CertificationReportExporter.cpp
-        src/export/ProfileValidationScopeReportExporter.h
-        src/export/ProfileValidationScopeReportExporter.cpp
-        src/export/ExportReadinessEvaluator.h
-        src/export/ExportReadinessEvaluator.cpp
-        src/export/CurveReportExporter.cpp
-        src/export/ReportExportService.h
-        src/export/ReportExportService.cpp
-        src/gui/controllers/IReportExportHost.h
-        src/gui/controllers/ReportExportUiController.h
-        src/gui/controllers/ReportExportUiController.cpp
-        src/gui/controllers/IPluginUiHost.h
-        src/gui/controllers/PluginUiCoordinator.h
-        src/gui/controllers/PluginUiCoordinator.cpp
-        src/gui/controllers/DiagnosticsTelemetrySnapshot.h
-        src/gui/controllers/IDiagnosticsTelemetryHost.h
-        src/gui/controllers/IDiagnosticsTelemetrySource.h
-        src/gui/controllers/DiagnosticsTelemetryPoller.h
-        src/gui/controllers/DiagnosticsTelemetryPoller.cpp
-        src/gui/controllers/MainContentTelemetrySource.h
-        src/gui/controllers/MainContentTelemetrySource.cpp
-        src/export/NamDatasetExporter.h
-        src/export/NamDatasetExporter.cpp
-        src/export/ModulationPresetExporter.h
-        src/export/ModulationPresetExporter.cpp
-        src/export/ModelExportNaming.h
-        src/export/ModelExportNaming.cpp
-        src/config/AutoUpdaterConfig.h
+set(ABDAUDIOLAB_COMMON_SOURCES
+    ${ABDAUDIOLAB_CORE_AND_HOST_SOURCES}
+    ${ABDAUDIOLAB_LEGACY_CPP_GUI_SOURCES}
 )
 
 target_sources(ABDAudioLab
     PRIVATE
-        src/main.cpp
-        ${ABDAUDIOLAB_COMMON_SOURCES}
+        src/main_web.cpp
+        src/gui/web/AudioLabWebComponent.h
+        src/gui/web/AudioLabWebComponent.cpp
+        src/gui/web/LabWebApplication.h
+        src/cli/AudioLabCliRunner.h
+        src/cli/AudioLabCliRunner.cpp
+        src/cli/AudioLabMcpServer.cpp
+        ${ABDAUDIOLAB_CORE_AND_HOST_SOURCES}
 )
 
 target_include_directories(ABDAudioLab
@@ -735,75 +697,11 @@ target_compile_definitions(ABDAudioLab
         JUCE_PLUGINHOST_ARA=1
 )
 
+if(MSVC)
+    target_compile_options(ABDAudioLab PRIVATE /bigobj)
+endif()
+
 target_link_libraries(ABDAudioLab
-    PRIVATE
-        juce::juce_core
-        juce::juce_events
-        juce::juce_data_structures
-        juce::juce_audio_basics
-        juce::juce_audio_devices
-        juce::juce_audio_formats
-        juce::juce_audio_processors
-        juce::juce_dsp
-        juce::juce_audio_utils
-        juce::juce_gui_basics
-        juce::juce_gui_extra
-        nlohmann_json::nlohmann_json
-        # Scope via ABDShared (Code/Scope): propaga .../Scope/Source y
-        # .../Source/Core, que sustituyen a la linea ../ABDScope/Source borrada.
-        ABDShared::ScopeCore
-        ABDShared::AutoUpdater
-        ABDShared::HardwareMidiDetect
-        ABDShared::StudioTopologyAssets
-)
-
-# ------------------------------------------------------------------------------
-# Target: ABDAudioLab_Web (Modern WebView2 Target with Browser-First Workflow)
-# ------------------------------------------------------------------------------
-juce_add_gui_app(ABDAudioLab_Web
-    PRODUCT_NAME "ABDAudioLab Web"
-    VERSION "1.1.0"
-    COMPANY_NAME "ABDSynths"
-    BUNDLE_ID "com.abdsynths.abdaudiolab.web"
-    NEEDS_WEBVIEW2 TRUE
-)
-
-target_sources(ABDAudioLab_Web
-    PRIVATE
-        src/main_web.cpp
-        src/gui/web/AudioLabWebComponent.h
-        src/gui/web/AudioLabWebComponent.cpp
-        src/gui/web/LabWebApplication.h
-        ${ABDAUDIOLAB_COMMON_SOURCES}
-)
-
-target_include_directories(ABDAudioLab_Web
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src
-        ${ABDSHARED_CODE_DIR}
-        ${ara_sdk_SOURCE_DIR}
-)
-
-target_compile_definitions(ABDAudioLab_Web
-    PRIVATE
-        JUCE_WEB_BROWSER=1
-        JUCE_USE_WIN_WEBVIEW2=1
-        JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
-        JUCE_USE_CURL=0
-        JUCE_ASIO=0
-        JUCE_WASAPI=1
-        JUCE_DIRECTSOUND=1
-        JUCE_ALSA=0
-        JUCE_JACK=0
-        JUCE_REPORT_APP_USAGE=0
-        JUCE_SILENCE_XCODE_15_LINKER_WARNING=1
-        JUCE_PLUGINHOST_VST3=1
-        JUCE_PLUGINHOST_AU=$<IF:$<PLATFORM_ID:Darwin>,1,0>
-        JUCE_PLUGINHOST_LV2=1
-        JUCE_PLUGINHOST_ARA=1
-)
-
-target_link_libraries(ABDAudioLab_Web
     PRIVATE
         juce::juce_core
         juce::juce_events
@@ -826,7 +724,66 @@ target_link_libraries(ABDAudioLab_Web
 
 if (WIN32)
     target_link_libraries(ABDAudioLab PRIVATE dwmapi)
-    target_link_libraries(ABDAudioLab_Web PRIVATE dwmapi)
+endif()
+
+# Optional legacy C++ GUI executable (deprecated)
+if (ABDAUDIOLAB_BUILD_LEGACY_CPP_GUI)
+    juce_add_gui_app(ABDAudioLab_LegacyCpp
+        PRODUCT_NAME "ABDAudioLab_LegacyCpp"
+        VERSION "1.1.0"
+        COMPANY_NAME "ABDSynths"
+        BUNDLE_ID "com.abdsynths.abdaudiolab.legacy"
+        NEEDS_WEBVIEW2 FALSE
+    )
+    target_sources(ABDAudioLab_LegacyCpp
+        PRIVATE
+            src/main.cpp
+            ${ABDAUDIOLAB_COMMON_SOURCES}
+    )
+    target_include_directories(ABDAudioLab_LegacyCpp
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${ABDSHARED_CODE_DIR}
+            ${ara_sdk_SOURCE_DIR}
+    )
+    target_compile_definitions(ABDAudioLab_LegacyCpp
+        PRIVATE
+            JUCE_WEB_BROWSER=0
+            JUCE_USE_CURL=0
+            JUCE_ASIO=0
+            JUCE_WASAPI=1
+            JUCE_DIRECTSOUND=1
+            JUCE_ALSA=0
+            JUCE_JACK=0
+            JUCE_REPORT_APP_USAGE=0
+            JUCE_SILENCE_XCODE_15_LINKER_WARNING=1
+            JUCE_PLUGINHOST_VST3=1
+            JUCE_PLUGINHOST_AU=$<IF:$<PLATFORM_ID:Darwin>,1,0>
+            JUCE_PLUGINHOST_LV2=1
+            JUCE_PLUGINHOST_ARA=1
+    )
+    target_link_libraries(ABDAudioLab_LegacyCpp
+        PRIVATE
+            juce::juce_core
+            juce::juce_events
+            juce::juce_data_structures
+            juce::juce_audio_basics
+            juce::juce_audio_devices
+            juce::juce_audio_formats
+            juce::juce_audio_processors
+            juce::juce_dsp
+            juce::juce_audio_utils
+            juce::juce_gui_basics
+            juce::juce_gui_extra
+            nlohmann_json::nlohmann_json
+            ABDShared::ScopeCore
+            ABDShared::AutoUpdater
+            ABDShared::HardwareMidiDetect
+            ABDShared::StudioTopologyAssets
+    )
+    if (WIN32)
+        target_link_libraries(ABDAudioLab_LegacyCpp PRIVATE dwmapi)
+    endif()
 endif()
 
 # ------------------------------------------------------------------------------
@@ -898,6 +855,7 @@ add_executable(ABDAudioLab_Tests
     src/tests/test_UiCompositionSeam6.cpp
     src/tests/test_ProfilingSessionBuilder.cpp
     src/core/ProfilingSessionBuilder.cpp
+    src/tests/test_SessionEventLog.cpp
     src/tests/test_SessionPersistenceService.cpp
     src/core/SessionPersistenceService.cpp
     src/tests/test_ExportReadiness.cpp
@@ -1033,6 +991,9 @@ add_executable(ABDAudioLab_Tests
     src/tests/test_SoundIdViews.cpp
     src/tests/test_MidiStepperIntegration_ST21_ST46.cpp
     src/tests/test_StepperCoherence_ST47_ST68.cpp
+    src/tests/test_AudioLabCli.cpp
+    src/cli/AudioLabCliRunner.cpp
+    src/cli/AudioLabMcpServer.cpp
     src/tests/TestMain.cpp
 
     src/fixtures/reference_vst3/ReferenceSynthProcessor.cpp
@@ -1115,6 +1076,7 @@ add_executable(ABDAudioLab_Tests
     src/core/ProfilingHardwareDispatcher.cpp
     src/core/ProfilingAudioCapture.cpp
     src/core/ProfilingSequencer.cpp
+    src/core/SessionEventLog.cpp
     src/core/SessionManager.cpp
     src/core/HardwareContractRegistry.cpp
     src/core/HardwareContractQuarantine.cpp
@@ -1462,5 +1424,112 @@ target_link_libraries(ABDAudioLab_Vst3Validation PRIVATE
     nlohmann_json::nlohmann_json
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags
+)
+
+# ==============================================================================
+# ABDAudioLab_MetrologicalCore — Pure C++20 / JUCE-core Metrology Static Library
+# ==============================================================================
+
+add_library(ABDAudioLab_MetrologicalCore STATIC
+    src/audio/LabStimulusGenerator.cpp
+    src/math/FarinaDeconvolver.cpp
+    src/math/LabEnvelopeCurveAnalyzer.cpp
+    src/math/WienerHammersteinFitter.cpp
+    src/math/LabAnalyticEngine.cpp
+    src/math/IntermodulationAnalyzer.cpp
+    src/math/PreflightPingProbe.cpp
+    src/math/analytics/FilterAnalytics.cpp
+    src/math/analytics/EnvelopeAnalytics.cpp
+    src/math/analytics/DynamicsAnalytics.cpp
+    src/math/analytics/ModulationAnalytics.cpp
+    src/synth/SynthPitchEstimator.cpp
+    src/synth/SynthEnvelopeAnalyzer.cpp
+    ${ABDSHARED_CODE_DIR}/AudioComparator/AudioABComparator.cpp
+    ${ABDSHARED_CODE_DIR}/AudioComparator/AudioABComparator_Alignment.cpp
+    ${ABDSHARED_CODE_DIR}/AudioComparator/AudioABComparator_Spectral.cpp
+    ${ABDSHARED_CODE_DIR}/AudioComparator/AudioABVerdictEngine.cpp
+)
+
+target_include_directories(ABDAudioLab_MetrologicalCore PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${ABDSHARED_CODE_DIR}
+)
+
+target_compile_definitions(ABDAudioLab_MetrologicalCore PUBLIC
+    _CRT_SECURE_NO_WARNINGS
+    NOMINMAX
+)
+
+target_link_libraries(ABDAudioLab_MetrologicalCore PUBLIC
+    juce::juce_core
+    juce::juce_audio_basics
+    juce::juce_audio_formats
+    juce::juce_dsp
+    nlohmann_json::nlohmann_json
+)
+
+if(MSVC)
+    target_compile_options(ABDAudioLab_MetrologicalCore PRIVATE /utf-8)
+endif()
+
+# ==============================================================================
+# ABDAudioLab_Cli — Offline Theoretical Metrology Analyzer
+# ==============================================================================
+
+juce_add_console_app(ABDAudioLab_Cli
+    PRODUCT_NAME "ABDAudioLab_Cli"
+    VERSION "2.1.0"
+    COMPANY_NAME "ABDSynths"
+)
+
+target_sources(ABDAudioLab_Cli PRIVATE
+    src/BuildVersion.h
+    src/cli/AudioLabCliRunner.h
+    src/cli/AudioLabCliRunner.cpp
+    src/cli/AudioLabMcpServer.cpp
+    src/apps/AudioLabCliMain.cpp
+    src/synth/ExternalPluginFixture.h
+    src/synth/ExternalPluginFixture.cpp
+    src/synth/TargetContractDiscovery.h
+    src/synth/TargetContractDiscovery.cpp
+)
+
+target_include_directories(ABDAudioLab_Cli PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${ABDSHARED_CODE_DIR}
+)
+
+target_compile_definitions(ABDAudioLab_Cli PRIVATE
+    _CRT_SECURE_NO_WARNINGS
+    NOMINMAX
+    JUCE_ASIO=0
+    JUCE_WASAPI=1
+    JUCE_DIRECTSOUND=1
+    JUCE_ALSA=0
+    JUCE_JACK=0
+    JUCE_PLUGINHOST_VST3=1
+    JUCE_PLUGINHOST_AU=$<IF:$<PLATFORM_ID:Darwin>,1,0>
+)
+
+target_link_libraries(ABDAudioLab_Cli PRIVATE
+    ABDAudioLab_MetrologicalCore
+    juce::juce_events
+    juce::juce_audio_devices
+    juce::juce_audio_processors
+    juce::juce_audio_utils
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags
+)
+
+if(MSVC)
+    target_compile_options(ABDAudioLab_Cli PRIVATE /utf-8)
+endif()
+
+add_custom_command(TARGET ABDAudioLab_Cli POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/ABDAudioLab_artefacts/$<CONFIG>"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_FILE:ABDAudioLab_Cli>
+        "${CMAKE_BINARY_DIR}/ABDAudioLab_artefacts/$<CONFIG>/$<TARGET_FILE_NAME:ABDAudioLab_Cli>"
+    COMMENT "Copying ABDAudioLab_Cli alongside ABDAudioLab executable"
 )
 

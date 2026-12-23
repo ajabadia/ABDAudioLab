@@ -515,6 +515,8 @@
   overflow-x: hidden;
   padding: 16px 20px;
   gap: 14px;
+  min-width: 0;
+  min-inline-size: 0;
   min-height: 0;
   height: 100%;
   box-sizing: border-box;
@@ -706,3 +708,37 @@
   opacity: 1;
   width: 52px;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Copilot Shell Integration (Docked Grid / Flex in Workspace)                */
+/* -------------------------------------------------------------------------- */
+.copilot-shell-slot {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.workspace-container[data-copilot-docked="true"] #copilot-mount {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 360px;
+  min-width: 360px;
+  max-width: 360px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  z-index: 10;
+  transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              min-width 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              max-width 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.workspace-container[data-copilot-docked="true"][data-copilot-collapsed="true"] #copilot-mount {
+  width: 42px !important;
+  min-width: 42px !important;
+  max-width: 42px !important;
+}
+

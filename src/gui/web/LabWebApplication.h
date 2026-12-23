@@ -7,21 +7,21 @@
 
 #pragma once
 
-#include <juce_gui_basics/juce_gui_basics.h>
 #include "../../BuildVersion.h"
 #include "../../audio/LabAudioEngine.h"
-#include "../../hardware/AudioLabMidiBackend.h"
-#include <HardwareMidiDetect/JuceHardwareMidiPicker.h>
-#include "../NativeCalibrationPanel.h"
-#include "../../core/plugins/PluginHostManager.h"
 #include "../../core/LabResourcePaths.h"
-#include <HardwareMidiDetect/HardwareContractRegistry.h>
-#include "../plugins/PluginWindowController.h"
-#include "../NativeTitleBarDwm.h"
+#include "../../core/plugins/PluginHostManager.h"
+#include "../../hardware/AudioLabMidiBackend.h"
 #include "../AppTheme.h"
-#include "../SoundIdTheme.h"
+#include "../NativeCalibrationPanel.h"
+#include "../NativeTitleBarDwm.h"
 #include "../SoundIdSplashScreen.h"
+#include "../SoundIdTheme.h"
+#include "../plugins/PluginWindowController.h"
 #include "AudioLabWebComponent.h"
+#include <HardwareMidiDetect/HardwareContractRegistry.h>
+#include <HardwareMidiDetect/JuceHardwareMidiPicker.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 
 namespace abdaudiolab::gui::web
 {
@@ -32,7 +32,7 @@ class LabWebMainWindow : public juce::DocumentWindow,
 public:
     explicit LabWebMainWindow(const juce::String& name,
                               std::function<void(const juce::String&, float)> progressCb = nullptr,
-                              std::function<void()> onReadyCb = nullptr)
+                              std::function<void()> onReadyCb                            = nullptr)
         : DocumentWindow(name,
                          juce::Colour(0xff070a0e), // --color-bg-base audiolab
                          DocumentWindow::allButtons),
@@ -49,7 +49,7 @@ public:
         if (progressCb) progressCb("Inicializando configuración de audio...", 0.15f);
 
         juce::File appData = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("ABDAudioLab");
-        settingsFile = appData.getChildFile("AudioSettings.xml");
+        settingsFile       = appData.getChildFile("AudioSettings.xml");
         audioEngine->initializeAudioDevices(settingsFile);
         audioEngine->getDeviceManager().addChangeListener(this);
 
@@ -81,7 +81,7 @@ public:
             openHardwarePickerModal();
         };
         web->onThemeChanged = [this](const juce::String& theme) {
-            activeTheme_ = theme;
+            activeTheme_      = theme;
             const bool isDark = (theme != "audiolab-light" && theme != "light");
             gui::SoundIdTheme::applyThemeMode(isDark ? gui::AppTheme::ThemeMode::Dark : gui::AppTheme::ThemeMode::Light);
             gui::applyNativeTitleBarDarkMode(this, isDark);
@@ -100,14 +100,14 @@ public:
         setResizable(true, true);
         setResizeLimits(1120, 700, 3840, 2160);
 
-        auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
-        int defaultWidth = 1540;
+        auto* display     = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+        int defaultWidth  = 1660;
         int defaultHeight = 940;
         if (display != nullptr)
         {
             const auto userArea = display->userArea;
-            defaultWidth = juce::jmin(defaultWidth, juce::jmax(1120, userArea.getWidth() - 60));
-            defaultHeight = juce::jmin(defaultHeight, juce::jmax(700, userArea.getHeight() - 60));
+            defaultWidth        = juce::jmin(defaultWidth, juce::jmax(1120, userArea.getWidth() - 60));
+            defaultHeight       = juce::jmin(defaultHeight, juce::jmax(700, userArea.getHeight() - 60));
         }
 
         centreWithSize(defaultWidth, defaultHeight);
@@ -144,7 +144,7 @@ public:
 
     void applyThemeToPicker(const juce::String& theme)
     {
-        const bool isLight = (theme == "audiolab-light" || theme == "light");
+        const bool isLight    = (theme == "audiolab-light" || theme == "light");
         const juce::Colour bg = isLight ? juce::Colour(0xfff8f9fa) : juce::Colour(0xff0b1017);
 
         if (pickerWindow != nullptr)
@@ -159,7 +159,7 @@ public:
 
     void openHardwarePickerModal()
     {
-        const bool isLight = (activeTheme_ == "audiolab-light" || activeTheme_ == "light");
+        const bool isLight    = (activeTheme_ == "audiolab-light" || activeTheme_ == "light");
         const juce::Colour bg = isLight ? juce::Colour(0xfff8f9fa) : juce::Colour(0xff0b1017);
 
         if (pickerWindow != nullptr)
@@ -193,9 +193,9 @@ public:
         };
 
         abd::hwid::HardwareMidiDetector::DetectionConfig detectionConfig;
-        detectionConfig.maxResults = 1;
-        detectionConfig.autoSelectIfSingle = true;
-        detectionConfig.includeHeuristic = true;
+        detectionConfig.maxResults           = 1;
+        detectionConfig.autoSelectIfSingle   = true;
+        detectionConfig.includeHeuristic     = true;
         detectionConfig.requireSysExVerified = false;
 
         abd::hwid::HardwareContractRegistry sharedRegistry;
@@ -225,8 +225,7 @@ public:
             },
             contracts,
             detectionConfig,
-            activeTheme_
-        );
+            activeTheme_);
 
         win->setContentOwned(picker, true);
         win->centreWithSize(620, 540);
@@ -243,13 +242,13 @@ public:
     }
 
 private:
-    juce::String activeTheme_ { "audiolab-dark" };
+    juce::String activeTheme_{"audiolab-dark"};
     std::unique_ptr<session::ProfilingSessionController> sessionController;
     std::unique_ptr<audio::LabAudioEngine> audioEngine;
     std::unique_ptr<NativeCalibrationPanel> calibrationPanel;
     std::unique_ptr<core::PluginHostManager> pluginHostManager;
     std::unique_ptr<gui::PluginWindowController> pluginWindowController;
-    AudioLabWebComponent* webComponent { nullptr };
+    AudioLabWebComponent* webComponent{nullptr};
     juce::File settingsFile;
     std::unique_ptr<hardware::AudioLabMidiBackend> midiBackend;
     std::unique_ptr<juce::DocumentWindow> pickerWindow;
@@ -262,9 +261,9 @@ class LabWebApplication : public juce::JUCEApplication
 public:
     LabWebApplication() = default;
 
-    const juce::String getApplicationName() override    { return "ABDAudioLab_Web"; }
+    const juce::String getApplicationName() override { return "ABDAudioLab_Web"; }
     const juce::String getApplicationVersion() override { return version::kAppVersion; }
-    bool moreThanOneInstanceAllowed() override          { return true; }
+    bool moreThanOneInstanceAllowed() override { return true; }
 
     void initialise(const juce::String& /*commandLine*/) override
     {

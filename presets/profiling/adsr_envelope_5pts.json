@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "abd.measurement-recipe",
+  "recipeId": "org.abd.profiling.env.adsr-5pts",
+  "displayName": "Envolvente ADSR (5 puntos)",
+  "description": "Caracterizacion canonica de envolvente ADSR con 5 puntos normalizados de decay (0.0 a 1.0) sobre nota C4 y 3 repeticiones.",
+  "assistanceLevel": "Quick",
+  "revision": 1,
+  "targetConstraints": {
+    "targetKinds": ["Plugin", "InternalSynth", "HardwareMidiOutboard", "SyntheticFixture"],
+    "requiredCapabilities": ["MidiInput", "StereoAudioOutput"],
+    "allowedSampleRatesHz": [44100, 48000, 96000],
+    "channels": 2
+  },
+  "excitation": {
+    "notes": [
+      {
+        "midiNote": 60,
+        "velocity": 0.8,
+        "gateMs": 400.0,
+        "settlingMs": 100.0
+      }
+    ],
+    "repetitions": 3,
+    "seed": 1001
+  },
+  "measurement": {
+    "points": [
+      { "parameter": "env.decay", "normalizedValue": 0.0 },
+      { "parameter": "env.decay", "normalizedValue": 0.25 },
+      { "parameter": "env.decay", "normalizedValue": 0.5 },
+      { "parameter": "env.decay", "normalizedValue": 0.75 },
+      { "parameter": "env.decay", "normalizedValue": 1.0 }
+    ],
+    "calibrationPolicy": "Optional",
+    "analysisPolicy": "CanonicalV1"
+  },
+  "evaluationPolicy": {
+    "minimumSnrDb": 45.0,
+    "maximumThdPercent": 5.0,
+    "f0ToleranceCents": 15.0
+  },
+  "provenance": {
+    "authoringSource": "builtin",
+    "documentationRef": "docs/ADR-001_CONVERGENCIA_GUIADO_EXPLORACION.md"
+  }
+}

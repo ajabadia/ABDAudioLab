@@ -44,6 +44,7 @@ import {
   generateThdData,
   generateModulationMatrix
 } from './stage3_dsp_curves.js';
+import { t } from '../locales/i18nHelper.js';
 
 export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSuiteUpdated, onActionTriggered, onNavigateToParams, targetInfo, sessionState) {
   let activeTab = window.__ABDAudioLab_activeTab__ || 'Curve'; // Default active visualizer tab (Frequency Response)
@@ -100,7 +101,7 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
     let html = '';
     if (factoryRecipe) {
       html += `
-        <optgroup label="Factory Standard Recipe (Hardware Certified)">
+        <optgroup label="${t('audiolab.stage4Acquisition.classic.optgroupFactory', 'Factory Standard Recipe (Hardware Certified)')}">
           <option value="factory_target" ${selectedVal === 'factory_target' ? 'selected' : ''}>
             ${factoryRecipe.recipeName}
           </option>
@@ -113,7 +114,7 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
     // 1. Saved & Promoted Recipes (Workspace / User)
     const userPresets = currentCompatible.filter(p => p.isUserRecipe || p.isUserPreset || p.category === 'UserRecipes');
     if (userPresets.length > 0) {
-      html += `<optgroup label="★ User &amp; Workspace Recipes">`;
+      html += `<optgroup label="${t('audiolab.stage4Acquisition.classic.optgroupUser', '★ User &amp; Workspace Recipes')}">`;
       userPresets.forEach(p => {
         html += `<option value="${p.typologyId}" ${selectedVal === p.typologyId ? 'selected' : ''}>★ ${p.displayName}</option>`;
       });
@@ -133,8 +134,8 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
     });
 
     html += `
-      <optgroup label="Custom Profile">
-        <option value="custom_matrix" ${selectedVal === 'custom_matrix' ? 'selected' : ''}>+ Custom Parameter Matrix (Manual Knobs &amp; Sliders)...</option>
+      <optgroup label="${t('audiolab.stage4Acquisition.classic.optgroupCustom', 'Custom Profile')}">
+        <option value="custom_matrix" ${selectedVal === 'custom_matrix' ? 'selected' : ''}>${t('audiolab.stage4Acquisition.classic.optCustomMatrix', '+ Custom Parameter Matrix (Manual Knobs &amp; Sliders)...')}</option>
       </optgroup>
     `;
 
@@ -150,6 +151,14 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
     const isManualTarget = !!(activeTest && (activeTest.isManual || (targetInfo && !targetInfo.midi && !targetInfo.isPlugin)));
     const isPluginTarget = !!(targetInfo && (targetInfo.isPlugin || targetInfo.deviceType === 'VIRTUAL_PLUGIN' || (targetInfo.type && targetInfo.type.toLowerCase().includes('vst'))));
     const acqMode = window.__ABDAudioLab_acquisitionMode__ || 'realtime';
+    let assistanceLevel = 'Configurable';
+    try {
+      const savedLvl = window.localStorage?.getItem('abdaudiolab_assistance_level');
+      if (savedLvl === 'Quick' || savedLvl === 'Configurable' || savedLvl === 'Advanced') {
+        assistanceLevel = savedLvl;
+      }
+    } catch (_) {}
+    const activeTestsCount = Array.isArray(suiteQueue) ? suiteQueue.filter(x => x.enabled !== false).length : 0;
     const isSynthTarget = !!(
       targetInfo && (
         targetInfo.category === 'Synthesizer' ||
@@ -179,88 +188,123 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
         <!-- 0. TARGET OBJECTIVE & RECIPE SELECTOR (4th Selector) -->
         <div class="stage3-recipe-bar">
           <div class="stage3-recipe-left">
-            <span class="stage3-recipe-chip">TARGET: <strong>${targetDisplayName}</strong></span>
-            <label for="selMeasurementObjective" class="stage3-recipe-label">OBJECTIVE / RECIPE:</label>
-            <select id="selMeasurementObjective" class="stage3-recipe-select" title="Choose physical measurement objective or acoustic model template">
+            <span class="stage3-recipe-chip">${t('audiolab.stage4Acquisition.classic.targetPrefix', 'TARGET:')} <strong>${targetDisplayName}</strong></span>
+            <label for="selMeasurementObjective" class="stage3-recipe-label">${t('audiolab.stage4Acquisition.classic.objectiveLabel', 'OBJECTIVE / RECIPE:')}</label>
+            <select id="selMeasurementObjective" class="stage3-recipe-select" title="${t('audiolab.stage4Acquisition.classic.objectiveSelectTitle', 'Choose physical measurement objective or acoustic model template')}">
               ${renderObjectiveOptions(currentSelectedObjective)}
             </select>
-            <button id="btnLoadSelectedObjective" type="button" class="btn btn-primary btn-sm" ${isSessionRunning ? 'disabled' : ''} title="Apply selected objective to primary measurement test">
-              Load Objective
+            <button id="btnLoadSelectedObjective" type="button" class="btn btn-primary btn-sm" ${isSessionRunning ? 'disabled' : ''} title="${t('audiolab.stage4Acquisition.classic.btnLoadObjectiveTooltip', 'Apply selected objective to primary measurement test')}">
+              ${t('audiolab.stage4Acquisition.classic.btnLoadObjective', 'Load Objective')}
             </button>
-            <button id="btnAddObjectiveToQueue" type="button" class="btn btn-outline btn-sm" ${isSessionRunning ? 'disabled' : ''} title="Add this objective as an additional test battery to the queue">
-              + Add to Queue
+            <button id="btnAddObjectiveToQueue" type="button" class="btn btn-outline btn-sm" ${isSessionRunning ? 'disabled' : ''} title="${t('audiolab.stage4Acquisition.classic.btnAddObjectiveQueueTooltip', 'Add this objective as an additional test battery to the queue')}">
+              ${t('audiolab.stage4Acquisition.classic.btnAddObjectiveQueue', '+ Add to Queue')}
             </button>
+            <button id="btnImportRecipeJson" type="button" class="btn btn-outline btn-sm" ${isSessionRunning ? 'disabled' : ''} title="${t('audiolab.stage4Acquisition.classic.btnImportRecipeTooltip', 'Import abd.measurement-recipe or campaign takes JSON')}">
+              ${t('audiolab.stage4Acquisition.classic.btnImportRecipe', 'Importar JSON...')}
+            </button>
+            <input id="fileImportRecipeJson" type="file" accept=".json,application/json" style="display:none;" />
+          </div>
+          <div style="display:flex; align-items:center; gap:4px;" title="Nivel de asistencia sobre el mismo ExperimentPlan canonico (ADR-001)">
+            <span style="font-size:10px; font-weight:700; color:var(--color-text-dim); margin-right:4px;">ASISTENCIA:</span>
+            <button type="button" data-level="Quick" class="btn btn-xs btn-assistance-level ${assistanceLevel === 'Quick' ? 'btn-primary' : 'btn-outline'}">Rapido</button>
+            <button type="button" data-level="Configurable" class="btn btn-xs btn-assistance-level ${assistanceLevel === 'Configurable' ? 'btn-primary' : 'btn-outline'}">Configurable</button>
+            <button type="button" data-level="Advanced" class="btn btn-xs btn-assistance-level ${assistanceLevel === 'Advanced' ? 'btn-primary' : 'btn-outline'}">Avanzado</button>
           </div>
         </div>
+
+        <!-- 0b. PRE-MEASUREMENT READINESS STRIP (T1.1) -->
+        <div id="stage4ReadinessStrip" style="display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:32px; padding:4px 12px; margin-bottom:6px; background:var(--color-panel-surface); border:1px solid var(--color-panel-border); border-radius:var(--radius-sm); font-size:11px; color:var(--color-text-dim);">
+          <span>
+            ${t('audiolab.stage4Acquisition.classic.readinessPoints', 'Puntos totales:')} <strong style="color:var(--color-text-main); font-family:var(--font-mono, monospace);">${totalPointsCount}</strong>
+            <span style="margin:0 6px;">|</span>
+            ${t('audiolab.stage4Acquisition.classic.readinessTests', 'Pruebas activas:')} <strong style="color:var(--color-text-main); font-family:var(--font-mono, monospace);">${activeTestsCount}</strong>
+          </span>
+          <span style="color:${totalPointsCount === 0 ? 'var(--color-warning)' : (window.__ABDAudioLab_signalPathVerified__ ? 'var(--color-accent)' : 'var(--color-text-dim)')}; font-weight:600;">
+            ${totalPointsCount === 0
+              ? t('audiolab.stage4Acquisition.classic.readinessEmptyQueue', 'La cola está vacía: pulsa Load Objective o + Add to Queue')
+              : (window.__ABDAudioLab_signalPathVerified__
+                ? t('audiolab.stage4Acquisition.classic.readinessSignalOk', 'Ruta de señal verificada y lista para medir')
+                : t('audiolab.stage4Acquisition.classic.readinessVerifyHint', 'Recomendado: pulsa Check Signal Path antes de iniciar'))}
+          </span>
+        </div>
+
+        ${assistanceLevel === 'Advanced' ? `
+          <div id="advancedCanonicalPlanStrip" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 12px; margin-bottom:6px; background:rgba(0, 195, 255, 0.06); border:1px solid rgba(0, 195, 255, 0.25); border-radius:var(--radius-sm); font-size:10.5px; color:var(--color-text-dim); font-family:var(--font-mono, monospace);">
+            <span>Plan: <strong style="color:var(--color-text-main);">${totalPointsCount > 0 ? 'Measurement (Certificable)' : 'Sin puntos'}</strong> | Check Path: <strong style="color:var(--color-warning);">Exploration (No certificable)</strong></span>
+            <span>AnalysisPolicy: <strong style="color:var(--color-accent);">${activeTest?.analysisPolicy || 'CanonicalV1'}</strong> | Mode: <strong>${acqMode}</strong> | Tests: <strong>${activeTestsCount}</strong> (${totalPointsCount} pts)</span>
+          </div>
+        ` : ''}
 
         <!-- 1. TOP GOVERNANCE BAR -->
         <div class="stage3-governance-bar">
           <div class="stage3-gov-group-left">
             <div id="lblStatusBadge" style="display:flex; align-items:center; gap:8px; padding:6px 14px; background:var(--color-panel-surface-elevated); border:1px solid var(--color-panel-border); border-radius:var(--radius-md); font-size:11px; font-weight:700;">
               <span style="width:7px; height:7px; border-radius:50%; background:${isSessionRunning ? (isPaused ? 'var(--color-warning)' : 'var(--color-accent)') : 'var(--color-text-dim)'}; display:inline-block;"></span>
-              <span style="color:var(--color-text-main);">${isSessionRunning ? (isPaused ? 'Measurement Paused' : 'Measurement Active') : 'Ready for Profiling'}</span>
+              <span style="color:var(--color-text-main);">${isSessionRunning ? (isPaused ? t('audiolab.stage4Acquisition.classic.measurementPaused', 'Measurement Paused') : t('audiolab.stage4Acquisition.classic.measurementActive', 'Measurement Active')) : t('audiolab.stage4Acquisition.classic.readyForProfiling', 'Ready for Profiling')}</span>
               <span style="color:var(--color-text-dim); font-weight:400; margin-left:4px;">|</span>
-              <span style="color:var(--color-text-dim); font-size:10.5px;">Takes: <strong style="color:var(--color-text-main); font-family:var(--font-mono, monospace);">${completedPointsCount} / ${totalPointsCount}</strong></span>
+              <span style="color:var(--color-text-dim); font-size:10.5px;">${t('audiolab.stage4Acquisition.classic.takesCount', 'Takes:')} <strong style="color:var(--color-text-main); font-family:var(--font-mono, monospace);">${completedPointsCount} / ${totalPointsCount}</strong></span>
             </div>
           </div>
 
           <div class="stage3-gov-group-right" style="display:flex; align-items:center; gap:8px;">
             <!-- Secondary Aux Button: Check Signal Path / Verified Chip -->
             ${window.__ABDAudioLab_signalPathVerified__ ? `
-              <div class="signal-path-verified-chip" style="display:flex; align-items:center; gap:6px; padding:4px 10px; background:rgba(0, 230, 118, 0.12); border:1px solid rgba(0, 230, 118, 0.4); border-radius:var(--radius-sm); font-size:11px; font-weight:700; color:var(--color-accent);" title="Audio interface and hardware signal path verified">
+              <div class="signal-path-verified-chip" style="display:flex; align-items:center; gap:6px; padding:4px 10px; background:rgba(0, 230, 118, 0.12); border:1px solid rgba(0, 230, 118, 0.4); border-radius:var(--radius-sm); font-size:11px; font-weight:700; color:var(--color-accent);" title="${t('audiolab.stage4Acquisition.classic.btnCheckSignalPathTooltip', 'Audio interface and hardware signal path verified')}">
                 <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--color-accent);"></span>
-                ✓ Signal Path Clean (-96 dBFS)
-                <button id="btnFreeCapture" type="button" class="btn btn-ghost btn-xs" style="padding:0 4px; font-size:10px; color:var(--color-text-dim);" title="Re-check audio signal path">↻ Re-check</button>
+                ${t('audiolab.stage4Acquisition.classic.signalPathClean', '✓ Signal Path Clean (-96 dBFS)')}
+                <button id="btnFreeCapture" type="button" class="btn btn-ghost btn-xs" style="padding:0 4px; font-size:10px; color:var(--color-text-dim);" title="${t('audiolab.stage4Acquisition.classic.btnCheckSignalPathTooltip', 'Re-check audio signal path')}">${t('audiolab.stage4Acquisition.classic.btnRecheck', '↻ Re-check')}</button>
               </div>
             ` : `
-              <button id="btnFreeCapture" type="button" class="btn btn-outline btn-sm" ${isSessionRunning ? 'disabled' : ''} title="Verify audio interface signal path, input levels and noise floor without modifying test queue">
+              <button id="btnFreeCapture" type="button" class="btn btn-outline btn-sm" ${isSessionRunning ? 'disabled' : ''} title="${t('audiolab.stage4Acquisition.classic.btnCheckSignalPathTooltip', 'Verify audio interface signal path, input levels and noise floor without modifying test queue')}">
                 <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--color-accent); margin-right:4px;"></span>
-                Check Signal Path
+                ${t('audiolab.stage4Acquisition.classic.btnCheckSignalPath', 'Check Signal Path')}
               </button>
             `}
 
             <!-- Test Preset Note C4 (MIDI 60) Button (Only visible for Synthesizers) -->
             ${isSynthTarget ? `
-              <button id="btnTestPresetNote" type="button" class="btn btn-outline btn-sm" title="Trigger Note C4 (MIDI 60) with Direct Monitoring to hear your synth preset and verify audio routing">
-                ${ICONS.synth} Test Preset (C4)
+              <button id="btnTestPresetNote" type="button" class="btn btn-outline btn-sm" title="${t('audiolab.stage4Acquisition.classic.btnTestPresetNoteTooltip', 'Trigger Note C4 (MIDI 60) with Direct Monitoring to hear your synth preset and verify audio routing')}">
+                ${ICONS.synth} ${t('audiolab.stage4Acquisition.classic.btnTestPresetNote', 'Test Preset (C4)')}
               </button>
             ` : ''}
 
-            <!-- Secondary Aux Button: Promote Suite to Reusable Recipe -->
-            <button id="btnPromoteRecipe" type="button" class="btn btn-info btn-sm" title="Promote and save current test battery as a reusable Recipe template for other hardware targets">
-              ${ICONS.copy} Promote to Recipe
-            </button>
+            ${assistanceLevel !== 'Quick' ? `
+              <!-- Secondary Aux Button: Promote Suite to Reusable Recipe -->
+              <button id="btnPromoteRecipe" type="button" class="btn btn-info btn-sm" title="${t('audiolab.stage4Acquisition.classic.btnPromoteRecipeTooltip', 'Promote and save current test battery as a reusable Recipe template for other hardware targets')}">
+                ${ICONS.copy} ${t('audiolab.stage4Acquisition.classic.btnPromoteRecipe', 'Promote to Recipe')}
+              </button>
+            ` : ''}
 
             <!-- Transport Divider -->
             <div style="width:1px; height:20px; background:var(--color-panel-border); margin:0 4px;"></div>
 
             <!-- Primary Transport Control: Start Measurement / Step -->
             <button id="btnStartRun" type="button" class="btn ${isWaitingOperator ? 'btn-primary pulse' : 'btn-primary'} btn-sm" ${(isSessionRunning && !isPaused && !isWaitingOperator) || totalPointsCount === 0 ? 'disabled' : ''} style="${isWaitingOperator ? 'background:var(--color-accent); font-weight:700;' : ''}" title="${totalPointsCount === 0 ? 'Queue is empty. Click + Custom Test to configure a measurement battery.' : (isWaitingOperator ? `Acquire physical hardware step #${runningPoint ? runningPoint.index : 1} [Space]` : (isSessionRunning ? (isPaused ? 'Resume paused measurement battery' : 'Measurement battery actively executing') : (selectedPointsCount > 0 ? `Re-measure ${selectedPointsCount} selected measurement points` : 'Start measurement battery for active test')))}">
-              ${isWaitingOperator ? `▶ Measure Step #${runningPoint ? runningPoint.index : 1} [Space]` : (isSessionRunning ? (isPaused ? '▶ Resume' : '▶ Measuring...') : (selectedPointsCount > 0 ? `▶ Re-Measure (${selectedPointsCount})` : (completedPointsCount === totalPointsCount && totalPointsCount > 0 ? '▶ Re-Run Measurement' : '▶ Start Measurement')))}
+              ${isWaitingOperator ? t('audiolab.stage4Acquisition.classic.btnMeasureStep', '▶ Measure Step #{step} [Space]').replace('{step}', runningPoint ? runningPoint.index : 1) : (isSessionRunning ? (isPaused ? t('audiolab.stage4Acquisition.classic.btnResumeRun', '▶ Resume') : t('audiolab.stage4Acquisition.classic.btnMeasuring', '▶ Measuring...')) : (selectedPointsCount > 0 ? t('audiolab.stage4Acquisition.classic.btnReMeasureCount', '▶ Re-Measure ({count})').replace('{count}', selectedPointsCount) : (completedPointsCount === totalPointsCount && totalPointsCount > 0 ? t('audiolab.stage4Acquisition.classic.btnReRun', '▶ Re-Run Measurement') : t('audiolab.stage4Acquisition.classic.btnStartRun', '▶ Start Measurement'))))}
             </button>
 
             <!-- Auto-Run Continuous Sweep Control (Only available for automated targets with MIDI/Plugin, never manual analogue hardware) -->
             ${!isManualTarget ? `
-              <button id="btnAutoRun" type="button" class="btn btn-outline btn-sm" ${(isSessionRunning && !isPaused && !isWaitingOperator) || totalPointsCount === 0 ? 'disabled' : ''} style="border-color:var(--color-accent); color:var(--color-accent);" title="${totalPointsCount === 0 ? 'Queue is empty. Click + Custom Test to configure a measurement battery.' : 'Continuously sweep and measure all remaining points automatically'}">
-                ▶ Auto-Run (${Math.max(0, totalPointsCount - completedPointsCount)})
+              <button id="btnAutoRun" type="button" class="btn btn-outline btn-sm" ${(isSessionRunning && !isPaused && !isWaitingOperator) || totalPointsCount === 0 ? 'disabled' : ''} style="border-color:var(--color-accent); color:var(--color-accent);" title="${t('audiolab.stage4Acquisition.classic.btnAutoRunTooltip', 'Continuously sweep and measure all remaining points automatically')}">
+                ${t('audiolab.stage4Acquisition.classic.btnAutoRun', '▶ Auto-Run ({count})').replace('{count}', Math.max(0, totalPointsCount - completedPointsCount))}
               </button>
             ` : ''}
 
             <!-- Acquisition Execution Mode Selector (En Vivo, Turbo, Seguro) -->
-            <select id="selAcquisitionMode" class="stage3-recipe-select" style="min-width:130px; max-width:160px; height:28px; padding:2px 8px; font-size:11px;" ${(isSessionRunning && !isPaused) ? 'disabled' : ''} title="Modo de ejecución: Turbo (RAM offline), En Vivo (Audición) o Seguro (Pausas de estabilización)">
-              <option value="realtime" ${acqMode === 'realtime' ? 'selected' : ''}>Modo: En Vivo</option>
-              ${isPluginTarget ? `<option value="turbo" ${acqMode === 'turbo' ? 'selected' : ''}>Modo: Turbo</option>` : ''}
-              <option value="safe_slow" ${acqMode === 'safe_slow' ? 'selected' : ''}>Modo: Seguro</option>
+            <select id="selAcquisitionMode" class="stage3-recipe-select" style="min-width:130px; max-width:160px; height:28px; padding:2px 8px; font-size:11px;" ${(isSessionRunning && !isPaused) ? 'disabled' : ''} title="${t('audiolab.stage3Preflight.execModeSelectTooltip', 'Modo de ejecución: Turbo (RAM offline), En Vivo (Audición) o Seguro (Pausas de estabilización)')}">
+              <option value="realtime" ${acqMode === 'realtime' ? 'selected' : ''}>${t('audiolab.stage3Preflight.execModeLive', 'Modo: En Vivo')}</option>
+              ${isPluginTarget ? `<option value="turbo" ${acqMode === 'turbo' ? 'selected' : ''}>${t('audiolab.stage3Preflight.execModeTurbo', 'Modo: Turbo')}</option>` : ''}
+              <option value="safe_slow" ${acqMode === 'safe_slow' ? 'selected' : ''}>${t('audiolab.stage3Preflight.execModeSafe', 'Modo: Seguro')}</option>
             </select>
 
             <!-- Transport Control: Pause / Resume -->
-            <button id="btnPauseResume" type="button" class="btn btn-warning btn-sm ${isPaused ? 'active' : ''}" ${!isSessionRunning ? 'disabled' : ''} title="${isPaused ? 'Resume measurement battery' : 'Pause measurement battery'}">
-              ${isPaused ? '▶ Resume' : '⏸ Pause'}
+            <button id="btnPauseResume" type="button" class="btn btn-warning btn-sm ${isPaused ? 'active' : ''}" ${!isSessionRunning ? 'disabled' : ''} title="${isPaused ? t('audiolab.stage4Acquisition.classic.btnResumeRun', 'Resume measurement battery') : t('audiolab.stage4Acquisition.classic.btnPause', 'Pause measurement battery')}">
+              ${isPaused ? t('audiolab.stage4Acquisition.classic.btnResumeRun', '▶ Resume') : t('audiolab.stage4Acquisition.classic.btnPause', '⏸ Pause')}
             </button>
 
             <!-- Transport Control: Cancel (Stop / Abort) -->
-            <button id="btnStopRun" type="button" class="btn ${isSessionRunning ? 'btn-danger-solid' : 'btn-danger'} btn-sm" ${!isSessionRunning ? 'disabled' : ''} title="Cancel and abort current measurement session">
-              ■ Cancel
+            <button id="btnStopRun" type="button" class="btn ${isSessionRunning ? 'btn-danger-solid' : 'btn-danger'} btn-sm" ${!isSessionRunning ? 'disabled' : ''} title="${t('audiolab.stage4Acquisition.classic.btnCancelTooltip', 'Cancel and abort current measurement session')}">
+              ${t('audiolab.stage4Acquisition.classic.btnCancel', '■ Cancel')}
             </button>
           </div>
         </div>
@@ -271,17 +315,17 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
           <div class="stage3-queue-toolbar">
             <div class="stage3-queue-tools-left">
               ${hasStandardOptions ? `
-                <button id="btnAddStandardTest" type="button" class="btn btn-outline btn-sm stage3-queue-btn" title="Add predefined standard test from catalog">
-                  + Standard Test
+                <button id="btnAddStandardTest" type="button" class="btn btn-outline btn-sm stage3-queue-btn" title="${t('audiolab.stage4Acquisition.classic.btnAddStandardTestTooltip', 'Add predefined standard test from catalog')}">
+                  ${t('audiolab.stage4Acquisition.classic.btnAddStandardTest', '+ Standard Test')}
                 </button>
               ` : ''}
-              <button id="btnAddCustomTest" type="button" class="btn ${hasStandardOptions ? 'btn-outline' : 'btn-accent'} btn-sm stage3-queue-btn" title="Add custom multi-dimensional matrix test">
-                + Custom Test
+              <button id="btnAddCustomTest" type="button" class="btn ${hasStandardOptions ? 'btn-outline' : 'btn-accent'} btn-sm stage3-queue-btn" title="${t('audiolab.stage4Acquisition.classic.btnAddCustomTestTooltip', 'Add custom multi-dimensional matrix test')}">
+                ${t('audiolab.stage4Acquisition.classic.btnAddCustomTest', '+ Custom Test')}
               </button>
             </div>
 
-            <button id="btnClearQueue" type="button" class="btn btn-ghost btn-xs" title="Clear all tests from queue">
-              Clear All
+            <button id="btnClearQueue" type="button" class="btn btn-ghost btn-xs" title="${t('audiolab.stage4Acquisition.classic.btnClearQueueTooltip', 'Clear all tests from queue')}">
+              ${t('audiolab.stage4Acquisition.classic.btnClearQueue', 'Clear All')}
             </button>
           </div>
 
@@ -289,8 +333,7 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
           <div id="queueListContainer" style="flex:1; overflow-y:auto; display:flex; flex-direction:column;">
             ${suiteQueue.length === 0 ? `
               <div style="padding:28px 16px; text-align:center; color:var(--color-text-dim); font-size:12px;">
-                No measurement tests in queue for <strong>${targetDisplayName}</strong>.<br />
-                ${hasStandardOptions ? 'Click <strong>+ Standard Test</strong> or <strong>+ Custom Test</strong> above, or load an Objective.' : 'Click <strong>+ Custom Test</strong> above to configure parameter matrix states, or load an imported profile.'}
+                ${t('audiolab.stage4Acquisition.classic.queueEmpty', 'No measurement tests in queue for <strong>{target}</strong>.<br />Click <strong>+ Standard Test</strong> or <strong>+ Custom Test</strong> above, or load an Objective.').replace('{target}', targetDisplayName)}
               </div>
             ` : suiteQueue.map((item, tIdx) => renderQueueItem(item, tIdx)).join('')}
           </div>
@@ -306,14 +349,14 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
           <!-- Tabs Bar -->
           <div class="stage3-plotter-header">
             <div class="stage3-tabs-scroll-strip">
-              ${renderTabPill('Curve', 'Freq Curves (μ ± σ)')}
-              ${renderTabPill('Heatmap', '2D Heatmap')}
-              ${renderTabPill('SpectrumFFT', 'Spectrum FFT')}
-              ${renderTabPill('PhaseGD', 'Phase / GD')}
-              ${renderTabPill('Mountains3D', '3D Mountains')}
-              ${renderTabPill('ModMatrix', 'Mod Matrix')}
-              ${renderTabPill('SigmaBand', '±σ Band')}
-              ${renderTabPill('ThdPoints', 'THD %')}
+              ${renderTabPill('Curve', t('audiolab.stage4Acquisition.classic.tabCurves', 'Freq Curves (μ ± σ)'))}
+              ${renderTabPill('Heatmap', t('audiolab.stage4Acquisition.classic.tabHeatmap', '2D Heatmap'))}
+              ${renderTabPill('SpectrumFFT', t('audiolab.stage4Acquisition.classic.tabFft', 'Spectrum FFT'))}
+              ${renderTabPill('PhaseGD', t('audiolab.stage4Acquisition.classic.tabPhase', 'Phase / GD'))}
+              ${renderTabPill('Mountains3D', t('audiolab.stage4Acquisition.classic.tabMountains', '3D Mountains'))}
+              ${renderTabPill('ModMatrix', t('audiolab.stage4Acquisition.classic.tabModMatrix', 'Mod Matrix'))}
+              ${renderTabPill('SigmaBand', t('audiolab.stage4Acquisition.classic.tabSigma', '±σ Band'))}
+              ${renderTabPill('ThdPoints', t('audiolab.stage4Acquisition.classic.tabThd', 'THD %'))}
             </div>
 
             <div class="stage3-plotter-controls">
@@ -439,7 +482,7 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
 
             <div style="position:absolute; top:8px; left:16px; font-size:10px; font-weight:700; color:var(--color-text-dim); display:flex; align-items:center; gap:8px;">
               <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${hasLiveSignal ? 'var(--color-accent)' : 'var(--color-text-dim)'};"></span>
-              <span id="fftPeakInfo">Live FFT Spectrum • ${hasLiveSignal ? 'Acquiring Real Audio Bins' : 'Baseline Idle (-inf dBFS)'}</span>
+              <span id="fftPeakInfo">${t('audiolab.stage4Acquisition.classic.liveFftTitle', 'Live FFT Spectrum')} • ${hasLiveSignal ? t('audiolab.stage4Acquisition.classic.fftRealAudio', 'Acquiring Real Audio Bins') : t('audiolab.stage4Acquisition.classic.fftIdle', 'Baseline Idle (-inf dBFS)')}</span>
             </div>
           </div>
         </div>
@@ -1329,19 +1372,19 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
         <div class="stage3-points-matrix-container" style="display:${isExpanded ? 'flex' : 'none'};">
           <div class="stage3-points-matrix-toolbar">
             <div style="display:flex; align-items:center; gap:8px;">
-              <span style="font-weight:700; color:var(--color-text-main);">Takes Progress:</span>
+              <span style="font-weight:700; color:var(--color-text-main);">${t('audiolab.stage4Acquisition.classic.takesProgress', 'Takes Progress:')}</span>
               <span style="font-family:var(--font-mono, monospace); font-weight:700; color:var(--color-accent);">${completedPts} / ${item.totalPoints}</span>
               <span style="color:var(--color-text-dim); font-size:10.5px;">(${pct}%)</span>
             </div>
 
             <div style="display:flex; align-items:center; gap:6px;">
-              <button type="button" data-act="select-all-pts" data-tidx="${tIdx}" class="btn btn-ghost btn-xs" title="Select all points in this battery">Select All</button>
-              <button type="button" data-act="deselect-all-pts" data-tidx="${tIdx}" class="btn btn-ghost btn-xs" title="Deselect all points">Clear</button>
-              <button type="button" data-act="remix-selected-pts" data-tidx="${tIdx}" class="btn btn-outline btn-xs" ${item.points && item.points.some(p => p.isSelected) ? '' : 'disabled'} title="Re-measure selected points">
-                ↻ Re-Measure Selected
+              <button type="button" data-act="select-all-pts" data-tidx="${tIdx}" class="btn btn-ghost btn-xs" title="${t('audiolab.stage4Acquisition.classic.btnSelectAllTooltip', 'Select all points in this battery')}">${t('audiolab.stage4Acquisition.classic.btnSelectAll', 'Select All')}</button>
+              <button type="button" data-act="deselect-all-pts" data-tidx="${tIdx}" class="btn btn-ghost btn-xs" title="${t('audiolab.stage4Acquisition.classic.btnClearSelectionTooltip', 'Deselect all points')}">${t('audiolab.stage4Acquisition.classic.btnClearSelection', 'Clear')}</button>
+              <button type="button" data-act="remix-selected-pts" data-tidx="${tIdx}" class="btn btn-outline btn-xs" ${item.points && item.points.some(p => p.isSelected) ? '' : 'disabled'} title="${t('audiolab.stage4Acquisition.classic.btnReMeasureSelectedTooltip', 'Re-measure selected points')}">
+                ${t('audiolab.stage4Acquisition.classic.btnReMeasureSelected', '↻ Re-Measure Selected')}
               </button>
-              <button type="button" data-act="reset-all-pts" data-tidx="${tIdx}" class="btn btn-ghost btn-xs" style="color:var(--color-danger);" title="Reset all points to queued status">
-                Reset All
+              <button type="button" data-act="reset-all-pts" data-tidx="${tIdx}" class="btn btn-ghost btn-xs" style="color:var(--color-danger);" title="${t('audiolab.stage4Acquisition.classic.btnResetAllPtsTooltip', 'Reset all points to queued status')}">
+                ${t('audiolab.stage4Acquisition.classic.btnResetAllPts', 'Reset All')}
               </button>
             </div>
           </div>
@@ -1360,17 +1403,22 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
               let iconSymbol = '';
               if (isPtDone) {
                 statusClass = 'is-completed';
-                badgeText = '✓ OK';
+                badgeText = t('audiolab.stage4Acquisition.classic.pointBadgeOk', '✓ OK');
                 iconSymbol = '✓ ';
               } else if (isPtActive) {
                 statusClass = 'is-running pulse';
-                badgeText = '● RUN';
+                badgeText = t('audiolab.stage4Acquisition.classic.pointBadgeRun', '● RUN');
                 iconSymbol = '● ';
               } else if (isPtInvalid) {
                 statusClass = 'is-invalid';
-                badgeText = '⚠ RETAKE';
+                badgeText = t('audiolab.stage4Acquisition.classic.pointBadgeRetake', '⚠ RETAKE');
                 iconSymbol = '⚠ ';
               }
+
+              const pointTooltip = t('audiolab.stage4Acquisition.classic.pointTitleTooltip', 'Point #{index} ({pos}% Pos) • Status: {status} • Click to inspect • Shift+Click to toggle select')
+                .replace('{index}', pt.index)
+                .replace('{pos}', pt.posPct)
+                .replace('{status}', pt.status);
 
               return `
                 <div 
@@ -1378,13 +1426,13 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
                   data-act="view-pt" 
                   data-tidx="${tIdx}" 
                   data-pidx="${pIdx}"
-                  title="Point #${pt.index} (${pt.posPct}% Pos) • Status: ${pt.status} • Click to inspect • Shift+Click to toggle select"
+                  title="${pointTooltip}"
                 >
                   <div class="pt-num">${iconSymbol}${pt.index}</div>
                   <div class="pt-badge" style="display:flex; align-items:center; justify-content:center; gap:2px;">
                     <span>${badgeText}</span>
                     ${isPtDone ? `
-                      <button type="button" data-act="play-pt-audio" data-tidx="${tIdx}" data-pidx="${pIdx}" class="btn btn-ghost btn-xs" style="padding:0 2px; font-size:9px; line-height:1; color:var(--color-accent);" title="Listen to recorded WAV take">▶</button>
+                      <button type="button" data-act="play-pt-audio" data-tidx="${tIdx}" data-pidx="${pIdx}" class="btn btn-ghost btn-xs" style="padding:0 2px; font-size:9px; line-height:1; color:var(--color-accent);" title="${t('audiolab.stage4Acquisition.classic.listenWavTakeTooltip', 'Listen to recorded WAV take')}">▶</button>
                     ` : ''}
                   </div>
                 </div>
@@ -1454,16 +1502,16 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
 
     const steps = buildControlStepsForPoint(test, pt);
     const testDisplayName = test.recipeName || test.title || 'Parameter Profile';
-    const promptMsg = `Current State: Point #${pt.index}/${pt.total} (${pt.posPct.toFixed(1)}% Position) — ${testDisplayName}`;
+    const promptMsg = t('audiolab.stage4Acquisition.classic.inspectorTitle', 'INSPECTOR: {name}').replace('{name}', testDisplayName) + ` • Point #${pt.index}/${pt.total} (${pt.posPct.toFixed(1)}%)`;
 
     return `
       <!-- 1. Inspector Header -->
       <div style="padding:10px 16px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--color-panel-border); background:var(--color-panel-surface-elevated);">
         <div style="font-size:12px; font-weight:800; color:var(--color-text-main); text-transform:uppercase; letter-spacing:0.5px;">
-          INSPECTOR: ${testDisplayName}
+          ${t('audiolab.stage4Acquisition.classic.inspectorTitle', 'INSPECTOR: {name}').replace('{name}', testDisplayName)}
         </div>
         <div style="font-size:11px; font-weight:800; color:var(--color-accent); text-transform:uppercase; letter-spacing:0.5px;">
-          POINT ${pt.index} / ${pt.total}
+          ${t('audiolab.stage4Acquisition.classic.inspectorPoint', 'POINT {index} / {total}').replace('{index}', pt.index).replace('{total}', pt.total)}
         </div>
       </div>
 
@@ -1476,27 +1524,27 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
       <div style="padding:8px 16px; display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--color-panel-border); background:var(--color-panel-surface-elevated); gap:12px; flex-wrap:wrap;">
         <div style="font-size:11px; color:var(--color-text-dim); display:flex; align-items:center; gap:8px;">
           ${pt.status === 'IN_PROGRESS' ? '<span class="pulse" style="display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--color-accent);"></span>' : ''}
-          <span>Current State: Point #${pt.index}/${pt.total} (${pt.posPct.toFixed(1)}% Position) &mdash; ${testDisplayName}</span>
+          <span>Punto #${pt.index}/${pt.total} (${pt.posPct.toFixed(1)}%) &mdash; ${testDisplayName}</span>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
           ${pt.status === 'IN_PROGRESS' ? `
             <button id="btnOperatorStepBack" type="button" class="btn btn-outline btn-sm" ${pt.index <= 1 ? 'disabled' : ''} title="Step back to previous measurement point">
-              ◀ Step Back
+              ${t('audiolab.stage4Acquisition.classic.inspectorStepBack', '◀ Step Back')}
             </button>
             <button id="btnOperatorRepeat" type="button" class="btn btn-outline btn-sm" title="Re-measure current parameter state">
-              ↻ Repeat Step
+              ${t('audiolab.stage4Acquisition.classic.inspectorRepeat', '↻ Repeat Step')}
             </button>
             <button id="btnOperatorAccept" type="button" class="btn btn-primary btn-sm pulse" style="background:var(--color-accent); font-weight:700;" title="Accept control positions and acquire Farina sweep [Spacebar]">
-              ▶ Accept Step [Space] →
+              ${t('audiolab.stage4Acquisition.classic.inspectorAccept', '▶ Accept Step [Space] →')}
             </button>
           ` : ''}
           ${pt.status === 'COMPLETED' ? `
             <button id="btnPlayTakeAudio" type="button" class="btn btn-primary btn-sm" style="background:var(--color-accent); font-weight:700;" title="Listen to real audio recorded for Point #${pt.index}">
-              ▶ Listen Take Audio (#${pt.index})
+              ${t('audiolab.stage4Acquisition.classic.inspectorListenTake', '▶ Listen Take Audio (#{index})').replace('{index}', pt.index)}
             </button>
           ` : ''}
           <button id="btnCloseInspector" type="button" class="btn btn-outline btn-sm">
-            Close Inspector
+            ${t('audiolab.stage4Acquisition.classic.inspectorClose', 'Close Inspector')}
           </button>
         </div>
       </div>
@@ -1618,6 +1666,16 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
         if (typeof onActionTriggered === 'function') onActionTriggered('promoteToRecipe');
       });
     }
+
+    container.querySelectorAll('.btn-assistance-level').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const nextLevel = e.currentTarget.getAttribute('data-level');
+        if (nextLevel === 'Quick' || nextLevel === 'Configurable' || nextLevel === 'Advanced') {
+          try { window.localStorage?.setItem('abdaudiolab_assistance_level', nextLevel); } catch (_) {}
+          render();
+        }
+      });
+    });
 
     // 5. Action Buttons & Transport
     const btnStart = container.querySelector('#btnStartRun');
@@ -2103,6 +2161,63 @@ export function renderStage3Classic(container, suiteQueue, activeTestIndex, onSu
           window.__ABDAudioLab_activeTestIndex__ = activeTestIndex;
           notifySuiteUpdate();
           render();
+        }
+      });
+    }
+
+    const btnImportRecipe = container.querySelector('#btnImportRecipeJson');
+    const fileImportRecipe = container.querySelector('#fileImportRecipeJson');
+    if (btnImportRecipe && fileImportRecipe) {
+      btnImportRecipe.addEventListener('click', () => fileImportRecipe.click());
+      fileImportRecipe.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          let recipeObj = null;
+          if (parsed && typeof parsed === 'object' && Array.isArray(parsed.measurement?.points)) {
+            recipeObj = parsed;
+          } else if (parsed && typeof parsed === 'object' && Array.isArray(parsed.takes) && parsed.takes.length > 0) {
+            recipeObj = {
+              schemaVersion: '1.0',
+              kind: 'abd.measurement-recipe',
+              recipeId: `imported_${Date.now()}`,
+              displayName: file.name.replace(/\.json$/i, ''),
+              description: parsed.description || 'Imported CLI campaign recipe',
+              compatibleDeviceTypes: ['ALL'],
+              measurement: {
+                points: parsed.takes.map((tk, idx) => ({
+                  parameter: tk.parameter || tk.id || `take_${idx + 1}`,
+                  normalizedValue: typeof tk.normalizedValue === 'number'
+                    ? tk.normalizedValue
+                    : (parsed.takes.length > 1 ? idx / (parsed.takes.length - 1) : 0.5)
+                }))
+              }
+            };
+          }
+          if (!recipeObj) return;
+          const typologyId = recipeObj.typologyId || recipeObj.recipeId || `recipe_${Date.now()}`;
+          recipeObj.typologyId = typologyId;
+          registerWorkspaceRecipes([recipeObj]);
+          currentSelectedObjective = typologyId;
+          window.__ABDAudioLab_selectedObjective__ = typologyId;
+          const importedPreset = MASTER_PRESETS.find(p => p.typologyId === typologyId);
+          if (importedPreset) {
+            const testConfig = createTestConfigFromPreset(importedPreset, targetInfo);
+            if (testConfig) {
+              const newItem = buildQueueItemFromConfig(testConfig);
+              newItem.title = `1. ${testConfig.testName}`;
+              newItem.id = 'test_1_primary_measurement';
+              if (suiteQueue.length > 0) suiteQueue[0] = newItem;
+              else suiteQueue.push(newItem);
+              activeTestIndex = 0;
+              window.__ABDAudioLab_activeTestIndex__ = 0;
+              notifySuiteUpdate();
+            }
+          }
+          render();
+        } catch (err) {
+          console.warn('[Stage3] Error importing recipe JSON:', err);
         }
       });
     }

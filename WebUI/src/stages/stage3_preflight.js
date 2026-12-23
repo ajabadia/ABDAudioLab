@@ -11,6 +11,7 @@
 
 import { renderControlVisual, normalizeParamStep } from '../components/hardwareControls.js';
 import { showModalConfirm, showModalAlert } from '../components/SoundIdModal.js';
+import { t } from '../locales/i18nHelper.js';
 
 export function renderStage3Preflight(container, state, onUpdate) {
   const target = state.selectedTarget || null;
@@ -199,12 +200,12 @@ export function renderStage3Preflight(container, state, onUpdate) {
       <!-- Stage Header -->
       <div class="stage3-preflight-header">
         <div>
-          <h2>Step 3: Hardware Hookup &amp; Preflight Verification</h2>
-          <p>Physical cabling checklist, initial neutral state grounding, and 1.5s acoustic preflight probe.</p>
+          <h2>${t('audiolab.stage3Preflight.title', 'Paso 3: Conexión y Verificación de Señal (Preflight)')}</h2>
+          <p>${t('audiolab.stage3Preflight.subtitle', 'Comprueba que la señal entra y sale correctamente antes de iniciar mediciones largas.')}</p>
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <span id="badgePreflightGlobalStatus" class="badge ${preflightPassed ? 'badge-accent' : 'badge-warning'} badge-sm">
-            ${preflightPassed ? 'PREFLIGHT VERIFIED' : 'PREFLIGHT REQUIRED'}
+            ${preflightPassed ? t('audiolab.common.status', 'Estado') + ': OK' : t('audiolab.readiness.notReady', 'Pendiente de prueba')}
           </span>
         </div>
       </div>
@@ -218,12 +219,12 @@ export function renderStage3Preflight(container, state, onUpdate) {
             <div class="stage3-card-title-group">
               <span class="stage3-card-step-num">3A</span>
               <div>
-                <div class="stage3-card-title">Physical Cabling &amp; Connections</div>
-                <div class="stage3-card-subtitle">Connect physical patch leads according to contract specifications</div>
+                <div class="stage3-card-title">${t('audiolab.stage3Preflight.card3ATitle', 'Physical Cabling & Connections')}</div>
+                <div class="stage3-card-subtitle">${t('audiolab.stage3Preflight.card3ASubtitle', 'Connect physical patch leads according to contract specifications')}</div>
               </div>
             </div>
             <span id="badgeCablingStatus" class="badge ${cablingSteps.every(s => s.done) ? 'badge-accent' : 'badge-warning'} badge-xs">
-              ${cablingSteps.every(s => s.done) ? 'CABLING VERIFIED' : 'CHECKLIST PENDING'}
+              ${cablingSteps.every(s => s.done) ? t('audiolab.stage3Preflight.cablingVerified', 'CABLING VERIFIED') : t('audiolab.stage3Preflight.checklistPending', 'CHECKLIST PENDING')}
             </span>
           </div>
 
@@ -240,7 +241,7 @@ export function renderStage3Preflight(container, state, onUpdate) {
           <!-- Connection Schematic & Studio Topology Area -->
           <div class="topology-preview-mount">
             <div style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.5px;">
-              Active Routing Topology
+              ${t('audiolab.stage3Preflight.activeRoutingTopology', 'Active Routing Topology')}
             </div>
             <div class="topology-port-badges">
               <div class="topology-port-chip">OUT: <strong>${stimulusPort}</strong></div>
@@ -251,12 +252,12 @@ export function renderStage3Preflight(container, state, onUpdate) {
             </div>
             ${target?.routingNotes ? `
               <div style="display:flex; align-items:center; gap:6px; background:rgba(0, 230, 118, 0.07); border:1px solid rgba(0, 230, 118, 0.2); border-radius:4px; padding:5px 8px; margin-top:8px; font-size:10.5px; color:var(--color-text-main);">
-                <span style="color:var(--color-accent); font-weight:700;">Wiring Guide:</span>
+                <span style="color:var(--color-accent); font-weight:700;">${t('audiolab.stage3Preflight.wiringGuide', 'Wiring Guide:')}</span>
                 <span style="font-family:monospace; font-size:10px;">${target.routingNotes}</span>
               </div>
             ` : ''}
             <div style="font-size:10px; color:var(--color-text-dim); margin-top:4px;">
-              Interface: <strong style="color:var(--color-text-main);">${audioDev?.deviceName || 'Active Audio Interface'}</strong>
+              ${t('audiolab.stage3Preflight.interfaceLabel', 'Interface:')} <strong style="color:var(--color-text-main);">${audioDev?.deviceName || 'Active Audio Interface'}</strong>
             </div>
           </div>
         </div>
@@ -267,14 +268,14 @@ export function renderStage3Preflight(container, state, onUpdate) {
             <div class="stage3-card-title-group">
               <span class="stage3-card-step-num">3B</span>
               <div>
-                <div class="stage3-card-title">Init Patch &amp; Neutral Baseline</div>
+                <div class="stage3-card-title">${t('audiolab.stage3Preflight.card3BTitle', 'Init Patch & Neutral Baseline')}</div>
                 <div class="stage3-card-subtitle">
-                  ${isPlugin ? 'Virtual VST state initialization' : (isAutomatedMidi ? 'Automated SysEx / MIDI CC ground state' : 'Manual potentiometer physical alignment')}
+                  ${isPlugin ? t('audiolab.stage3Preflight.card3BSubVst', 'Virtual VST state initialization') : (isAutomatedMidi ? t('audiolab.stage3Preflight.card3BSubMidi', 'Automated SysEx / MIDI CC ground state') : t('audiolab.stage3Preflight.card3BSubManual', 'Manual potentiometer physical alignment'))}
                 </div>
               </div>
             </div>
             <span id="badgeInitStatus" class="badge ${initPatchApplied ? 'badge-accent' : 'badge-warning'} badge-xs">
-              ${initPatchApplied ? 'INIT APPLIED' : 'PENDING'}
+              ${initPatchApplied ? t('audiolab.stage3Preflight.initAppliedBadge', 'INIT APPLIED') : t('audiolab.stage3Preflight.initPendingBadge', 'PENDING')}
             </span>
           </div>
 
@@ -287,7 +288,7 @@ export function renderStage3Preflight(container, state, onUpdate) {
                     <polyline points="22 4 12 14.01 9 11.01"></polyline>
                   </svg>
                   <div style="font-size:12.5px; line-height:1.4; text-align:left;">
-                    <strong>VST3 Digital Bus:</strong> Zero-latency digital stream active. Default state and parameter maps loaded automatically from host engine.
+                    <strong>${t('audiolab.stage3Preflight.vstBusNoticeTitle', 'VST3 Digital Bus:')}</strong> ${t('audiolab.stage3Preflight.vstBusNoticeDesc', 'Zero-latency digital stream active. Default state and parameter maps loaded automatically from host engine.')}
                   </div>
                 </div>
                 <button id="btnSendInitPatch" type="button" class="btn btn-secondary btn-sm" style="padding:7px 20px; font-weight:700;">
@@ -295,36 +296,31 @@ export function renderStage3Preflight(container, state, onUpdate) {
                     <path d="M23 4v6h-6"></path>
                     <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
                   </svg>
-                  Reset VST to Default / Init State
+                  ${t('audiolab.stage3Preflight.resetVstBtn', 'Reset VST to Default / Init State')}
                 </button>
                 <div id="initPatchFeedback" style="font-size:11px; font-family:var(--font-mono, monospace); color:var(--color-accent); min-height:16px;">
-                  ${initPatchApplied ? '✓ VST3 default parameter state synchronized.' : ''}
+                  ${initPatchApplied ? t('audiolab.stage3Preflight.vstSyncedFeedback', '✓ VST3 default parameter state synchronized.') : ''}
                 </div>
               </div>
             ` : isAutomatedMidi ? `
               <div style="display:flex; flex-direction:column; gap:10px; align-items:center; text-align:center; padding:8px 0;">
                 <div style="font-size:12px; color:var(--color-text-dim); max-width:440px; line-height:1.4;">
-                  Transmit automated initialization patch (SysEx / MIDI CC) via digital link to reset internal DSP algorithms and parameters to neutral ground state.
+                  ${t('audiolab.stage3Preflight.sendMidiInitDesc', 'Transmit automated initialization patch to reset internal DSP algorithms to neutral ground state.')}
                 </div>
                 <button id="btnSendInitPatch" type="button" class="btn btn-primary" style="padding:8px 22px; font-weight:700;">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;">
                     <polygon points="5 3 19 12 5 21 5 3"></polygon>
                   </svg>
-                  Send Init Patch via MIDI / SysEx
+                  ${t('audiolab.stage3Preflight.sendMidiInitBtn', 'Send Init Patch via MIDI / SysEx')}
                 </button>
                 <div id="initPatchFeedback" style="font-size:11px; font-family:var(--font-mono, monospace); color:var(--color-accent); min-height:16px;">
-                  ${initPatchApplied ? '✓ Ground state patch successfully synchronized with device.' : ''}
+                  ${initPatchApplied ? t('audiolab.stage3Preflight.midiSyncedFeedback', '✓ Ground state patch successfully synchronized with device.') : ''}
                 </div>
 
                 ${baselineControls.length > 0 ? `
                   <div style="width:100%; border-top:1px dashed var(--color-panel-border); margin:4px 0;"></div>
                   <div style="font-size:11px; color:var(--color-text-dim); text-align:center; line-height:1.4;">
-                    ${isEurorackOrModular ? `
-                      <strong>Physical Potentiometers &amp; Hardware Factory Reset:</strong><br/>
-                      <span style="font-size:10.5px;">Standalone Reset: Power on holding [GRF 5] + [GRF 6], then press [GRF 5] to confirm.</span>
-                    ` : `
-                      <strong>Nominal Baseline Controls (${target?.shortName || target?.name || 'Hardware'}):</strong>
-                    `}
+                    <strong>${t('audiolab.stage3Preflight.physicalKnobsHeading', 'Nominal Baseline Controls ({target}):').replace('{target}', target?.shortName || target?.name || 'Hardware')}</strong>
                   </div>
                   <div class="init-controls-preview" style="margin-top:2px;">
                     ${baselineControls.map(c => `
@@ -336,14 +332,14 @@ export function renderStage3Preflight(container, state, onUpdate) {
                     `).join('')}
                   </div>
                   <button id="btnConfirmPhysicalKnobs" type="button" class="btn btn-secondary btn-xs" style="align-self:center; margin-top:2px;">
-                    Confirm Physical Potentiometers Aligned
+                    ${t('audiolab.stage3Preflight.confirmKnobsBtn', 'Confirm Physical Potentiometers Aligned')}
                   </button>
                 ` : ''}
               </div>
             ` : `
               <div style="display:flex; flex-direction:column; gap:8px;">
                 <div style="font-size:12px; color:var(--color-text-dim); text-align:center;">
-                  Set physical hardware controls to nominal neutral positions before acoustic characterization:
+                  ${t('audiolab.stage3Preflight.physicalKnobsHeading', 'Nominal Baseline Controls ({target}):').replace('{target}', target?.shortName || target?.name || 'Hardware')}
                 </div>
                 <div class="init-controls-preview">
                   ${baselineControls.map(c => `
@@ -355,7 +351,7 @@ export function renderStage3Preflight(container, state, onUpdate) {
                   `).join('')}
                 </div>
                 <button id="btnConfirmPhysicalKnobs" type="button" class="btn btn-secondary btn-sm" style="align-self:center; margin-top:4px;">
-                  Confirm Physical Potentiometers Aligned
+                  ${t('audiolab.stage3Preflight.confirmKnobsBtn', 'Confirm Physical Potentiometers Aligned')}
                 </button>
               </div>
             `}
@@ -369,20 +365,20 @@ export function renderStage3Preflight(container, state, onUpdate) {
               <span class="stage3-card-step-num">3C</span>
               <div>
                 <div class="stage3-card-title">
-                  ${probeMode === 'MIDI_NOTE' ? 'Digital &amp; MIDI Preflight Probe' :
-                    (probeMode === 'MANUAL_SYNTH_NOTE' ? 'Manual Synth Preflight Probe' : 'Acoustic Preflight Ping Probe')}
+                  ${probeMode === 'MIDI_NOTE' ? t('audiolab.stage3Preflight.card3CTitleMidi', 'Digital & MIDI Preflight Probe') :
+                    (probeMode === 'MANUAL_SYNTH_NOTE' ? t('audiolab.stage3Preflight.card3CTitleManual', 'Manual Synth Preflight Probe') : t('audiolab.stage3Preflight.card3CTitleAudio', 'Acoustic Preflight Ping Probe'))}
                 </div>
                 <div class="stage3-card-subtitle">
                   ${probeMode === 'MIDI_NOTE' ?
-                    (isPlugin ? 'MIDI Note 60 (C4) test verifying VST3 audio generation, latency &amp; headroom' : 'MIDI Note 60 (C4) test verifying synth response, latency &amp; audio return') :
+                    (isPlugin ? t('audiolab.stage3Preflight.card3CSubMidiVst', 'MIDI Note 60 (C4) test verifying VST3 audio generation, latency & headroom') : t('audiolab.stage3Preflight.card3CSubMidiSynth', 'MIDI Note 60 (C4) test verifying synth response, latency & audio return')) :
                     (probeMode === 'MANUAL_SYNTH_NOTE' ?
-                      'Sustained note listening test verifying 100% analog synth audio output, cable continuity &amp; interface levels' :
-                      '1.5s calibrated burst (1.0 kHz @ -12.0 dBFS) verifying signal continuity, headroom margin, and ground loops')}
+                      t('audiolab.stage3Preflight.card3CSubManual', 'Sustained note listening test verifying analog synth audio output, cables & interface levels') :
+                      t('audiolab.stage3Preflight.card3CSubAudio', '1.5s calibrated burst (1.0 kHz @ -12.0 dBFS) verifying continuity, headroom margin, and ground loops'))}
                 </div>
               </div>
             </div>
             <span id="badgeProbeVerdict" class="badge ${preflightPassed ? 'badge-accent' : 'badge-neutral'} badge-sm">
-              ${preflightPassed ? 'READY / VERIFIED' : 'TEST REQUIRED'}
+              ${preflightPassed ? t('audiolab.stage3Preflight.probeReadyBadge', 'READY / VERIFIED') : t('audiolab.stage3Preflight.probeRequiredBadge', 'TEST REQUIRED')}
             </span>
           </div>
 
@@ -396,7 +392,7 @@ export function renderStage3Preflight(container, state, onUpdate) {
                     <circle cx="6" cy="18" r="3"></circle>
                     <circle cx="18" cy="16" r="3"></circle>
                   </svg>
-                  Trigger MIDI Test Note (1.5s)
+                  ${t('audiolab.stage3Preflight.triggerMidiNoteBtn', 'Trigger MIDI Test Note (1.5s)')}
                 ` : probeMode === 'MANUAL_SYNTH_NOTE' ? `
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:8px;">
                     <path d="M2 10v4"></path>
@@ -406,21 +402,21 @@ export function renderStage3Preflight(container, state, onUpdate) {
                     <path d="M18 10v4"></path>
                     <path d="M22 12v0"></path>
                   </svg>
-                  Listen for Synth Note (3.0s)
+                  ${t('audiolab.stage3Preflight.listenSynthNoteBtn', 'Listen for Synth Note (3.0s)')}
                 ` : `
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:8px;">
                     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
                     <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
                   </svg>
-                  Run Preflight Ping Test (1.5s)
+                  ${t('audiolab.stage3Preflight.runPingTestBtn', 'Run Preflight Ping Test (1.5s)')}
                 `}
               </button>
 
               ${isPlugin ? `
-                <select id="selPreflightExecutionMode" class="stage3-recipe-select" style="min-width:130px; max-width:160px; height:36px; padding:4px 8px; font-size:11.5px; font-weight:600; border-radius:6px; background:var(--color-panel-surface-elevated); border:1px solid var(--color-panel-border); color:var(--color-text-main); cursor:pointer;" title="Execution Mode: Turbo (RAM offline), Live (Audition), or Safe (Stabilization pauses)">
-                  <option value="realtime" ${executionMode === 'realtime' ? 'selected' : ''}>Mode: Live</option>
-                  <option value="turbo" ${executionMode === 'turbo' ? 'selected' : ''}>Mode: Turbo</option>
-                  <option value="safe_slow" ${executionMode === 'safe_slow' ? 'selected' : ''}>Mode: Safe</option>
+                <select id="selPreflightExecutionMode" class="stage3-recipe-select" style="min-width:130px; max-width:160px; height:36px; padding:4px 8px; font-size:11.5px; font-weight:600; border-radius:6px; background:var(--color-panel-surface-elevated); border:1px solid var(--color-panel-border); color:var(--color-text-main); cursor:pointer;" title="Execution Mode">
+                  <option value="realtime" ${executionMode === 'realtime' ? 'selected' : ''}>${t('audiolab.stage3Preflight.execModeLive', 'Mode: Live')}</option>
+                  <option value="turbo" ${executionMode === 'turbo' ? 'selected' : ''}>${t('audiolab.stage3Preflight.execModeTurbo', 'Mode: Turbo')}</option>
+                  <option value="safe_slow" ${executionMode === 'safe_slow' ? 'selected' : ''}>${t('audiolab.stage3Preflight.execModeSafe', 'Mode: Safe')}</option>
                 </select>
               ` : ''}
 
@@ -428,17 +424,17 @@ export function renderStage3Preflight(container, state, onUpdate) {
                 <span class="spinner" style="width:14px; height:14px; border:2px solid var(--color-accent); border-top-color:transparent; border-radius:50%; animation:spin 0.6s linear infinite; display:inline-block;"></span>
                 <span id="probeLiveText">
                   ${probeMode === 'MIDI_NOTE' ?
-                    (executionMode === 'safe_slow' ? 'Safe Mode: Purging buffers and stabilizing...' : 'Sending MIDI Note 60 (C4) and sampling audio return...') :
+                    (executionMode === 'safe_slow' ? t('audiolab.stage3Preflight.probingMidiSafe', 'Safe Mode: Purging buffers and stabilizing...') : t('audiolab.stage3Preflight.probingMidiActive', 'Sending MIDI Note 60 (C4) and sampling audio return...')) :
                     (probeMode === 'MANUAL_SYNTH_NOTE' ?
-                      'Listening active (3.0s window)... Please play and hold a sustained note on your synth!' :
-                      (executionMode === 'safe_slow' ? 'Safe Mode: Injecting tone and stabilizing...' : 'Injecting 1 kHz stimulus and sampling response...'))}
+                      t('audiolab.stage3Preflight.probingManualActive', 'Listening active (3.0s window)... Please play and hold a sustained note on your synth!') :
+                      (executionMode === 'safe_slow' ? t('audiolab.stage3Preflight.probingAudioSafe', 'Safe Mode: Injecting tone and stabilizing...') : t('audiolab.stage3Preflight.probingAudioActive', 'Injecting 1 kHz stimulus and sampling response...')))}
                 </span>
               </div>
             </div>
 
             <div style="display:flex; gap:8px;">
-              <button id="btnBypassPreflight" type="button" class="btn btn-secondary btn-sm" title="Bypass preflight verification (advanced metrology override)">
-                Bypass Preflight
+              <button id="btnBypassPreflight" type="button" class="btn btn-secondary btn-sm" title="Bypass preflight verification">
+                ${t('audiolab.stage3Preflight.bypassPreflightBtn', 'Bypass Preflight')}
               </button>
             </div>
           </div>
@@ -446,40 +442,39 @@ export function renderStage3Preflight(container, state, onUpdate) {
           ${probeMode === 'MANUAL_SYNTH_NOTE' ? `
             <div style="display:flex; align-items:center; gap:10px; background:rgba(0, 230, 118, 0.08); border:1px solid rgba(0, 230, 118, 0.25); border-radius:6px; padding:8px 14px; margin-top:10px; font-size:12px; color:var(--color-text-main);">
               <span style="font-size:16px;">🎹</span>
-              <div><strong>100% Analog Synth (No Digital Control):</strong> When clicking "Listen for Synth Note", play and hold a sustained note on your keyboard or trigger an open gate during the 3-second listening window.</div>
+              <div>${t('audiolab.stage3Preflight.manualSynthNotice', '100% Analog Synth: Play and hold a sustained note on your keyboard during the 3-second window.')}</div>
             </div>
           ` : ''}
 
           <!-- Metrological Results Strip -->
           <div class="probe-metrics-strip" style="margin-top:14px;">
             <div class="probe-metric-cell">
-              <span class="probe-metric-label">Signal Continuity (RMS)</span>
+              <span class="probe-metric-label">${t('audiolab.stage3Preflight.metricContinuity', 'Signal Continuity (RMS)')}</span>
               <span id="metricProbeRms" class="probe-metric-val ${preflightMetrics ? (preflightMetrics.rmsDbfs > -60 ? 'good' : 'danger') : ''}">
                 ${preflightMetrics ? `${preflightMetrics.rmsDbfs.toFixed(1)} dBFS` : '-- dBFS'}
               </span>
-              <span class="probe-metric-sub">Threshold: &gt; -60.0 dBFS</span>
+              <span class="probe-metric-sub">${t('audiolab.stage3Preflight.thresholdContinuity', 'Threshold: > -60.0 dBFS')}</span>
             </div>
 
             <div class="probe-metric-cell">
-              <span class="probe-metric-label">Converter Headroom (Peak)</span>
+              <span class="probe-metric-label">${t('audiolab.stage3Preflight.metricHeadroom', 'Converter Headroom (Peak)')}</span>
               <span id="metricProbePeak" class="probe-metric-val ${preflightMetrics ? (preflightMetrics.peakDbfs < -0.5 ? 'good' : 'danger') : ''}">
                 ${preflightMetrics ? `${preflightMetrics.peakDbfs.toFixed(1)} dBFS` : '-- dBFS'}
               </span>
-              <span class="probe-metric-sub">Clipping: &lt; -0.5 dBFS</span>
+              <span class="probe-metric-sub">${t('audiolab.stage3Preflight.clippingThreshold', 'Clipping: < -0.5 dBFS')}</span>
             </div>
 
             <div class="probe-metric-cell">
-              <span class="probe-metric-label">Mains Hum (50/60 Hz Ratio)</span>
+              <span class="probe-metric-label">${t('audiolab.stage3Preflight.metricHum', 'Mains Hum (50/60 Hz Ratio)')}</span>
               <span id="metricProbeHum" class="probe-metric-val ${preflightMetrics ? (preflightMetrics.humEnergyRatioDbc < -24 ? 'good' : 'danger') : ''}">
                 ${preflightMetrics ? `${preflightMetrics.humEnergyRatioDbc.toFixed(1)} dBc` : '-- dBc'}
               </span>
-              <span class="probe-metric-sub">Ground Loop: &lt; -24.0 dBc</span>
+              <span class="probe-metric-sub">${t('audiolab.stage3Preflight.groundLoopThreshold', 'Ground Loop: < -24.0 dBc')}</span>
             </div>
 
             <div class="probe-metric-cell">
               <span class="probe-metric-label">
-                ${probeMode === 'MIDI_NOTE' ? 'Test Stimulus &amp; Duration' :
-                  (probeMode === 'MANUAL_SYNTH_NOTE' ? 'Test Mode &amp; Duration' : 'Test Frequency &amp; Duration')}
+                ${t('audiolab.stage3Preflight.testStimulusLabel', 'Test Stimulus & Duration')}
               </span>
               <span class="probe-metric-val" style="color:var(--color-text-main);">
                 ${probeMode === 'MIDI_NOTE' ? 'MIDI Note 60 / 1.5s' :
@@ -500,10 +495,10 @@ export function renderStage3Preflight(container, state, onUpdate) {
               <line x1="12" y1="16" x2="12.01" y2="16"></line>
             </svg>
             <span id="probeDiagnosticText">
-              ${preflightMetrics?.diagnosticMessage || (preflightPassed ? 'Preflight signal path verified. All metrological gates open.' :
-                (probeMode === 'MIDI_NOTE' ? 'Click "Trigger MIDI Test Note" to verify audio output from the virtual instrument or MIDI synth before proceeding to signal acquisition.' :
-                  (probeMode === 'MANUAL_SYNTH_NOTE' ? 'Click "Listen for Synth Note" and play/hold a key on the synthesizer to verify audio signal path.' :
-                    'Click "Run Preflight Ping Test" to verify cable continuity, headroom, and ground integrity before proceeding to signal acquisition.')))}
+              ${preflightMetrics?.diagnosticMessage || (preflightPassed ? t('audiolab.stage3Preflight.diagPathVerified', 'Preflight signal path verified. All metrological gates open.') :
+                (probeMode === 'MIDI_NOTE' ? t('audiolab.stage3Preflight.diagPromptMidi', 'Click "Trigger MIDI Test Note" to verify audio output from the virtual instrument or MIDI synth.') :
+                  (probeMode === 'MANUAL_SYNTH_NOTE' ? t('audiolab.stage3Preflight.diagPromptManual', 'Click "Listen for Synth Note" and play/hold a key on the synthesizer to verify audio signal path.') :
+                    t('audiolab.stage3Preflight.diagPromptAudio', 'Click "Run Preflight Ping Test" to verify cable continuity, headroom, and ground integrity.'))))}
             </span>
           </div>
 
@@ -771,11 +766,11 @@ export function renderStage3Preflight(container, state, onUpdate) {
   if (btnBypass) {
     btnBypass.addEventListener('click', async () => {
       const confirmed = await showModalConfirm({
-        title: 'Bypass Preflight Acoustic Probe?',
-        message: 'Bypassing the preflight probe skips signal continuity, headroom, and ground-loop validation. Inaccurate cabling or clipping may compromise measurement fidelity.',
+        title: t('audiolab.dialogs.bypassProbeTitle', 'Bypass Preflight Acoustic Probe?'),
+        message: t('audiolab.dialogs.bypassProbeMessage', 'Bypassing the preflight probe skips signal continuity, headroom, and ground-loop validation. Inaccurate cabling or clipping may compromise measurement fidelity.'),
         type: 'warning',
-        confirmText: 'Bypass Preflight',
-        cancelText: 'Cancel'
+        confirmText: t('audiolab.dialogs.bypassProbeConfirm', 'Bypass Preflight'),
+        cancelText: t('audiolab.dialogs.cancelBtn', 'Cancel')
       });
 
       if (confirmed) {
@@ -783,18 +778,18 @@ export function renderStage3Preflight(container, state, onUpdate) {
         window.__ABDAudioLab_signalPathVerified__ = true;
         if (badgeVerdict) {
           badgeVerdict.className = 'badge badge-warning badge-sm';
-          badgeVerdict.textContent = 'BYPASSED';
+          badgeVerdict.textContent = t('audiolab.stage3Preflight.diagBypassed', 'BYPASSED');
         }
         if (diagBox) {
           diagBox.className = 'preflight-diag-box warning';
         }
         if (diagText) {
-          diagText.textContent = 'Acoustic preflight probe bypassed by user. Signal path assumed nominal at operator risk.';
+          diagText.textContent = t('audiolab.stage3Preflight.diagBypassedText', 'Acoustic preflight probe bypassed by user. Signal path assumed nominal at operator risk.');
         }
         if (btnProceed) btnProceed.disabled = false;
         if (badgeGlobal) {
           badgeGlobal.className = 'badge badge-accent badge-sm';
-          badgeGlobal.textContent = 'PREFLIGHT BYPASSED';
+          badgeGlobal.textContent = t('audiolab.stage3Preflight.diagBypassedGlobal', 'PREFLIGHT BYPASSED');
         }
       }
     });

@@ -555,9 +555,9 @@
   pointer-events: none;
   background: linear-gradient(
     to top,
-    rgba(255, 255, 255, 0.95) 0%,
-    rgba(255, 255, 255, 0.70) 25%,
-    rgba(255, 255, 255, 0.25) 45%,
+    rgba(var(--color-text-main-rgb), 0.95) 0%,
+    rgba(var(--color-text-main-rgb), 0.70) 25%,
+    rgba(var(--color-text-main-rgb), 0.25) 45%,
     transparent 65%
   );
 }
@@ -653,19 +653,19 @@
 
 .stage3-point-pill.is-active-point {
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 1px var(--color-accent), 0 0 10px rgba(0, 230, 118, 0.3);
-  background: rgba(0, 230, 118, 0.1);
+  box-shadow: 0 0 0 1px var(--color-accent), 0 0 10px rgba(var(--color-success-rgb), 0.3);
+  background: rgba(var(--color-success-rgb), 0.1);
 }
 
 .stage3-point-pill.is-completed {
-  border-color: rgba(0, 230, 118, 0.4);
-  background: rgba(0, 230, 118, 0.06);
+  border-color: rgba(var(--color-success-rgb), 0.4);
+  background: rgba(var(--color-success-rgb), 0.06);
 }
 
 .stage3-point-pill.is-running {
   border-color: var(--color-warning);
-  background: rgba(255, 171, 0, 0.15);
-  box-shadow: 0 0 0 1px var(--color-warning), 0 0 10px rgba(255, 171, 0, 0.3);
+  background: rgba(var(--color-warning-rgb), 0.15);
+  box-shadow: 0 0 0 1px var(--color-warning), 0 0 10px rgba(var(--color-warning-rgb), 0.3);
   animation: pulse-border 1.5s infinite;
 }
 
@@ -707,8 +707,8 @@
   align-items: center;
   gap: 8px;
   padding: 4px 10px;
-  background: rgba(0, 230, 118, 0.1);
-  border: 1px solid rgba(0, 230, 118, 0.35);
+  background: rgba(var(--color-success-rgb), 0.1);
+  border: 1px solid rgba(var(--color-success-rgb), 0.35);
   border-radius: var(--radius-sm, 6px);
   font-size: 11px;
   font-weight: 700;
@@ -781,7 +781,7 @@
 .operator-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.72);
+  background: rgba(var(--color-scrim-rgb), 0.72);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   z-index: 10000;
@@ -798,7 +798,7 @@
   background: var(--color-panel-surface);
   border: 1px solid var(--color-panel-border);
   border-radius: var(--radius-lg, 12px);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 1px rgba(255,255,255,0.2);
+  box-shadow: 0 24px 60px rgba(var(--color-scrim-rgb), 0.65), 0 0 1px rgba(var(--color-text-main-rgb), 0.2);
   width: 94vw;
   max-width: 1080px;
   max-height: 94vh;
@@ -856,26 +856,26 @@
 }
 
 .op-take-pill.chip-completed {
-  background: rgba(0, 230, 118, 0.14);
-  border-color: rgba(0, 230, 118, 0.45);
+  background: rgba(var(--color-success-rgb), 0.14);
+  border-color: rgba(var(--color-success-rgb), 0.45);
   color: var(--color-accent);
 }
 
 .op-take-pill.chip-running {
-  background: rgba(255, 171, 0, 0.18);
+  background: rgba(var(--color-warning-rgb), 0.18);
   border-color: var(--color-warning);
   color: var(--color-warning);
-  box-shadow: 0 0 10px rgba(255, 171, 0, 0.35);
+  box-shadow: 0 0 10px rgba(var(--color-warning-rgb), 0.35);
 }
 
 .op-take-pill.chip-queued {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--color-text-main-rgb), 0.03);
   border-color: var(--color-panel-border);
   color: var(--color-text-dim);
 }
 
 .op-take-pill.chip-invalid {
-  background: rgba(255, 82, 82, 0.16);
+  background: rgba(var(--color-danger-rgb), 0.16);
   border-color: var(--color-danger);
   color: var(--color-danger);
 }
@@ -948,8 +948,8 @@
 
 /* Invalid / Needs Retake Point Pill */
 .stage3-point-pill.is-invalid {
-  border-color: rgba(255, 82, 82, 0.5);
-  background: rgba(255, 82, 82, 0.08);
+  border-color: rgba(var(--color-danger-rgb), 0.5);
+  background: rgba(var(--color-danger-rgb), 0.08);
 }
 
 .stage3-point-pill.is-invalid .pt-badge {

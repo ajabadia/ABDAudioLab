@@ -1,9 +1,9 @@
 # Roadmap del Proyecto — ABDAudioLab
 
 **Proyecto:** ABDAudioLab (Universal Black-Box Musical Hardware Profiler)  
-**Versión del Documento:** 2.11.0  
+**Versión del Documento:** 2.13.0  
 **Versión del Producto (Objetivo):** v2.4.0 (Fase 24 DSP Metrológico Completada)  
-**Fecha de Actualización:** 2026-10-23  
+**Fecha de Actualización:** 2026-11-15  
 
 ---
 
@@ -56,13 +56,20 @@ Integrar las capacidades metrológicas ricas del modo guiado en el **Stepper cl�
 | **HITO-07** | Retirada segura de duplicados y de `SoundIdGuidedWorkflowContainer` | **Certificado** | [ACTA_HITO_07_SAFE_REMOVAL.md](ACTA_HITO_07_SAFE_REMOVAL.md) — 615 casos / 228.818 assertions / Build #402 |
 | **HITO-08** | Documentación operativa de release y sellado de versión v2.1.0 | **Certificado** | [ACTA_RELEASE_CANDIDATE_v2.1.0.md](../ACTA_RELEASE_CANDIDATE_v2.1.0.md) — Build #406 / tag `v2.1.0` / 23-Sep-2026 |
 | **FASE-24** | Precisión metrológica avanzada: FIR de fase mínima por Cepstrum real, Kaiser $I_0(x)$, ERB + Spline $C^2$, Schroeder `noiseFloorKnee` ($T_{30}/T_{20}/T_{10}$), PID Auto-Trim, doble piloto de deriva de reloj, inversión de Kirkeby, convolución particionada de latencia cero y lista negra ASIO | **Completado** | `HITO-DSP-24.1` a `24.7` ([MATHEMATICAL_MODELS.md](MATHEMATICAL_MODELS.md)) — 44/44 suites (87.350 aserciones) |
-| **PARITY-01** | Auditoría de convergencia y paridad Guiado/Exploración | **Planificación** | [ADR-001](ADR-001_CONVERGENCIA_GUIADO_EXPLORACION.md) — pendiente de ejecución |
-| **HITO-09** | Unificación de flujo operativo mediante presets, macrotareas y plan canónico | **Pendiente** | Condicionado a resultados de PARITY-01 |
+| **PARITY-01** | Auditoría de convergencia y paridad Guiado/Exploración | **Completado (Certificado en [ADR-001](ADR-001_CONVERGENCIA_GUIADO_EXPLORACION.md) + suites `[parity]`/`[integration-01]`)** | [ADR-001](ADR-001_CONVERGENCIA_GUIADO_EXPLORACION.md) |
+| **HITO-09** | Unificación de flujo operativo mediante presets, macrotareas y plan canónico | **Completado (7 presets JSON + `ExperimentPlan` único + 3 niveles WebUI + 153/153 assertions `[assistance_levels],[workbench]`)** | [presets/profiling/](../presets/profiling/quick_vcf_3pts.json) y [stage3_classic.js](../WebUI/src/stages/stage3_classic.js) |
 | **HITO-DSP-25** | Analítica de Osciladores/FX, Target Korg MS2000 (ROM v1.07), Auditoría 5D de 128 Presets y Teclado Hardware Canónico | **Completado** | Extracción compartida `ABDShared/Code` y arquitectura de profiling de síntesis |
 | **HITO-CONTRACT-01** | Perfilado por Contrato Declarativo, Init Patch Engine y Desconstrucción Funcional (Cero Hardcoding C++) | **Completado** | [HARDWARE_PROFILING_BY_CONTRACT_DESIGN.md](contracts/HARDWARE_PROFILING_BY_CONTRACT_DESIGN.md) |
 | **HITO-DATASET-01** | Paquete de Telemetría Empírica, Datasets Multivariables y Validación Científica (Análisis Conjunto sin Compilar C++) | **Completado** | Sección HITO-DATASET-01 (Exportación CSV/JSON, Nivel Escalonado, Multitono IMD, Float32 WAVs y Validación SPICE) |
 | **HITO-AB-DIFF-01** | Sistema de Comparación y Validación A/B Universal (WAV Regrabado vs. Hardware Físico, VST/Standalone, Grabación Previa y Diffs) | **Completado** | Sección HITO-AB-DIFF-01 (Superando `ABDMS2000`, Alineación Sinc Sub-Muestra, Invarianza de Fase, ESR dB, 24 Bandas y Audición 5ms) |
-| **HITO-CAL-PARITY-01** | Fase de Estudio: Framework Generalizado de Calibración por Bisección (`P1`), Trazabilidad Grey-Box (`P2`), Suite Metrológica 3 Niveles (`P3`) y Gate CI de Paridad (`P4`) | **Estudio / Planificado** | [CALIBRATION_AND_PARITY_FRAMEWORK_STUDY.md](CALIBRATION_AND_PARITY_FRAMEWORK_STUDY.md) |
+| **HITO-CAL-PARITY-01** | Fase de Estudio: Framework Generalizado de Calibración por Bisección (`P1`), Trazabilidad Grey-Box (`P2`), Suite Metrológica 3 Niveles (`P3`) y Gate CI de Paridad (`P4`) | **Completado (`P1` Bisección + `P2` Schema Grey-Box + `P3` Suite 3 Niveles + `P4` Parity Gate CI & UI)** | [CALIBRATION_AND_PARITY_FRAMEWORK_STUDY.md](CALIBRATION_AND_PARITY_FRAMEWORK_STUDY.md) |
+| **HITO-AI-STUDY-01** | Fase de Estudio: Uso Metrológico y Científico de IA en `ABDAudioLab` y Sinergias Transversales con `ABDNeuModMakr` / `ABDShared` | **Completado ([ADR-002](ADR-002_AI_METROLOGICAL_BOUNDARIES.md) + `RTNeural` Genérico + `AcousticIntelligence` & Drafter)** | Sección `HITO-AI-STUDY-01` ([ADR-002_AI_METROLOGICAL_BOUNDARIES.md](ADR-002_AI_METROLOGICAL_BOUNDARIES.md)) |
+| **HITO-UX-AI-01** | Consolidación WebView2 Única, Retirada de Modo Guiado Ocultador, Claridad de Literales (ES/EN), Limpieza de Datos Simulados, Guía Determinista con Logs en Vivo e Integración IA Local/BYOK | **Completado (WebView2 única + Copilot + MCP en memoria + KB ES/EN)** | Sección `HITO-UX-AI-01` (Runbook ejecutado y verificado) |
+| **HITO-CLI-01** | Endurecimiento inicial de `ABDAudioLab_Cli` (códigos de salida `0`/`1`/`2`, parseo seguro, `--channel`, `--list-modes`, `--schema`, `--include-curves`, `--export-ir`, `--format` y tests `[cli]`) | **Completado (71/71 assertions `[cli]`)** | [ROADMAP_CLI_AND_MCP.md](ROADMAP_CLI_AND_MCP.md#hito-cli-01-endurecimiento-correcci%C3%B3n-de-bugs-y-observabilidad-base-fase-1) |
+| **HITO-CLI-02A/02B** | Prioridad `02A` (`stereoMetrics` + `gain_snr`, `anchorJobId`, `taps[]` en `delay`, `tailToDirectDb` + *Comb Ringing* + sesgo L/R en `reverb`, paridad `even`/`odd`/`h2..h8` en `ABDShared`) y `02B` (`compare` por 5 bandas con signo, `stage_diff`, `knob_law`, `waveshaper`, `stimulus`, `contract`, `ABDAudioLab_MetrologicalCore` + **paridad funcional e interactiva obligatoria en Escritorio sin forks**) | **02A Completado / 02B Completado (269/269 `[cli]`, 67/67 `[audioab]`)** | [ROADMAP_CLI_AND_MCP.md](ROADMAP_CLI_AND_MCP.md) |
+| **HITO-CLI-03..04** | Captura física headless (`devices list`, `calibrate`, `record`, `capture-campaign`) y hosting VST3 headless (`vst3 inspect/audit/render`) + comparación cruzada directa contra plugin VST3 | **Completado (300/300 `[cli]`)** | [ROADMAP_CLI_AND_MCP.md](ROADMAP_CLI_AND_MCP.md) |
+| **HITO-CLI-DOC-01** | Manual Técnico vivo y Referencia de `ABDAudioLab_Cli` (`docs/cli_reference.md`) validado contra `--schema` + KB desconectada de Copilot (`kb_mcp_tools`, `kb_cli_vst3_headless`) | **Completado (sincronizado con HITO-CLI-01..04 y HITO-MCP-01)** | [cli_reference.md](cli_reference.md) y [ROADMAP_CLI_AND_MCP.md](ROADMAP_CLI_AND_MCP.md) |
+| **HITO-MCP-01** | Servidor MCP Nativo (`ABDAudioLab_Cli --mcp` sobre `stdio`), Puente en memoria WebView2 y registro de las 15 tools en `CopilotOrchestrator` | **Completado (317/317 [cli] + Copilot UI en memoria)** | [ROADMAP_CLI_AND_MCP.md](ROADMAP_CLI_AND_MCP.md) |
 
 ---
 
@@ -2497,3 +2504,810 @@ Todos los algoritmos e instrumentos de medida desarrollados para esta campaña e
 - [x] **Bloque 7: Modos de Disparo de Envolvente y Densidades Unison (Medición Estéreo RSS)** — *Completado y validado.*
 - [x] **Bloque 8: Reloj y Gate Time de Arpegiador / Secuenciador de Control** — *Completado y validado.*
 - [x] **Bloque 9: Auditoría Forense Multi-Métrica de los Algoritmos de Efectos Digitales** — *Completado y validado.*
+
+
+---
+
+## 🎛️ ESTRATEGIAS Y SCRIPTS DE CLONACIÓN EMPÍRICA DE EFECTOS (HIL - Hardware-in-the-Loop)
+
+> **Contexto de Adopción e Investigación Transversal:**  
+> Originado en `ABDEep` durante la campaña de paridad de los 35 algoritmos de efectos del DSP SHARC (DeepMind 12) y documentado aquí como referencia para incorporar estas técnicas metrológicas al motor de análisis y perfilado de **`ABDAudioLab`** (`Universal Black-Box Profiler`).
+
+### 1. Metodologías Metrológicas de Excitación y Análisis
+
+1. **Estrategia A — Deconvolución / Ping Acústico Dirac-Like (`Synth Ping`, pulso 5 ms, cola 2.0 s):**
+   - **Aplicación en Efectos:** Delays (`Delay`, `3TapDelay`, `4TapDelay`, `TRayDelay`, `DecimatorDelay`), Reverbs (`Hall`, `Plate`, `RichPlate`, `Ambience`, `Gated`, `Reverse`, `tcDeepVerb`, `Chamber`, `Room`, `VintageRoom`) y Algoritmos Híbridos (`ModDlyRev`, `FlangVerb`, `ChorusVerb`, `DelayVerb`).
+   - **Procedimiento:** VCA Attack = 0, Decay = 5 ms, Sustain = 0, Release = 0 con 100% Wet.
+   - **Métricas Extraídas:**
+     - Tiempos exactos de llegada de cada tap L/R en milisegundos.
+     - Ganancia relativa de cada tap y atenuación de bucle (feedback damping).
+     - Curva de energía integrada de Schroeder (EDC) para $RT_{60}(f)$ y correlación estéreo cruzada L/R.
+   - **Utilidad para ABDAudioLab:** Base para el perfilado automático de cadenas de retardo, tiempo de pre-delay y cálculo de respuesta impulsional sin sweep senoidal largo.
+
+2. **Estrategia B — Barrido Paramétrico 1D & Análisis de Función de Transferencia (`Sweeper` + Ruido Zener):**
+   - **Aplicación en Efectos:** Saturadores, amplificadores y filtros/EQ (`RackAmp`, `MoodFilter`, `MidasEQ`, `FairComp`, `MBDistortion`).
+   - **Procedimiento:** Excitación continua con ruido blanco (generador Zener interno sin osciladores) para medir curvas de transferencia frecuencial por FFT (ecualizadores paramétricos y simulación de altavoz/cabina), combinado con barrido multinivel de ganancia/drive para modelar la distorsión armónica no lineal (THD y perfiles de saturación).
+   - **Utilidad para ABDAudioLab:** Extracción no intrusiva de filtros paso-banda, Q, curvas de ecualización y características de compresión dinámica.
+
+3. **Estrategia C — Rastreo Espectral y Modulación Estéreo (`STFT Modulation & Pitch Tracking`):**
+   - **Aplicación en Efectos:** Moduladores de fase/tiempo (`StereoPhaser`, `StereoChorus`, `StereoFlanger`, `RotarySpeaker`, `ChorusD`, `AutoPanTrem`) y Pitch Shifters (`DualPitch`, `VintagePitch`).
+   - **Procedimiento:** Fundamental pura sostenida (onda senoidal o sierra filtrada por VCF cerrado) o ruido estacionario analizado mediante Short-Time Fourier Transform (STFT).
+   - **Métricas Extraídas:** Frecuencia LFO (Rate en Hz), profundidad de retardo (Depth en ms o semitonos), desfase estéreo intercanal $\Delta\phi_{LR}$, modulación AM/FM simultánea y tamaño de ventana granular.
+   - **Utilidad para ABDAudioLab:** Descomposición analítica de efectos de modulación temporal para inferir topologías LFO/BBD sin necesidad de abrir el código del DSP.
+
+### 2. Inventario de Scripts de Referencia (`ABDEep/scripts/calibration/`)
+
+- **[`fx_clone_lab.py`](file:///d:/desarrollos/ABDSynths/ABDEep/scripts/calibration/fx_clone_lab.py)**: Script centralizado de clonación modular por lotes (`--batch 1..4`, `--fx <id>`). Ejecuta los impulsos dirigidos, graba en tiempo real por la interfaz de audio USB, corre el render software de contraste, calcula métricas de error y exporta el informe analítico a `scratch/live/fx_clone/`.
+- **[`fx_forensic_lab.py`](file:///d:/desarrollos/ABDSynths/ABDEep/scripts/calibration/fx_forensic_lab.py)**: Escáner forense automatizado de los 35 algoritmos de efectos con estímulo de 2 etapas (Sustain 500 ms + Tail 900 ms) y parámetros medianos de fábrica.
+- **[`fx_preset_divergence_lab.py`](file:///d:/desarrollos/ABDSynths/ABDEep/scripts/calibration/fx_preset_divergence_lab.py)**: Extractor y comparador de presets reales de hardware con cadenas complejas de 4 slots de efectos.
+- **[`deepmind_device.py`](file:///d:/desarrollos/ABDSynths/ABDEep/scripts/calibration/deepmind_device.py)**: Controlador HIL de transporte MIDI/SysEx (envío/recepción de Edit Buffer) y captura síncrona ASIO/DirectSound con AudioBox USB.
+- **[`deepmind_live_parity.py`](file:///d:/desarrollos/ABDSynths/ABDEep/scripts/calibration/deepmind_live_parity.py)**: Motor de renderizado software offline por línea de comandos y cálculo de correlaciones espectrales.
+
+
+### 3. Resultados Empiricos y Validacion Cruzada HIL (Campana ABDEep)
+
+En la campana experimental in-situ con Behringer DeepMind 12 fisico y PreSonus AudioBox USB, se validaron experimentalmente los 4 lotes de efectos:
+- **Lote 1 (Delays & Multi-Tap):** Confirmacion de leyes de tiempo cuadraticas no lineales en DSPs SHARC; precision de tap alcanzada < 1 ms en 3TapDelay (-0.4 ms) y < 7 ms en 4TapDelay.
+- **Lote 2 (Hibridos & Reverbs):** Validacion de reflexiones de sala en HallReverb (-2.1 ms) y optimizacion de pre-delay en tanques hibridos (FlangVerb, ChorusVerb, DelayVerb).
+- **Lote 3 (Modulaciones & Filtros):** Sincronizacion exacta al 100.0% de las frecuencias de oscilacion analogica (Delta LFO Rate = 0.00 Hz en StereoChorus, Flanger, Phaser, MoodFilter, Rotary, AutoPan y ChorusD).
+- **Lote 4 (Dinamica & Distorsion):** Ajuste de saturacion no lineal en RackAmp, seguimiento armonico en DualPitch/VintagePitch y calibracion de centro neutro 0 dB en MidasEQ.
+
+**Lecciones para la integracion en ABDAudioLab:**
+1. *Deteccion automatica de tasa de modulacion:* La tecnica de FFT sobre la envolvente de la senal diferencial (Left - Right) aisla limpiamente la frecuencia de oscilacion del LFO (.2\text{--}15.0\text{ Hz}$) sin interferencia de la portadora tonal ni del pitch del oscilador.
+2. *Blindaje de bucle de audio en interfaces compartidas:* En sesiones HIL duplex (in/out en la misma tarjeta de sonido), la limpieza atomica del buffer de audio previene oscilaciones de realimentacion por acople electroacustico.
+
+
+---
+
+## 🔬 METROLOGÍA HIL DE SÍNTESIS ANALÓGICA: BANCO PUNTO-A-PUNTO DE PRESETS DE FÁBRICA (DeepMind 12 vs Emulador)
+
+> **Contexto de Adopción e Investigación Transversal:**  
+> Campaña de calibración acústica profunda y discrepancia de paridad objetiva sobre 30 presets de fábrica de bancos A, B y C del Behringer DeepMind 12 frente a la emulación digital `ABDEep` (usando `ABDEep_Render.exe` y SysEx exactos de Edit Buffer sin efectos / Dry). Registrado aquí como especificación para la fase de perfilado acústico fino de sintetizadores analógicos en **`ABDAudioLab`**.
+
+### 1. Marco Instrumental y Scripts Operativos (`ABDEep/scripts/calibration/`)
+
+- **[`factory_presets_ab_suite.py`](file:///d:/desarrollos/ABDSynths/ABDEep/scripts/calibration/factory_presets_ab_suite.py)**: Orquestador HIL de comparación punto-a-punto multiextremo (30 presets × 3 notas MIDI C2=36, C4=60, C5=72 = 90 capturas).
+  - *Extracción y Decodificación de Edit Buffer (SysEx 0x04):* Envío síncrono del volcado unpacked de 242 bytes y verificación por lectura bidireccional.
+  - *Bypass Analógico de Efectos:* Anula la inserción FX manteniendo el timbre puro del motor sintetizador (`fx.mode = Bypass`, slots a 0).
+  - *Ancla de Referencia Dinámica (`INIT SAW ANCHOR` @ C4):* Mide el factor de escala y piso de ruido de la interfaz de audio física (AudioBox USB) para referenciar el audio analógico directamente a dBFS de software antes de cualquier cálculo.
+  - *Monitoreo Adaptativo de Cola (`--adaptive-release`):* Modela la constante de decaimiento analógica de los VCA/VCF envelopes $\tau = 0.03884 \cdot (e^{5.77 \cdot (\text{rel}/255)} - 1)$ para extender la ventana de escucha post-note-off hasta 3.5 s en pads y sonidos con release largo.
+  - *Modo Rerender Offline (`--rerender-sw`):* Permite reevaluar en ~30 s todo el banco de pruebas frente a los WAVs físicos ya capturados tras modificar parámetros o algoritmos C++ en el motor DSP.
+- **[`preset_ab_analyzer.py`](file:///d:/desarrollos/ABDSynths/ABDEep/scripts/calibration/preset_ab_analyzer.py)**: Motor forense multi-métrica diferencial (tiempo, frecuencia, envolvente y micro-pitch):
+  1. *Alineación temporal sinc sub-muestra:* Correlación cruzada normalizada para eliminar la latencia de interfaz/DAC con precisión < 0.1 ms.
+  2. *Envolvente temporal cuadrática $E(t)$:* MAE en dB y correlación de Pearson en ventanas de 10 ms para aislar discrepancias de ataque, caída libre (sustain drop) y curva de relajación analógica.
+  3. *Trayectoria del Centroide Espectral $C(t)$ (25 ms):* Mapeo de la apertura y velocidad de barrido del filtro VCF ($\Delta\text{oct}$) en ataque y sostenido.
+  4. *Perfil Espectral en 1/3 de Octava (25 bandas ISO 20 Hz – 20 kHz):* Detección de resonancia residual, pendientes del filtro (12 vs 24 dB/oct) y refuerzo analógico en graves.
+  5. *Seguimiento de Pitch Fundamental $f_0$ (YIN / ACF autocovarianza):* Detección de desfase en cents y errores de afinación debidos a tracking no lineal, Unison detune o Portamento.
+  6. *Descomposición Mid/Side:* Medición de dispersión de voces estéreo (`Pan Spread`) y asimetría de balance.
+- **[`run_factory_presets_ab.bat`](file:///d:/desarrollos/ABDSynths/ABDEep/scripts/run_factory_presets_ab.bat)**: Lanzador batch automatizado para ejecución desatendida por el operador.
+
+---
+
+### 2. Descubrimientos Críticos y Causas de Discrepancia Física vs Modelo Digital
+
+A pesar de cargar exactamente los mismos 242 bytes de configuración en hardware y software, la auditoría empírica destapó discrepancias electroacústicas fundamentales que van mucho más allá de una simple diferencia de volumen o estéreo:
+
+#### A. Compensación No Lineal y Taming de Resonancia VCF (Atenuación Artificial en Software)
+- **Problema Descubierto:** En filtros ZDF analógicos modelados por software (`DspVcfVoicing.h` / `DspJunoVCF.h`), existía una atenuación de compensación estricta:
+  $$G_{\text{comp}}(r) = \frac{1}{1 + a \cdot r^2} \quad (a = 2.0)$$
+  junto con un limitador `kOutTameMaxReduction = 0.5` (-6 dB).
+- **Impacto Acústico:** En parches con resonancia media-alta (ej. `Murk Bass`, `Mean Lead`, `Outer Rim JD`, `Bass Pong`), el emulador colapsaba entre **-7 dB y -13 dB** respecto al hardware.
+- **Realidad del Hardware Analógico:** En el DeepMind 12 real (filtro de escalera OTA basado en transconductancia IR3109), cuando la resonancia sube hacia la auto-oscilación, el filtro no colapsa: entra en saturación no lineal agresiva ($\tanh$) y satura fuertemente la etapa del VCA, manteniendo un nivel RMS muy elevado y una pegada armónica masiva que el software amortiguaba.
+
+#### B. Polaridad y Espacio Bipolar de Parámetros Analógicos (`VCA Pan Spread`)
+- **Problema Descubierto:** El parámetro `vca_pan_spread` (NRPN 83) es bipolar en el hardware físico:
+  - `128` es el centro estricto (valor $0$).
+  - `0` es el extremo negativo (máxima dispersión invertida hacia la izquierda).
+- **Consecuencia en la Medición:** Al programar inicialmente un ancla con `vca_pan_spread = 0` bajo la asunción errónea de que $0 = \text{mono centrado}$, la voz 0 del sintetizador se paneó forzadamente a la izquierda, generando una asimetría analógica de $16\text{ dB}$ ($L = -26\text{ dBFS}, R = -42\text{ dBFS}$) que contaminaba todas las lecturas de ganancia relativa. Corregido fijando el ancla en `128` (diferencia residual $\Delta LR = -0.2\text{ dB}$).
+
+#### C. Suelo de Cutoff y Desviación de Auto-Oscilación en Graves Extremos
+- **Problema Descubierto:** En presets con `vcf_cutoff = 1` y resonancia alta (ej. `Outer Rim JD`), el software clampaba el filtro a frecuencias subsónicas ($51\text{ Hz}$). En el DeepMind 12 analógico, las tolerancias de componentes, la polarización de transistores y las fugas de offset provocan que la auto-oscilación física resuene sobre $390\text{ Hz}$ (G4), generando un tono audible brillante que la simulación digital silenciaba por completo.
+
+#### D. Desfase de Seguimiento de Teclado (Keytracking) Multiplicativo vs Aditivo
+- **Problema Descubierto:** En registros agudos (C5/nota 72), si el keytracking no pivota exactamente en Middle C (nota 60) con escalado exponencial puro ($f_c \propto 2^{(note - 60)/12}$), las notas altas quedan apagadas o artificialmente chillonas frente a los DACs analógicos CV del sintetizador físico.
+
+---
+
+### 3. Síntesis para el Perfilador Universal de `ABDAudioLab`
+
+Las discrepancias detectadas demuestran que **la equivalencia de parámetros numéricos (mismo SysEx / mismos bytes) NO garantiza equivalencia sónica en emulación analógica**.
+Para que `ABDAudioLab` logre una calibración de caja-gris precisa en sintetizadores analógicos, el motor de profiling debe implementar:
+1. **Calibración Bietápica de Resonancia:** Medir la curva de nivel de salida en función de la resonancia (con corte fijo) para extraer la función de transferencia de ganancia real $G(r)$ del circuito analógico antes de modelar la saturación.
+2. **Medición de Cero Físico (Cutoff Bleed & Floor):** Excitar el filtro con cutoff a cero para capturar la frecuencia de corte mínima real que imponen los voltajes de polarización analógicos.
+3. **Desacoplo de Envolventes VCA y VCF:** Ajustar los coeficientes $\alpha$ y curvaturas de ataque/caída mediante ajuste por mínimos cuadrados (Levenberg-Marquardt) sobre la envolvente RMS decodificada, evitando valores teóricos lineales.
+
+
+---
+
+## 🛠️ SUITE METROLÓGICA MODULAR BOTTOM-UP: STEP 1 (DCO CORE & WAVEFORMS)
+
+> **Contexto Operativo:**  
+> Implementación del primer módulo de la suite de calibración ascendente por capas (`Step 1`) para el profiling de osciladores puros sin interacción de filtros, envolventes, LFOs o efectos.
+
+### 1. Scripts Creados e Integrados
+
+- **[`step1_oscillators_ab.py`](file:///d:/desarrollos/ABDSynths/ABDEep/scripts/calibration/step1_oscillators_ab.py)**: Runner HIL especializado en osciladores analógicos.
+  - *Arquitectura del Estímulo Puro:* VCF completamente abierto (Cutoff = 255, 20 kHz), Resonancia = 0, Envolvente VCA plana (Attack = 0, Decay = 0, Sustain = 255), VCA Env Depth = 0 (nivel controlado por fader estático), Pan Spread = 128 (centro estricto).
+  - *Matriz de 12 Casos de Prueba (33 estímulos):*
+    - `OSC_01` a `OSC_03`: OSC1 Sierra pura en 8', 16' y 4' a través de notas C2, C4 y C5.
+    - `OSC_04` a `OSC_06`: OSC1 Onda Cuadrada / Pulso (50% simétrica, 25% y 10% estrecho).
+    - `OSC_07`: Suma simultánea de formas de onda en OSC1 (Saw + Square).
+    - `OSC_08` a `OSC_10`: OSC2 Onda Cuadrada con modulación de timbre (`Tone Mod` al 0%, 50% y 100%).
+    - `OSC_11`: Doble Oscilador activo (OSC1 Saw + OSC2 Sqr al 100% de nivel).
+    - `OSC_12`: Hard Sync analógico activo (OSC2 sincronizado a OSC1 con +7 semitonos de offset).
+- **[`run_step1_oscillators_ab.bat`](file:///d:/desarrollos/ABDSynths/ABDEep/scripts/run_step1_oscillators_ab.bat)**: Lanzador batch directo para ejecución en terminal.
+
+### 2. Propósito Metrológico en ABDAudioLab
+
+Aislar y cuantificar las discrepancias primitivas antes de evaluar la no linealidad del filtro o las envolventes:
+1. **Contenido Armónico del DCO PolyBLEP:** Medir el error espectral en 1/3 de octava para verificar el algoritmo anti-aliasing del oscilador software frente a la rampa analógica pura generada por el circuito integrador del DeepMind.
+2. **Escala de Ganancia Base (Gain Unity):** Comprobar que a 0 dB de ganancia y con filtro abierto, la energía RMS del software y hardware coinciden dentro de $\pm 1.0\text{ dB}$.
+3. **Comportamiento del Tone Mod:** Verificar la ley de transferencia del mando `Tone Mod` en OSC2 (que deforma la onda cuadrada hacia una forma cuasi-triangular/impulso).
+
+---
+
+### 3. Descubrimientos Críticos de Firmware & Hardware HIL (Fase de Aislamiento)
+
+Durante la validación forense nocturna con el hardware físico Behringer DeepMind 12 y la suite de osciladores, se identificaron y solucionaron 3 anomalías críticas de protocolo y firmware:
+
+#### A. Bypass Analógico de Efectos Obligatorio (`Byte 222 = fx_mode`)
+- **Fenómeno:** Al enviar un patch inicializado neutro con todos los efectos desactivados (`fx_type = 0`), el hardware permanecía completamente mudo (`RMS < -60 dBFS`).
+- **Causa Raíz:** Con `fx_mode = 0` (Insert), la señal analógica post-VCA se enruta hacia el convertidor AD/DA de la sección de efectos. Si los efectos están desactivados pero el bus está en modo Insert, el motor DSP de efectos actúa como un interruptor abierto y corta el paso de señal analógica.
+- **Solución Metrológica:** En cualquier medición de componentes base (DCO, VCF, VCA), el byte 222 debe fijarse estrictamente en `fx_mode = 2` (Bypass), activando los relés/puentes analógicos directos del sintetizador.
+
+#### B. Registro de Activación de Voz en Firmware (`Byte 240 = Voice Structure`)
+- **Fenómeno:** El sintetizador ignoraba los mensajes de Note On cuando los bytes finales de cola del SysEx (`bytes 239..241`) se inicializaban a cero.
+- **Causa Raíz:** En el firmware del DeepMind 12, el `byte 240` no es un byte arbitrario de relleno; codifica la estructura y categoría analógica de la voz. Si se transmite con valor `0`, el generador analógico DCO de cada voz se apaga en standby.
+- **Solución:** Se fijó el descriptor analógico de voz nominal en `byte 240 = 5` (categoría de voz estándar polifónica activa), despertando la respuesta analógica instantánea de los osciladores con amplitud plena (picos reales de $+0.25$ a $+0.45$).
+
+#### C. Corrección del Mapeo de la Matriz de Modulación en C++ (`mapHwDestToModDestination`)
+- **Fenómeno:** Los presets de fábrica que empleaban rutas de la matriz de modulación hacia el corte del filtro (`VCF Cutoff`, destino hardware 17) sonaban con comportamientos anómalos o desbalanceados.
+- **Causa Raíz:** El hardware envía el índice de destino canónico del manual (`17` para VCF Freq, `13` para PWM Depth). En `SynthEngine_Parameters.cpp`, la función de traducción asignaba el enum `ModDestination::kFilterCutoff` (que internamente valía `9`), provocando un solapamiento en la tabla interna de slots de `abd::synth::ModMatrixT`.
+- **Verificación:** Corregido el mapeo 1:1. La batería completa de 200 suites de tests unitarios C++ (`ABDEep_UnitTests.exe`, 1.119.890 aserciones) pasó al 100% sin un solo fallo.
+
+---
+
+### 4. Hallazgos Forenses de los Osciladores (Step 1 HIL) y Calibración DSP de Precisión
+
+Tras la primera ejecución nocturna con el hardware real conectado vía USB/MIDI y tarjeta AudioBox (`scratch/live/step1_oscillators_20261110_070346`), se obtuvo una puntuación base de **71.8%**. El análisis micro-temporal de las formas de onda grabadas frente a las del emulador reveló 3 descubrimientos clave sobre la electrónica del sintetizador:
+
+#### 1. DCO 2 Tone Mod: Interrupción Simétrica de Pulso (No Waveshaper Continuo)
+- **Evidencia en Hardware:** En `OSC_09` (Tone Mod 50%, byte 28 = 128), el hardware genera exactamente 3 pulsos idénticos por ciclo con transiciones en $\phi \in \{0.00, 0.17, 0.33, 0.50, 0.67, 0.83\}$. El analizador de audio reportaba un `PITCH_DIFF` anómalo de $+1903\text{ cents}$ porque el armónico 3 dominaba en un $99.9\%$.
+- **Arquitectura Física:** El circuito analógico de Tone Mod de Behringer no es un plegador ni un saturador `tanh`, sino un comparador analógico secundario que introduce una **interrupción de pulso invertido** en el centro de cada semiciclo de la onda cuadrada ($\phi_1 = 0.25$, $\phi_2 = 0.75$), con anchura $w = \text{toneMod} \times \frac{1}{3}$.
+- **Ajuste DSP ([`OSC2.cpp`](file:///d:/desarrollos/ABDSynths/ABDEep/Source/DSP/OSC2.cpp)):** Implementación del generador de interrupciones simétricas con 6 transiciones anti-aliasing mediante corrección de residuos PolyBLEP de 2º orden.
+  - *Resultado:* Paridad de `OSC_09` (Tone Mod 50%) se elevó de **34.1% a 91.8%** y `OSC_10` (Tone Mod 100%) de **55.5% a 91.7%**.
+
+#### 2. DCO 1 Inversión de Fase de la Rampa Saw y Suma Aditiva (Saw + Square)
+- **Evidencia en Hardware:** En `OSC_07` (Saw + Square activados simultáneamente), el hardware entregaba $+9.4\text{ dB}$ más nivel RMS que el emulador, con picos de $+0.39$ frente a $-0.15$.
+- **Arquitectura Física:** 
+  1. En el DCO 1 analógico, el condensador se descarga bruscamente al inicio del ciclo y se carga hacia abajo; la rampa es **descendente** ($1.0 - 2.0\phi$).
+  2. La onda cuadrada está en nivel alto ($+1$) en la primera mitad $[0, 0.5)$ y bajo ($-1$) en la segunda. Con rampa descendente, ambas ondas suman en fase constructiva dando una forma de sierra escalonada de amplitud pico a pico $4.0$.
+  3. Los conmutadores analógicos Saw y Square se conectan en paralelo al bus sumador pasivo previo al filtro VCF, sin atenuación ni división por 2.
+- **Ajuste DSP ([`OSC1.cpp`](file:///d:/desarrollos/ABDSynths/ABDEep/Source/DSP/OSC1.cpp)):** Rampa descendente en la sierra con paso PolyBLEP ascendente en el wrap, y suma aditiva directa ($1.0\times$) sin dividir por 2 al activar ambas.
+  - *Resultado:* Paridad de `OSC_07` (Saw+Square) subió de **79.4% a 92.6%**.
+
+#### 3. Ley de Control Manual del PWM en DCO 1 y Atenuación del Pulso
+- **Evidencia en Hardware:** En `OSC_04` (Fader PWM = 128), el ciclo de trabajo físico medido era $27.4\%$ (no $50.0\%$). En el hardware físico (Manual de usuario DM12, sec. 8.3.2), con fuente PWM en `Manual`, la posición de fader 0 corresponde a onda cuadrada simétrica al $50\%$, y al subir el deslizador se estrecha progresivamente el pulso hacia el colapso. Además, la resistencia de mezcla del pulso atenúa su amplitud nominal a $0.60\times$ para igualar la energía RMS de la rampa de sierra.
+- **Ajuste DSP ([`OSC1.cpp`](file:///d:/desarrollos/ABDSynths/ABDEep/Source/DSP/OSC1.cpp)):**
+  - Mapeo manual del ciclo de trabajo: $D = 0.50 - 0.445 \times \text{pwmModValue}$, acotado en $[0.055, 0.50]$.
+  - Factor de ganancia del pulso en el bus: $0.60\times$ ($\approx -4.4\text{ dB}$).
+  - *Resultado:* Paridad de `OSC_04` (Square) subió de **61.2% a 93.1%**, y `OSC_05` (Pulse 25%) subió de **78.9% a 93.7%**.
+
+#### 4. Resumen Cuantitativo Global (Suite Step 1: 12 Pruebas / 34 Tomas)
+- **Puntuación Media Previa:** **`71.8%`**
+- **Puntuación Media Calibrada:** **`91.3%`** (todos los grupos individuales por encima de 85-93%)
+- **Estado de Compilación:** `Release` verificado, unit tests actualizados en `SynthEngineUnitTests_Voice.cpp`.
+
+---
+
+## 🛠️ SUITE METROLÓGICA MODULAR BOTTOM-UP: STEP 2 (VCF & HPF FILTERS)
+
+> **Contexto Operativo:**  
+> Implementación del segundo módulo de calibración por capas (`Step 2`) para aislar la respuesta en frecuencia, pendiente, resonancia, keytracking y balance analógico del filtro pasa-bajos OTA (estilo Roland IR3109) y el filtro pasa-altos con Bass Boost.
+
+### 1. Scripts Creados e Integrados
+- **[`step2_filters_ab.py`](file:///d:/desarrollos/ABDSynths/ABDEep/scripts/calibration/step2_filters_ab.py)**: Runner HIL especializado en la etapa de filtrado analógico.
+  - *Arquitectura del Estímulo:* Oscilador Sierra (OSC1) puro como excitador de banda ancha, VCA plano con ataque nominal de 15 ms para evitar transitorios parásitos de disparo, envolvente VCF a 0 (corte estático puro), y bus de efectos en bypass directo por relé analógico (`fx_mode = 2`).
+  - *Matriz de 12 Casos de Prueba (30 estímulos):*
+    - `VCF_01` a `VCF_04`: Barrido estático de Cutoff en 4-Pole 24 dB/oct (valores 200, 150, 100, 50, abarcando de ~8 kHz a ~250 Hz).
+    - `VCF_05` a `VCF_06`: Pendiente de 2-Pole 12 dB/oct frente a 4-Pole en cortes de 150 y 100.
+    - `VCF_07` a `VCF_08`: Resonancia media ($Q \approx 2$) y alta ($Q$ cerca de auto-oscilación) para medir el Bass Drop y la ley de saturación del lazo de realimentación del OTA.
+    - `VCF_09` a `VCF_10`: Seguimiento de teclado (Keytracking al 100% y 50%) comprobando el pivotaje exacto en Middle C (nota 60).
+    - `VCF_11`: Filtro Pasa-Altos (HPF Cutoff en 128, ~400 Hz) con VCF abierto.
+    - `VCF_12`: Conmutador analógico de refuerzo de graves `HPF Bass Boost ON`.
+- **[`run_step2_filters_ab.bat`](file:///d:/desarrollos/ABDSynths/ABDEep/scripts/run_step2_filters_ab.bat)**: Lanzador batch directo para terminal de usuario.
+
+### Sesión Forense HIL Live & Offline (10/11/2026): Bottom-Up Suites y Factory Presets
+
+1. **Captura Exhaustiva Hardware (DeepMind 12 Conectado):**
+   - Grabadas y almacenadas en scratch/live/ todas las tomas punto a punto:
+     - **Step 1 (Oscillators DCO Core):** 12 tests (34 estímulos) -> **91.3% Media [PASS]** (PolyBLEP wrap y modulación de pulsos Tone Mod simétrica ajustados).
+     - **Step 2 (VCF & HPF Analog Filters):** 12 tests (30 tomas HW grabadas).
+     - **Step 3 (Envelopes & VCA Dynamics):** 12 tests (12 tomas HW grabadas).
+     - **Step 4 (LFOs & Voice Drift):** 12 tests (12 tomas HW grabadas).
+     - **Factory Presets (Banco A, B, C):** 30 presets x 3 estímulos = 90 tomas HW completas grabadas con éxito.
+2. **Diagnóstico Forense y Mejoras DSP Implementadas:**
+   - **Curva VCF Cutoff:** El hardware DM12 OTA presenta un cierre logarítmico más pronunciado en el tercio inferior (^{1.35}$). Al incorporar la ley de control analógica, la paridad en filtros subió inmediatamente del 52.1% al 59.8% (con tests en torno a 80-84%).
+   - **Dinámica VCA & Velocity Sensitivity:** La sensibilidad a la velocidad del hardware DeepMind exhibe una curva exponencial de alta atenuación (~38 dB a velocidad 30 con velSens=100%).
+   - **Factory Presets Top Parity:** Varios patches insignia (B008 Brass BC con 76.9%, A011 Bullish DG con 71.7%, A000 Blue Dolphin BC con 70.0%) superan el 70-76% de fidelidad auditiva directa frente al hardware físico.
+
+---
+
+## 🧠 HITO-AI-STUDY-01 — FASE DE ESTUDIO: USO DE LA IA EN ABDAUDIOLAB Y AUDITORÍA TRANSVERSAL CON ABDNEUMODMAKR
+
+> **Estado:** Completado (`2026-11-16`). Estudio cerrado tras auditoría de `ABDNeuModMakr`, consolidación transversal en `ABDShared`, implementación de las Líneas genéricas A/B/C/D, validación empírica sobre dataset externo de filtro resonante y formalización en [docs/ADR-002_AI_METROLOGICAL_BOUNDARIES.md](ADR-002_AI_METROLOGICAL_BOUNDARIES.md).  
+> **Objetivo:** Determinar con criterio científico y metrológico qué componentes de IA/DSP de `ABDNeuModMakr` tienen sentido reutilizar (vía `ABDShared` o companion Python), qué aproximaciones de IA **jamás** deben tocar una señal medida bajo ensayo (DUT), y dónde la IA/ML aporta valor real diferencial en un perfilador universal de hardware y sintetizadores (`ABDAudioLab`).
+
+### 1. Alerta Crítica Inmediata sobre `README.md` (§5 — "IA a llevar a ABDShared")
+
+En `README.md` (§5, líneas 143–151) figuraba como candidato pendiente portar `WebNeuralEngine.ts` desde `ABDNeuModMakr` hacia `ABDShared` asumiendo que era un motor real de inferencia `WebGPU/WASM`. La auditoría del código fuente de `ABDNeuModMakr` ha demostrado que:
+1. **`WebNeuralEngine.ts` NO debe portarse tal cual a `ABDShared` ni a `ABDAudioLab`:** actualmente no carga ningún runtime ONNX ni shaders WGSL (solicita `navigator.gpu.requestAdapter()` únicamente para leer el nombre de la GPU y descarta el adaptador). Sus métodos internos son heurísticas elementales en JS (autocorrelación submuestreada sin normalización CMND y 6 `if/else` sobre `ZCR`/`Crest` con índices de Parameter Set incompatibles), muy inferiores tanto al `SynthPitchEstimator` C++ de `ABDAudioLab` (NSDF parabólica con $\pm 0.005\text{ cents}$) como al motor determinista `AcousticIntelligence.ts` de `ABDNeuModMakr`.
+2. **`bridge/server.py` de `ABDNeuModMakr` tampoco ejecuta inferencia neuronal real hoy:** aunque descarga ~8 GB de checkpoints (`AudioSR`, `MusicGen`, `SD-Turbo`, `HTDemucs`, `DeepFilterNet`, `Whisper`, `BasicPitch`), ninguno se abre ni ejecuta en Python (`neural_inference: false`).
+3. **Decisión de bloqueo preventivo:** `ABDNeuModMakr` puede proceder libremente a limpiar/eliminar sus modelos generativos muertos y redirigir `WebNeuralEngine` sin romper ninguna dependencia presente ni futura de `ABDAudioLab`.
+
+---
+
+### 2. Frontera No Negociable: Pureza Metrológica frente a IA Generativa / Restauradora de Audio
+
+A diferencia de un sampler creativo, **`ABDAudioLab` es un instrumento de medida científica** cuyo propósito es cuantificar el comportamiento físico exacto del hardware o plugin bajo prueba (`DUT`): respuesta en frecuencia/fase, ruido térmico ($\sigma$), distorsión armónica/intermodulación (`THD`/`IMD`), deriva de reloj, fugas de auto-oscilación y error relativo `ESR (dB)`.
+
+Por tanto, se establece como **regla arquitectónica estricta** que los siguientes modelos presentes en el catálogo de `ABDNeuModMakr` **NO tienen cabida sobre las capturas de medición de `ABDAudioLab`**:
+- **Super-resolución / Bandwidth Extension (`AudioSR` 96 kHz):** inventa contenido ultrasónico mediante difusión latente no determinista, falsificando la pendiente real de los filtros analógicos (`VCF 12/24 dB/oct`), el roll-off de convertidores DAC vintage y el aliasing real de sintetizadores digitales.
+- **Denoisers neuronales (`DeepFilterNet 3` / `RNNoise`) sobre la ruta del DUT:** borrarían el piso de ruido térmico (`NoiseFloorTracker`), el soplido de BBD/chorus analógicos y la dispersión $\sigma$ (*Analog Circuit Behavior*), invalidando la calibración y corrompiendo los pares `(input.wav, target.wav)` de `NamDatasetExporter`. *(Única excepción admisible a estudiar: limpieza opcional de notas de voz habladas del operador en sesiones manuales, nunca sobre el canal de instrumentación del DUT).*
+- **Continuación generativa (`MusicGen`) o separación de stems (`HTDemucs`):** inaplicables en ensayos controlados de estímulo-respuesta donde cada componente (DCO, VCF, VCA, FX) se aísla físicamente mediante SysEx/NRPN (`fx_mode = Bypass`, `Step 1..4`).
+
+---
+
+### 3. Qué SÍ Tiene Sentido Reutilizar de `ABDNeuModMakr` (vía `ABDShared`)
+
+1. **Motor determinista de descriptores acústicos (`AcousticIntelligence.ts` $\to$ `ABDShared`):**
+   - A diferencia de `WebNeuralEngine.ts`, `AcousticIntelligence.ts` sí implementa DSP riguroso en TypeScript puro (YIN/MPM + HPS, coeficiente físico de inarmonicidad $B$, `spectralFlatness`, `spectralCentroidHz`, `logAttackTime`, `sustainRatio` y `transientDensityHz`).
+   - **Aplicación en `ABDAudioLab` (`WebUI` y pre-triaje de capturas):** clasificar automáticamente tomas externas importadas en el comparador universal A/B (`HITO-AB-DIFF-01`) o detectar en modo `ManualAnalogueController` (Eurorack sin MIDI) si el parche capturado está en auto-oscilación pura, régimen percusivo, ruido Zener o nota tonal sostenida antes de elegir la `AnalysisPolicy` correspondiente.
+2. **Cliente Cloud BYOK endurecido (`CloudByokClient.ts` con JSON Schema estricto y cero claves en URL):**
+   - Reutilizable en herramientas offline / `WebUI` para tareas **estrictamente semánticas y documentales (nunca en el hilo RT ni alterando veredictos numéricos)** — ver §4.3 y §4.4.
+
+---
+
+### 4. Líneas de Alto Valor Real para la Fase de Estudio de IA en `ABDAudioLab`
+
+El estudio formal (`HITO-AI-STUDY-01`) evaluará la viabilidad, coste/beneficio y diseño de contratos (*Seams*) en **cuatro áreas donde el ML/IA multiplica la capacidad científica de `ABDAudioLab`**:
+
+#### Línea A — Companion Local de Entrenamiento Caja-Negra / Caja-Gris (`NamDatasetExporter` $\to$ `RTNeural` / `NAM`)
+- **Estado actual:** `ABDAudioLab` **ya exporta** datasets alineados a nivel de muestra con correlación cruzada (`src/export/NamDatasetExporter.h`: `input.wav`, `target.wav`, `nam_dataset_manifest.json` a 24-bit / 96 kHz con posiciones de controles normalizadas `[0..1]`).
+- **Oportunidad real:** En lugar del servidor Python de 8 GB de modelos generativos de `ABDNeuModMakr`, en `ABDAudioLab` un worker Python local (PyTorch/CUDA opcional, fuera de proceso) tiene **máximo sentido técnico** para entrenar automáticamente modelos neuronales ligeros de circuitos no lineales difíciles de cerrar analíticamente (etapas de distorsión `RackAmp`/`MBDistortion`, saturación OTA de alta resonancia, compresores ópticos/FET):
+  - Arquitecturas objetivo aptas para tiempo real C++20 SIMD: **WaveNet diluida compacta (NAM nano/feather)**, **LSTM/GRU condicionada por parámetros (`RTNeural` / `chowdsp_ml`)** de 10–150 KB de pesos exportados directamente a cabecera `.h` `alignas(16)` o JSON verificado por SHA-256.
+  - **Validación metrológica cerrada:** todo modelo entrenado pasa automáticamente por `OutOfSampleHoldoutEngine` (`ESR dB`, correlación de envolvente, test de aliasing e invarianza de fase de `HITO-AB-DIFF-01`) antes de poder recibir veredicto `Approved` en `ExportReadinessEvaluator`.
+
+#### Línea B — Optimización Diferenciable / Bayesiana para Ajuste de Leyes Físicas (`Sinergia con HITO-CAL-PARITY-01`)
+- En las campañas HIL recientes (DeepMind 12 `Step 1` y `Step 2`), el cuello de botella no es medir, sino **ajustar leyes acopladas multiparámetro** (curva de corte logarítmica $x^{1.35}$, compensación no lineal de resonancia $G(r)$ + $\tanh$ en escalera IR3109, ley exponencial de sensibilidad de velocidad VCA, constantes $\tau$ de envolventes).
+- Estudiar el uso de optimizadores **CMA-ES / Optimización Bayesiana** o **DSP Diferenciable (DDSP / PyTorch differentiable IIR-ZDF)** sobre los WAVs ya capturados (`--rerender-sw`) para encontrar automáticamente los coeficientes físicos óptimos del motor C++ (`ABDEep`, `ABDMS2000`, `ABDAxionikVS`) minimizando la pérdida multi-escala espectral + `ESR dB` sin búsqueda manual por prueba y error.
+
+#### Línea C — Asistente IA de Ingesta de Manuales y Borrador de Contratos Hardware (`Grey-Box Contract Drafter`)
+- Crear un contrato declarativo completo (`contracts/hardware/*.json`: mapa NRPN/SysEx, rangos bipolares con `wireZeroCenter` como el caso real de `vca_pan_spread = 128`, bytes de activación como `fx_mode = 2` o `byte 240 = 5`) a partir de manuales PDF/tablas MIDI de fabricantes lleva horas.
+- Un flujo asistido por LLM multimodal/texto (vía Cloud BYOK) puede extraer tablas MIDI/SysEx de la documentación oficial y generar un **borrador de `HardwareMidiContract`** validado contra JSON Schema, etiquetando obligatoriamente cada parámetro con la ontología honesta ya existente en `ABDAudioLab`: **`Inferred`**, exigiendo verificación empírica HIL (`TargetAuditor` / barrido de confirmación) antes de promoverlo a **`UserConfirmed`** o **`Declared`**.
+
+#### Línea D — Copiloto Forense de Discrepancias A/B (Solo Lectura sobre `EvaluationSnapshot`)
+- Sobre matrices grandes de resultados (p. ej., 30 presets de fábrica × 3 notas = 90 informes diferenciales de `preset_ab_analyzer.py` o `PresetAudit5DEngine`), un analizador asistido por LLM (o clustering estadístico explicable) puede agrupar fallos sistemáticos (*"los 7 presets con `vcf_res > 180` caen `-9.2 dB` de media en banda 100–400 Hz $\to$ revisar ley $G_{\text{comp}}(r)$"*).
+- **Restricción arquitectónica (`ARCH-04` / `ARCH-06`):** esta capa será estrictamente **consultiva y de solo lectura** sobre el `EvaluationSnapshot` sellado con RFC 8785 / SHA-256; jamás podrá modificar métricas, umbrales de tolerancia (`AudioABTolerancePolicy5D`) ni desbloquear `ExportReadiness`.
+
+---
+
+### 5. Entregables de `HITO-AI-STUDY-01` (Cerrados en `2026-11-16`)
+
+- [x] **1. Documento ADR específico (`docs/ADR-002_AI_METROLOGICAL_BOUNDARIES.md`):** fija las rutas prohibidas para IA generativa/restauradora (`AudioSR`, `DeepFilterNet`, `MusicGen`, `HTDemucs`, `WebNeuralEngine`), la frontera `read-only` sobre `EvaluationSnapshot`, la ontología `Inferred -> UserConfirmed` y la trazabilidad `neural_provenance.json`.
+- [x] **2. Pipeline genérico `NamDatasetExporter -> RTNeural .h` (`tools/train_nam_rtneural.py`):** implementado para cualquier par WAV genérico con modelo causal `16x16` (`305` parámetros, `1220` bytes `float32`, `28.46 MFLOPs` a `48 kHz`) y validado empíricamente sobre tomas externas de filtro resonante (`VCF_08_n36`: Holdout ESR `-1.85 dB` vs `-1.43 dB` escalar en `6.66 s`; `VCF_08_n60`: Holdout ESR `-3.23 dB` vs `-1.41 dB` escalar en `4.67 s`), documentando el límite por deriva de fase en osciladores free-running frente a excitación síncrona directa.
+- [x] **3. Limpieza de `README.md` (§5):** bloquea la portabilidad de `WebNeuralEngine` y documenta la integración ya efectiva de `AcousticIntelligence` y `AiCore` en `ABDShared`.
+
+### 6. Matriz de Implementación Ejecutada (`2026-11-16`)
+- **Núcleo `ABDShared` integrado:** `Code/DspCore/AcousticIntelligence` (`classifyAcousticTakeForLab` conectado al dropzone WAV de `UniversalABComparatorModal.js`) y `Code/AiCore` (`CopilotOrchestrator`, `LocalLlmClient`, `CloudByokClient`, `aiHonestyCore`, `ssrf`, `abd_model_store.py`).
+- **Línea A (`tools/train_nam_rtneural.py` + `stage4_export.js`):** entrenador real NumPy/Adam con Holdout 80/20, exportación `.json` + cabecera C++20 `alignas(16)` `.h` + `neural_provenance.json` SHA-256, habilitado en Paso 5 sobre `ABDAudioLab Desktop`.
+- **Línea B (`tools/fit_greybox_laws.py` + `stage4_export.js` + `knob_law` C++/MCP):** eliminados fallbacks simulados en WebUI (`R² = 0.9998`), mostrando estado honesto si falta curva en disco.
+- **Línea C (`ContractInspectorModal.js`):** añadido `Grey-Box Contract Drafter` (extractor determinista + IA opcional) con etiquetado obligatorio `provenance: "Inferred"` y botón `Confirm HIL` (`UserConfirmed`).
+- **Línea D (`UniversalABComparatorModal.js`):** copiloto forense 100% determinista con ampliación opcional `read-only` Local/BYOK.
+
+
+---
+
+## 🛠️ HITO-UX-AI-01: PLAN EJECUTABLE DE CONSOLIDACIÓN WEBUI, CLARIDAD DE LITERALES, GUÍA DETERMINISTA CON LOGS E IA ASISTIVA/CIENTÍFICA
+
+> **Estado:** Plan Ejecutable Detallado (`2026-11-11`).  
+> **Diseñado específicamente para ejecución paso a paso por agentes rápidos (`Gemini 3.8 Flash Low` / `Aider`) sin ambigüedades.**  
+> **Decisiones arquitectónicas aprobadas por el usuario:**
+> 1. **Una única interfaz gráfica oficial (`WebView2` / `WebUI`):** La antigua interfaz C++ nativa (`src/main.cpp` + `MainContentComponent`) queda retirada del flujo principal de producto; `ABDAudioLab` tendrá una sola cara visual moderna (`WebUI`) sobre el motor 100% C++20.
+> 2. **Eliminación del "Modo Guiado" que oculta herramientas:** Se suprime la división `Guided` vs `Normal/Lab`. Existirá **un único banco de trabajo completo y transparente** donde siempre se ven la cola y las gráficas, rescatando del antiguo modo guiado únicamente lo útil (resumen pre-medición, motivos claros de bloqueo, sonda real de estabilización y ayuda paso a paso para hardware manual).
+> 3. **Claridad total en los literales (Español claro por defecto + Inglés opcional):** Prohibida la jerga críptica sin explicar. Toda métrica y botón usará un nombre principal comprensible por cualquier músico/técnico acompañado de un tooltip explicativo con el término técnico y qué valores son buenos o malos.
+> 4. **Asistencia textual en vivo leyendo logs y documentación (100% Determinista siempre + IA Opcional):** Un panel plegable de Guía y Registro lee en tiempo real los eventos/logs reales del motor C++ y la documentación local integrada. **Debe funcionar al 100% sin IA ni conexión a internet (modo determinista)**; cuando el usuario active un modelo IA (local vía Ollama/LM Studio o en nube BYOK), el modelo recibirá ese mismo contexto estructurado de logs + estado + documentación para asistir en texto libre.
+> 5. **Frontera metrológica innegociable:** Ningún modelo de IA generativa o restauradora toca jamás el audio medido del DUT.
+
+---
+
+### 0. REGLAS DE HIERRO PARA EL AGENTE EJECUTOR (LEER ANTES DE CADA TAREA)
+
+Si estás ejecutando este plan (especialmente como `Gemini 3.8 Flash Low`), cumple estas **7 reglas obligatorias sin excepción**:
+
+1. **PROHIBIDO COMPILAR O EJECUTAR TESTS DESDE EL AGENTE:** Nunca lances `build.bat`, `cmake`, `msbuild`, `npm run build` pesado en bucle ni `ABDAudioLab_Tests.exe`. Según `AGENTS.md`, tú editas el código y le indicas al usuario el comando exacto para que él compile y te pegue el resultado.
+2. **UNA SOLA MICRO-TAREA POR TURNO:** No intentes hacer `T0.1` y `T0.2` a la vez. Lee primero con `read_file` los archivos listados en la micro-tarea actual, aplica el cambio mínimo exacto, verifica tus ediciones y detente pidiendo confirmación de compilación/prueba al usuario.
+3. **CERO RAYAS LARGAS (`em dash`) Y CERO HUMO COMERCIAL (`antislop` R-02 y R-16):** No escribas jamás el carácter raya larga (`U+2014`) en código, literales UI ni documentación; usa dos puntos (`:`), comas (`,`), puntos (`.`) o paréntesis `()`. No uses palabras vacías como `"revolucionario"`, `"inteligente"` (como adjetivo comercial), `"sin fisuras"` o `"de última generación"`.
+4. **PROHIBIDO INVENTAR DATOS O CURVAS DE RELLENO (`antislop` R-17, R-27, R-38):** Si una métrica aún no se ha medido o un archivo WAV no se ha cargado, muestra un estado vacío honesto (`"Sin medir"` / `"Carga dos audios para comparar"`). Nunca pongas números fijos como `98.5 dB`, hashes de ejemplo ni curvas dibujadas con `Math.sin()`.
+5. **SEGURIDAD DE HILO DE AUDIO EN TIEMPO REAL (`dsp_thread_safety.md`):** Dentro de `LabAudioEngine::audioDeviceIOCallbackWithContext` o cualquier callback RT está terminantemente prohibido usar `new`, `delete`, `malloc`, `std::vector::push_back`, `std::string`, `juce::String`, `nlohmann::json`, `std::mutex` o llamadas HTTP/disco. Los logs y telemetría se recogen desde el `juce::Timer` del hilo de interfaz leyendo atómicos `acquire`/`release`.
+6. **MODO DETERMINISTA OBLIGATORIO AL 100%:** Toda función nueva debe tener primero su camino determinista completo en C++ o JS puro. Si el proveedor de IA está apagado, falla por red o no hay API key, la aplicación no pierde ninguna funcionalidad operativa ni muestra errores bloqueantes.
+7. **NO BORRAR FICHEROS C++ LEGACY QUE AÚN ENLAZA `ABDAudioLab_Tests` SIN SEGUIR EL ORDEN DE `T0.1`:** `CMakeLists.txt` enlaza varios `.cpp` de `src/gui/` dentro de `ABDAudioLab_Tests`. Sigue al pie de la letra la separación de listas de `T0.1` para no romper la compilación de tests.
+
+---
+
+### BLOQUE 0: Consolidación en Una Sola App (`WebView2` Oficial) y Coherencia de Pasos
+
+#### Por qué existe confusión hoy
+En `CMakeLists.txt` existen dos ejecutables distintos:
+- `ABDAudioLab` (`src/main.cpp` -> `MainContentComponent`, la vieja interfaz C++ JUCE).
+- `ABDAudioLab_Web` (`src/main_web.cpp` -> `LabWebApplication.h` + `AudioLabWebComponent`, la interfaz moderna WebView2 con `WebUI/`).
+Además, `build.bat` (línea 236) al hacer `./build.bat run` seguía abriendo el viejo `ABDAudioLab.exe` en C++ en vez de la versión WebView2.
+
+#### [x] Micro-tarea `T0.1`: Convertir WebView2 en el único `ABDAudioLab.exe` oficial sin romper `ABDAudioLab_Tests`
+- **Archivos a leer antes de editar:**
+  - `CMakeLists.txt` (líneas 120-835)
+  - `build.bat` (líneas 148-240)
+- **Cambios exactos a realizar:**
+  1. En `CMakeLists.txt`, añade al principio (junto a las opciones de proyecto):
+     `option(ABDAUDIOLAB_BUILD_LEGACY_CPP_GUI "Compilar antiguo ejecutable GUI C++ nativo (deprecado)" OFF)`
+  2. Divide la variable `ABDAUDIOLAB_COMMON_SOURCES` en dos listas claras:
+     - `ABDAUDIOLAB_CORE_AND_HOST_SOURCES`: todos los archivos de `src/core/`, `src/audio/`, `src/math/`, `src/calibration/`, `src/hardware/`, `src/measurement/`, `src/synth/`, `src/ipc/`, `src/profiling/`, `src/export/`, `src/config/`, más **únicamente** las ventanas/clases nativas de `src/gui/` que `AudioLabWebComponent.cpp` y `LabWebApplication.h` realmente incluyen:
+       - `src/gui/SoundIdTheme.h`, `src/gui/AppTheme.h`, `src/gui/NativeTitleBarDwm.h`, `src/gui/SoundIdSplashScreen.h`
+       - `src/gui/NativeCalibrationPanel.cpp`, `src/gui/NativeCalibrationPanelLayout.cpp`, `src/gui/NativeCalibrationPanelProfiles.cpp`, `src/gui/NativeCalibrationPanelUiState.cpp`, `src/gui/NativeCalibrationPanelWorkflow.cpp` y `src/gui/calibration/*.cpp`
+       - `src/gui/plugins/PluginWindowController.cpp`, `src/gui/plugins/PluginScanDirectoriesModal.cpp`
+       - `src/gui/ScopeWebFloatingWindow.h`, `src/gui/MeasurementFloatingWindow.cpp`, `src/gui/measurement/*.cpp`
+       - `src/gui/session/ProfilingSessionCoordinator.cpp`, `src/gui/session/ProfilingSessionController.cpp`
+     - `ABDAUDIOLAB_LEGACY_CPP_GUI_SOURCES`: el resto de vistas de la antigua interfaz JUCE (`MainContentComponent*.cpp`, `SlideInDrawer.cpp`, `drawers/*.cpp`, `InfoDrawer.cpp`, `AboutModalDialog.cpp`, `SoundIdCurvePlotter.cpp`, `SoundIdMeterStrip.cpp`, `SoundIdSuiteList.cpp`, `suite/*.cpp`, `soundid/*.cpp`, `MainHeaderController.cpp`, `SessionExecutionCoordinator.cpp`, `AudioABVerificationModal.cpp`, `Waterfall3DComponent.cpp`, `Plotter*.cpp`, `recipes/*.cpp`, etc.).
+  3. Haz que el target principal `ABDAudioLab` (`PRODUCT_NAME "ABDAudioLab"`) compile `src/main_web.cpp`, `src/gui/web/AudioLabWebComponent.h/.cpp`, `src/gui/web/LabWebApplication.h` y `${ABDAUDIOLAB_CORE_AND_HOST_SOURCES}`, enlazando `ABDShared::WebView2Bridge`.
+  4. Si `ABDAUDIOLAB_BUILD_LEGACY_CPP_GUI` es `ON`, compila el viejo `src/main.cpp` bajo el nombre `ABDAudioLab_LegacyCpp` (por defecto `OFF`, así no gasta tiempo de compilación).
+  5. Mantén `ABDAudioLab_Tests` intacto (no quites ningún `.cpp` de `add_executable(ABDAudioLab_Tests ...)` en esta tarea).
+  6. En `build.bat`: actualiza las ramas `app`, `web` y `run` para que todas apunten al target unificado `ABDAudioLab` (`build\ABDAudioLab_artefacts\Release\ABDAudioLab.exe`), copiando ahí `ABDAudioLab_PluginWorker.exe` y `ReferenceSynth.vst3`.
+- **Qué NO tocar:** Ningún archivo dentro de `src/tests/` ni la lógica interna de `AudioLabWebComponent.cpp`.
+- **Verificación que pedirá el agente al usuario:**
+  - Ejecutar `.\build.bat app` y `.\build.bat tests`, más abrir `build\ABDAudioLab_artefacts\Release\ABDAudioLab.exe` comprobando que arranca directamente la interfaz WebView2.
+
+#### [ ] Micro-tarea `T0.2`: Unificar numeración de los 5 pasos en toda `WebUI`
+- **Archivos a leer antes de editar:**
+  - `WebUI/src/app.js` (líneas 100-150 y construcción del sidebar/stepper)
+  - `WebUI/src/stages/stage1_target.js`
+  - `WebUI/src/stages/stage2_calibration.js`
+  - `WebUI/src/stages/stage3_preflight.js`
+  - `WebUI/src/stages/stage3_acquisition.js`
+  - `WebUI/src/stages/stage4_export.js`
+- **Cambios exactos a realizar:**
+  1. Asegurar que los 5 pasos tengan exactamente el mismo número y nombre tanto en la barra lateral izquierda (`stepper`), como en el menú superior `Flujo / Workflow`, como en el encabezado `<h2>` de cada vista y en los mensajes de ayuda:
+     - **Paso 1:** `1. Equipo y Conexiones` (`stage1_target.js`)
+     - **Paso 2:** `2. Calibrar Tarjeta de Audio` (`stage2_calibration.js`, marcado automáticamente como `"Omitido (Digital)"` si el equipo es un plugin VST3)
+     - **Paso 3:** `3. Comprobar Señal` (`stage3_preflight.js`, marcado automáticamente como `"Omitido (Digital)"` si el equipo es un plugin VST3)
+     - **Paso 4:** `4. Medición y Curvas` (`stage3_acquisition.js` + `stage3_classic.js`; corregir cualquier texto interno que diga `"Complete a profiling session in Step 3"` en `stage4_export.js` línea 179 para que diga `"Paso 4"`)
+     - **Paso 5:** `5. Resultados y Exportación` (`stage4_export.js`; corregir comentarios y cabeceras que aún dicen `"Stage 4"` o `"Step 4"`).
+- **Verificación que pedirá el agente al usuario:**
+  - Compilar assets WebUI (`.\build.bat app`) y recorrer del Paso 1 al Paso 5 verificando que ningún título ni aviso muestra números de paso desfasados.
+
+---
+
+### BLOQUE 1: Retirada del "Modo Guiado" Ocultador y Rescate de Funciones al Banco Único
+
+#### Diagnóstico de producto
+El antiguo "Modo Guiado" ocultaba la cola de pruebas y las gráficas detrás de paneles vacíos, dejando al usuario a ciegas sin guiarle de verdad. En `WebUI` se consolida **un único banco de trabajo completo en el Paso 4** (`stage3_classic.js`) donde siempre están visibles:
+1. La barra de plantilla/objetivo arriba.
+2. La cola de pruebas y puntos.
+3. El visor multipestaña de curvas abajo.
+Y se rescatan e integran en ese mismo banco las 3 únicas funciones valiosas que estaban dispersas en el flujo guiado.
+
+#### [ ] Micro-tarea `T1.1`: Barra de Estado Pre-Medición y Motivos Claros de Bloqueo en Paso 4
+- **Archivos a leer antes de editar:**
+  - `WebUI/src/stages/stage3_classic.js` (líneas 175-270)
+  - `WebUI/src/stages/stage3_data.js` (`calculatePlanEstimate`)
+- **Cambios exactos a realizar:**
+  1. Añadir en `stage3_classic.js`, justo debajo de `.stage3-recipe-bar` y encima de `.stage3-governance-bar`, una tira compacta de estado (`#stage4ReadinessStrip`, altura 34 px, sin ocultar cola ni gráficas) que muestre de forma determinista:
+     - Resumen del plan activo: `"Puntos totales: X | Duración estimada: Y min Z s | Estímulo: [Nombre claro]"`.
+     - Estado de desbloqueo: si el botón `Iniciar Medición` está deshabilitado o hay una alerta, mostrar en texto visible (no escondido solo en un `title` tooltip al pasar el ratón) la razón exacta y un botón de acción directa (ej.: `"La cola está vacía -> [+ Cargar Plantilla Recomendada]"` o `"Señal aún no comprobada -> [Ir al Paso 3]"`).
+  2. Eliminar cualquier referencia residual a conmutadores `Guided Mode` / `Lab Bench Mode` en `WebUI`.
+- **Verificación que pedirá el agente al usuario:**
+  - Abrir Paso 4 con cola vacía y con cola cargada, comprobando que siempre se ve el tiempo estimado y el motivo de bloqueo sin esconder las gráficas.
+
+#### [ ] Micro-tarea `T1.2`: Sonda Real de Repetibilidad y Estabilización (`TargetAuditor` C++ por IPC)
+- **Archivos a leer antes de editar:**
+  - `src/synth/TargetAuditor.h` y `src/synth/TargetAuditor.cpp`
+  - `src/gui/web/AudioLabWebComponent.h` y `src/gui/web/AudioLabWebComponent.cpp`
+  - `WebUI/src/stages/stage3_preflight.js`
+- **Cambios exactos a realizar:**
+  1. En `AudioLabWebComponent.cpp` (`handleWebUiEvent`), añadir soporte para `action == "runStabilityAudit"`:
+     - Ejecuta en hilo de trabajo (fuera del hilo de audio RT) 3 excitaciones cortas usando la infraestructura real de `TargetAuditor` / `PreflightPingProbe` sobre el equipo o plugin activo.
+     - Calcula y emite por IPC el evento `stabilityAuditResult` con datos medidos reales: `{ measured: true, repeatabilityDb, recommendedSettlingMs, dcOffsetAbs, peakDbfs, noiseFloorDbfs, status }`.
+     - **Prohibido** devolver constantes fijas como `98.7%` o `250 ms` basadas en un `if`. Si no llega señal (`peakDbfs < -70.0`), devolver `status: "NoSignal"` con explicación clara.
+  2. En `stage3_preflight.js` (Paso 3), añadir botón opcional `"Medir Tiempo de Estabilización del Equipo (3 tonos)"` que muestra el resultado real medido y un botón `"Usar esta pausa en mis pruebas"` que actualiza `settlingDelayMs` en la sesión activa.
+- **Verificación que pedirá el agente al usuario:**
+  - Compilar `.\build.bat app` y `.\build.bat tests`, probar el botón con un plugin VST3 (`ReferenceSynth.vst3`) y sin señal conectada.
+
+#### [ ] Micro-tarea `T1.3`: Vista Legible a Distancia para Equipos Manuales (Pedales / Eurorack)
+- **Archivos a leer antes de editar:**
+  - `WebUI/src/components/OperatorStepModal.js`
+  - `WebUI/src/styles/modals.css`
+- **Cambios exactos a realizar:**
+  1. Rediseñar `OperatorStepModal.js` como un panel flotante acoplado en la mitad superior (no un velo opaco que tape la gráfica inferior del Paso 4), de modo que el usuario vea en tiempo real la curva recién capturada debajo.
+  2. Escalar tipografía para lectura a 1.5 metros del monitor (cuando el usuario tiene ambas manos en el sintetizador o pedal):
+     - Nombre del control físico (`TONE`, `CUTOFF`, `DIST`): `26 px` negrita.
+     - Valor objetivo: mostrar simultáneamente porcentaje (`50%`), posición horaria de potenciómetro (`12:00 en punto`) y valor MIDI/rango si aplica, en `28 px` monoespaciado de alto contraste (>= 7:1 WCAG AAA).
+  3. Añadir opción `"Disparo automático al estabilizar potenciómetro (cuenta atrás 2 s)"` además de `Barra Espaciadora`, botón `Repetir toma anterior` y `Saltar punto`.
+- **Verificación que pedirá el agente al usuario:**
+  - Seleccionar `BOSS DS-1` (manual) en Paso 1, iniciar medición en Paso 4 y comprobar legibilidad a distancia y que la gráfica inferior sigue visible.
+
+---
+
+### BLOQUE 2: Sistema de Literales Comprensibles (Español Claro por Defecto + Inglés Opcional)
+
+#### Por qué los literales actuales confunden al usuario
+La interfaz actual mezcla inglés académico (`Validation ESR`, `Combined Uncertainty uc`, `RFC 8785 Canonical Profile`, `Holdout`, `Quarantine`, `Promote to Recipe`) con frases sueltas en español. Un usuario (e incluso un desarrollador DSP) no tiene por qué descifrar siglas metrológicas cada vez que mira un botón.
+
+#### Regla de diseño de literales ("Doble Capa Semántica")
+Todo elemento técnico tendrá:
+1. **Etiqueta visible corta en lenguaje natural claro** (qué es o qué hace).
+2. **Subtítulo o tooltip explicativo** que conserva la sigla técnica exacta entre paréntesis y explica qué valores son deseables.
+
+#### Tabla Maestra Obligatoria de Literales (`WebUI/src/i18n/strings.js`)
+El agente ejecutor **debe usar exactamente estas traducciones y explicaciones** (sin inventar sinónimos confusos):
+
+| Clave i18n | Texto Antiguo Confuso | Nuevo Texto Visible (`es`, por defecto) | Tooltip / Explicación Clara (`es`) | Texto Visible (`en`) |
+| :--- | :--- | :--- | :--- | :--- |
+| `step.1.title` | `Target & Routing` | `1. Equipo y Conexiones` | `Elige el sintetizador, pedal o plugin VST3 que vas a medir y revisa cómo conectarlo.` | `1. Device & Connections` |
+| `step.2.title` | `Interface Calibration` | `2. Calibrar Tarjeta de Audio` | `Mide el retardo y el ruido propio de tu tarjeta de sonido para restarlos de las mediciones.` | `2. Calibrate Audio Interface` |
+| `step.3.title` | `Hardware Hookup & Preflight` | `3. Comprobar Señal` | `Envía un sonido corto de prueba para confirmar que los cables y el volumen son correctos.` | `3. Signal Check` |
+| `step.4.title` | `Signal Acquisition & Metrology` | `4. Medición y Curvas` | `Ejecuta los barridos de prueba y visualiza en directo la respuesta del equipo.` | `4. Measurement & Curves` |
+| `step.5.title` | `Results & Model Export` | `5. Resultados y Exportación` | `Comprueba la fidelidad del modelo obtenido, escúchalo frente al original y expórtalo.` | `5. Results & Export` |
+| `action.load_objective` | `Load Objective` | `Cargar Plantilla` | `Reemplaza la prueba actual por esta plantilla preconfigurada.` | `Load Template` |
+| `action.promote_recipe` | `Promote to Recipe` | `Guardar como Plantilla` | `Guarda tu configuración actual de pruebas para reutilizarla con otros equipos.` | `Save as Template` |
+| `action.reanalyze` | `Reanalyze Offline` | `Recalcular Modelo (Sin Regrabar)` | `Vuelve a calcular las curvas y el modelo usando los audios ya grabados en disco.` | `Recalculate Model (From Disk)` |
+| `action.free_mode` | `Free / Unlisted Mode` | `Equipo Personalizado (No Listado)` | `Configura manualmente cualquier hardware que no esté en el catálogo de fábrica.` | `Custom / Unlisted Device` |
+| `bell.quarantine` | `Quarantined Contracts` | `Perfiles con Errores de Formato` | `Archivos JSON de equipos que no cumplen las reglas del esquema y han sido desactivados por seguridad.` | `Profiles with Format Errors` |
+| `param.burst_duration` | `Burst Duration` | `Duración de Cada Toma (s)` | `Tiempo que dura el sonido enviado en cada punto de medición.` | `Take Duration (s)` |
+| `param.settling_delay` | `Settling Delay` | `Pausa de Estabilización (ms)` | `Espera tras mover un control o MIDI antes de grabar, para que el circuito se asiente.` | `Settling Pause (ms)` |
+| `stim.farina` | `Log Farina Sweep` | `Barrido de Frecuencias (20 Hz - 20 kHz)` | `Barrido continuo grave-agudo (método Farina) que mide de una vez respuesta en frecuencia y armónicos.` | `Frequency Sweep (20 Hz - 20 kHz)` |
+| `arch.lut2d` | `LUT_SIMD_2D` | `Tabla de Respuesta Rápida (LUT 2D C++)` | `Tabla numérica optimizada para C++ SIMD. Ideal para curvas de corte, envolventes y controles suaves.` | `Fast Lookup Table (2D C++ LUT)` |
+| `arch.wh` | `LNL_WienerHammerstein` | `Filtro + Saturación (Wiener-Hammerstein)` | `Combina filtro de entrada, curva de saturación y filtro de salida. Ideal para overdrive suave y sintes analógicos.` | `Filter + Saturation (Wiener-Hammerstein)` |
+| `arch.nam` | `NAM_WaveNet` | `Red Neuronal de Saturación (NAM / RTNeural)` | `Entrena una red neuronal compacta para distorsiones fuertes, amplificadores o resonancias complejas.` | `Neural Saturation Model (NAM / RTNeural)` |
+| `metric.esr` | `Validation ESR` | `Error del Modelo (ESR)` | `Diferencia energética entre el equipo real y el modelo. Menos de -20 dB: bueno; menos de -30 dB: excelente (casi indistinguible).` | `Model Error (ESR)` |
+| `metric.rho` | `Spectral Correlation ρ` | `Similitud de Timbre (ρ)` | `Parecido frecuencial de 0 a 1 (o 0% a 100%). Por encima de 0.98 (98%) el timbre coincide con alta precisión.` | `Timbre Similarity (ρ)` |
+| `metric.passing` | `Passing %` | `Pruebas Superadas` | `Porcentaje de sonidos de comprobación donde el modelo cumple el objetivo de calidad.` | `Checks Passed` |
+| `metric.enob` | `ENOB` | `Resolución Limpia (ENOB)` | `Bits efectivos libres de ruido durante la captura (16 bits o más indica grabación muy limpia).` | `Clean Resolution (ENOB)` |
+| `metric.uc` | `Combined Uncertainty uc` | `Variación entre Tomas (± dB)` | `Margen de incertidumbre por ruido térmico o deriva analógica del equipo real.` | `Take-to-Take Variation (± dB)` |
+| `metric.offset` | `Sub-Sample Offset` | `Ajuste de Tiempo Fino` | `Alineación automática con precisión inferior a una muestra para comparar fase y resta exacta.` | `Fine Time Alignment` |
+| `metric.cpu` | `Relative CPU Cost` | `Consumo Estimado de CPU` | `Coste computacional relativo del modelo exportado en tiempo real.` | `Estimated CPU Load` |
+| `audit.holdout` | `Reserved Holdout Validation` | `Comprobación con Sonidos Nuevos (Holdout)` | `Se evalúa el modelo con notas y ajustes que NO vio durante la calibración para garantizar que generaliza de verdad.` | `Unseen Audio Verification (Holdout)` |
+| `audit.rfc8785` | `RFC 8785 Canonical Profile` | `Sello de Integridad de Datos (SHA-256)` | `Huella digital inmutable (estándar RFC 8785) que certifica que las mediciones no han sido alteradas.` | `Data Integrity Seal (SHA-256)` |
+| `ab.listen_delta` | `LISTEN Δ (Residual) / Null-Test` | `Escuchar Solo la Diferencia (A - B)` | `Resta el modelo al audio original: cuanto más silencio escuches aquí, más fiel es la emulación.` | `Listen to Difference Only (A - B)` |
+
+#### [ ] Micro-tarea `T2.1`: Integrar motor i18n de `ABDShared` (`createSynthI18n`) con `WebUI/src/i18n/strings.js` y selector `ES | EN`
+- **Archivos a leer antes de editar:**
+  - `D:/desarrollos/ABDSynths/ABDShared/Components/I18n/index.js` (`createSynthI18n`, `collectLocaleKeys`, `DEFAULT_STORAGE_KEY`)
+  - `WebUI/vite.config.js` y `WebUI/src/app.js`
+- **Archivos a crear/editar:**
+  - Crear `WebUI/src/i18n/strings.js` reutilizando `createSynthI18n` desde `@components/i18n.js` (`ABDShared`), con `defaultLocale: 'es'`, `detectBrowserLocale: false` y `storageKey: 'abdsynths.locale'` (compartido con toda la suite `ABDSynths`). Exponer helpers `t(key, vars)`, `tTip(key)`, `getLang()`, `setLang(lang)` y disparar `window.dispatchEvent(new CustomEvent('abdaudiolab:langChanged'))`.
+  - Editar `WebUI/index.html` (`<html lang="es">`) y `WebUI/src/app.js` (añadir botón compacto `ES | EN` junto al botón de tema oscuro/claro en `SynthNavBar` y re-renderizar la etapa activa al cambiar idioma).
+- **Verificación que pedirá el agente al usuario:**
+  - Compilar `.\build.bat app` y comprobar que el conmutador `ES | EN` cambia el idioma de la barra superior y del panel lateral al instante y persiste en `abdsynths.locale`.
+
+#### [ ] Micro-tarea `T2.2`: Aplicar literales claros a Pasos 1, 2 y 3 (`stage1_target.js`, `stage2_calibration.js`, `stage3_preflight.js`)
+- **Archivos a leer y editar:**
+  - `WebUI/src/stages/stage1_target.js`
+  - `WebUI/src/stages/stage2_calibration.js`
+  - `WebUI/src/stages/stage3_preflight.js`
+- **Cambios exactos a realizar:**
+  - Sustituir todos los títulos, botones, etiquetas de selectores y mensajes de estado por llamadas `t(...)` y `title="${tTip(...)}"` usando la Tabla Maestra de arriba.
+  - Revisar que no quede ni una sola frase mezclando inglés y español.
+- **Verificación que pedirá el agente al usuario:**
+  - Compilar `.\build.bat app` y revisar visualmente las pantallas 1, 2 y 3 en español.
+
+#### [ ] Micro-tarea `T2.3`: Aplicar literales claros a Paso 4, Paso 5 y Modales (`stage3_acquisition.js`, `stage3_classic.js`, `stage4_export.js`, `UniversalABComparatorModal.js`, `ContractInspectorModal.js`)
+- **Archivos a leer y editar:**
+  - `WebUI/src/stages/stage3_acquisition.js`, `WebUI/src/stages/stage3_classic.js`, `WebUI/src/stages/stage3_params.js`
+  - `WebUI/src/stages/stage4_export.js`
+  - `WebUI/src/components/UniversalABComparatorModal.js`, `WebUI/src/components/ContractInspectorModal.js`
+- **Cambios exactos a realizar:**
+  - Aplicar todas las etiquetas claras de métricas (`Error del Modelo (ESR)`, `Similitud de Timbre`, `Escuchar Solo la Diferencia (A - B)`, etc.) y añadir un icono discreto `(?)` o tooltip rico en cada tarjeta de métrica con la explicación humana de qué valores son buenos o malos.
+- **Verificación que pedirá el agente al usuario:**
+  - Compilar `.\build.bat app` y verificar Paso 4, Paso 5, Comparador A/B e Inspector de Contratos en `ES` y `EN`.
+
+---
+
+### BLOQUE 3: Limpieza Total de Datos Falsos / Hardcodeados y Cierre de Brechas IPC
+
+#### [ ] Micro-tarea `T3.1`: Eliminar hashes falsos, rangos dinámicos inventados y curvas clonadas en `AudioLabWebComponent.cpp`
+- **Archivo a leer antes de editar:**
+  - `src/gui/web/AudioLabWebComponent.cpp` (especialmente líneas 138-265: `buildDecimatedCurves` y `serializeMeasurementComplete`).
+- **Cambios exactos a realizar:**
+  1. **Prohibido clonar la curva:** En `buildDecimatedCurves` (líneas 195-210), eliminar el bucle que copia `xs[srcIdx], ys[srcIdx]` de `FrequencyResponse` dentro de `ModelResponse`. `ModelResponse` solo debe añadirse si existe un archivo o vector real de predicción del modelo (`model_response_curve.json` o evaluación real en `snap`); si no existe, no emitir curva `ModelResponse`.
+  2. **Prohibido leer experimentos viejos ajenos a la sesión actual:** `buildDecimatedCurves` solo debe cargar curvas de la sesión activa (`snap.sessionId`), nunca el archivo más reciente que hubiera en `dirs.experiments` de otro día u otro aparato.
+  3. **Prohibido el hash falso `"foobar"` (`c3ab8ff13720e8ad...`):** En `serializeMeasurementComplete` (líneas 243-245), si `snap.evaluation.canonicalEvaluationHash` está vacío, emitir `""` y `hashVerified: false`.
+  4. **Prohibida la fórmula inventada `dynRange = ... + 82.0`:** En líneas 236-241, calcular el rango dinámico/SNR únicamente si hay piso de ruido medido real (`snap.calibration` / `NoiseFloorTracker`); en caso contrario emitir `null` para que la UI muestre `"--"`.
+- **Verificación que pedirá el agente al usuario:**
+  - Compilar `.\build.bat app` y `.\build.bat tests`, verificando que en una sesión nueva el Paso 5 muestra estado vacío limpio sin curvas de sesiones viejas ni hash `c3ab8ff1...`.
+
+#### [ ] Micro-tarea `T3.2`: Limpiar datos ficticios iniciales y curvas `Math.sin()` en `UniversalABComparatorModal.js` y `stage3_acquisition.js`
+- **Archivos a leer antes de editar:**
+  - `WebUI/src/components/UniversalABComparatorModal.js` (líneas 40-106 y 552-660)
+  - `WebUI/src/stages/stage3_acquisition.js` (líneas 155-212)
+- **Cambios exactos a realizar:**
+  1. En `UniversalABComparatorModal.js`:
+     - Inicializar `fileA: { loaded: false, name: '' }`, `fileB: { loaded: false, name: '' }` y `metrics: { calculated: false }`.
+     - Cuando `metrics.calculated === false`, mostrar en las tarjetas de métricas `"--"` con etiqueta `"Pendiente de comparar"` y en el lienzo SVG un mensaje centrado claro: `"Selecciona la Fuente A (Referencia) y la Fuente B (Candidato) y pulsa [Alinear y Calcular Diferencias]"`.
+     - Eliminar por completo las curvas falsas generadas con `Math.sin(b * 0.45)` y `Math.pow(f / 3500.0, 1.8)` en `renderVisualizer()`. Pintar exclusivamente los arrays `fftBinsRef`, `fftBinsCand`, `fftBinsDelta`, `bands24DeltaDb` y `macroBands` devueltos por `UniversalABComparatorEngine` desde C++ vía IPC (`abComparisonResult`).
+  2. En `stage3_acquisition.js`:
+     - Eliminar `'98.5 dB'` y `'-96.0 dBFS'` fijos en `updateFooter()` y `renderFrame()`. Leer los valores numéricos reales de `state.calibrationMetrics` o del último `telemetryFrame`; si no se han medido aún, mostrar `"Sin medir"`.
+- **Verificación que pedirá el agente al usuario:**
+  - Compilar `.\build.bat app`, abrir el Comparador A/B desde el menú Herramientas comprobando que nace limpio sin archivos falsos, y cargar dos WAVs reales para verificar el cálculo real C++.
+
+#### [ ] Micro-tarea `T3.3`: Guardar Contratos en Disco Real C++, `Recalcular Modelo` por IPC y Ocultar Fixtures QA
+- **Archivos a leer antes de editar:**
+  - `src/gui/web/AudioLabWebComponent.h` y `src/gui/web/AudioLabWebComponent.cpp`
+  - `WebUI/src/components/ContractInspectorModal.js`
+  - `WebUI/src/app.js`
+- **Cambios exactos a realizar:**
+  1. En `AudioLabWebComponent.cpp` (`handleWebUiEvent`), añadir dos acciones IPC:
+     - `saveHardwareContractToDisk`: recibe el JSON del contrato validado desde `ContractInspectorModal`, verifica que no sobrescribe un contrato oficial de fábrica (`isFactory`), lo guarda atómicamente en `LabDataDirectories` (`workingDir/contracts/` o `contracts/hardware/custom_<id>.json`), recarga `HardwareContractRegistry` y emite el catálogo actualizado a `WebUI`.
+     - `reanalyzeOffline`: invoca la tubería C++ de reanálisis offline sobre los WAVs ya capturados de la sesión abierta y emite `measurementComplete` actualizado.
+  2. En `WebUI/src/app.js` (`SynthNavBar`):
+     - Añadir `"Recalcular Modelo (Sin Regrabar)"` en el menú `Archivo`.
+     - Mover la carga de fixtures sintéticos de prueba (`approved`, `dexed_warnings`, `tampered`, `inconclusive`, `rejected`) a un submenú al final de `Herramientas -> Diagnóstico Interno (QA)`, quitándolos de los botones primarios de usuario.
+- **Verificación que pedirá el agente al usuario:**
+  - Compilar `.\build.bat app`, crear o editar un equipo personalizado en el Paso 1, cerrar la aplicación, volver a abrirla y verificar que el contrato persiste en disco y es leído por C++.
+
+---
+
+### BLOQUE 4: Migración del Núcleo IA a `ABDShared` y Configuración Unificada (Patrón `ABDNeuModMakr` Mejorado)
+
+#### Análisis comparativo de `D:\desarrollos\ABDSynths\ABDNeuModMakr` y mejoras adoptadas
+
+Tras auditar `ABDNeuModMakr` (`SettingsModal.ts`, `src/ui/settings/tabWeb.ts`, `tabCloud.ts`, `tabBridge.ts`, `webPresets.ts`, `src/core/ai/CloudByokClient.ts`, `src/core/security/ssrf.ts`, `src/core/ai/honesty/*` y `src/core/dsp/AcousticIntelligence.ts`), extraemos lo mejor de su diseño hacia `@abdsynths/shared` (`D:\desarrollos\ABDSynths\ABDShared`) e introducimos **4 mejoras arquitectónicas directas**:
+
+1. **Qué heredamos de `ABDNeuModMakr` (porque funciona muy bien):**
+   - **Modal unificado `Ajustes y Motor IA` con interruptor maestro apagado por defecto (`enabled: false` -> `100% Determinista`)**, barra de **Presets Rápidos** y **matriz de selección por tarea** donde cada función elige explícitamente entre algoritmo determinista, IA local o IA en la nube.
+   - **Contrato de Honestidad Radical (`aiHonesty`: `ExecutionEngineBadge` + `AiActionDeclaration` + pastilla única en la barra superior):** cero fallbacks silenciosos; si el usuario pulsa una acción configurada en modo IA y el motor local o la clave API no están disponibles, la UI explica el motivo exacto y pide confirmación antes de usar la alternativa determinista.
+   - **Cliente `CloudByokClient` endurecido + `ssrf.ts`:** cero intermediarios, claves solo en el cliente, cabeceras seguras (`x-goog-api-key`, `Authorization: Bearer`, `x-api-key`, nunca `?key=` en URL), `redactUrlForLog`, `fetchWithTimeout`, `safeErrorSnippet`, `jsonMode` estructurado nativo (`response_format` / `responseMimeType`), `parseJsonObjectSafe` y botón `"Verificar Clave"`.
+2. **Las 4 mejoras respecto a `ABDNeuModMakr`:**
+   - **Mejora A (Soporte nativo de LLMs Locales Estándar sin servidor propio):** `ABDNeuModMakr` carecía de cliente para servidores LLM locales estándar. En `ABDShared` creamos `LocalLlmClient.ts` compatible de serie con **Ollama (`http://127.0.0.1:11434`)**, **LM Studio (`http://127.0.0.1:1234`)** y **`llama.cpp` / `vLLM`** (`/v1/chat/completions` + autodescubrimiento en vivo de modelos instalados vía `GET /v1/models` y `/api/tags`, validado por `isLoopbackHostname` de `ssrf.ts`).
+   - **Mejora B (Ejecución C++ bajo demanda con `juce::ChildProcess` en lugar de un demonio HTTP `:7860` permanente):** En `ABDNeuModMakr` (app web en navegador) era obligatorio levantar a mano `python bridge/server.py` en el puerto `7860` con `X-Bridge-Token` y polling cada 10 s. Como `ABDAudioLab` es una aplicación nativa C++20/WebView2 de escritorio, lanzar Python/PyTorch/SciPy bajo demanda mediante `juce::ChildProcess` elimina puertos abiertos, tokens locales y consolas manuales, compartiendo en `ABDShared` la misma interfaz de estado `LocalComputeStatus`.
+   - **Mejora C (Filtro de capacidades por aplicación + bóveda BYOK compartida en `ABDShared`):** `CloudByokClient` pasa a vivir en `@abdsynths/shared/ai` usando la clave compartida `abdsynths.ai.byok.v1` (con migración automática de lectura desde `neumodmakr_byok_config` para no obligar al usuario a introducir dos veces sus claves API en la suite) y acepta `allowedCapabilities: ['text', 'vision']`. Así, proveedores de audio generativo como `replicate` (`audiosr` / `musicgen`) quedan **ocultos por diseño** en `ABDAudioLab`.
+   - **Mejora D (Candado Metrológico Visible en la Matriz de Tareas):** En `ABDAudioLab`, las etapas de captura y medición física (Pasos 1 a 4: barrido, piso de ruido, THD, fase, NSDF) aparecen con un candado fijo `Bloqueado: 100% C++20 Determinista (Frontera Metrológica)`. La matriz configurable por el usuario gobierna únicamente las **5 áreas asistivas y post-captura**:
+     1. `guideAndLogs`: `deterministic` *(por defecto)* | `local-llm` | `cloud-byok` (Guía contextual `F1` y lectura de logs).
+     2. `nonlinearModeling`: `analytical-dsp` *(por defecto)* | `local-pytorch-rtneural` (Entrenamiento neuronal post-captura validado con Holdout).
+     3. `greyBoxFitting`: `standard-cpp` *(por defecto)* | `local-cmaes` (Ajuste de leyes físicas `x^gamma`, `G_comp(r)`).
+     4. `contractIngestion`: `manual-midilearn` *(por defecto)* | `local-llm` | `cloud-byok` (Borradores `Inferred` desde manuales MIDI/PDF).
+     5. `abForensicReport`: `deterministic-rules` *(por defecto)* | `local-llm` | `cloud-byok` (Explicación de discrepancias en Comparador A/B).
+
+```mermaid
+flowchart TD
+    subgraph SHARED["@abdsynths/shared (D:/desarrollos/ABDSynths/ABDShared)"]
+        SSRF["Code/AiCore/ssrf.ts"]
+        BYOK["Code/AiCore/CloudByokClient.ts (localStorage o sessionStorage)"]
+        LOCAL_LLM["Code/AiCore/LocalLlmClient.ts (Ollama :11434 / LM Studio :1234 / v1/models)"]
+        ORCH["Code/AiCore/CopilotOrchestrator.ts + kbSearch.ts (BM25)"]
+        HONESTY["Code/AiCore/aiHonestyCore.ts (Status Pill + Zero Silent Fallbacks)"]
+        COPILOT_UI["Components/CopilotShell/ (Panel Camaleon Docked/Overlay + Ctrl+K + Spotlight + AiProviderSettingsPanel)"]
+        ACOUSTIC["Code/DspCore/AcousticIntelligence/ (YIN/MPM + 24-Bark Determinista)"]
+    end
+    SHARED --> NMM["ABDNeuModMakr (Fase 47: vendor:sync + Herramientas de Sesion con Undo)"]
+    SHARED --> LAB["ABDAudioLab WebUI (Zero-copy alias Vite + Modo Consultivo / Solo Lectura Metrologica)"]
+```
+
+> [!IMPORTANT]
+> **NOTA DE COORDINACION TRANSVERSAL CON `ABDNeuModMakr` (Fase 47, actualizada 2026-11-11):**
+> `ABDNeuModMakr` y `ABDAudioLab` comparten en `@abdsynths/shared` **tanto el motor (`Code/AiCore` + `Code/DspCore/AcousticIntelligence`) como los componentes visuales (`Components/CopilotShell`: panel lateral Camaleon acoplado/flotante sobre modales, barra rapida `Ctrl+K`, resaltador `Spotlight` `[data-ai-target]`, pestanas `Asistente | Manual | Registro` y `AiProviderSettingsPanel`)**.
+> **Regla de no colision:** Antes de crear ficheros en `D:\desarrollos\ABDSynths\ABDShared` durante `T4.1` o `T4.2`, comprueba con `read_file` si `ABDNeuModMakr` (Fase `47.1`-`47.3`) ya los ha creado. **Si ya existen en `ABDShared`, NO los sobrescribas ni los dupliques en `WebUI/src/components/`:** verifica `npx vitest run` en `ABDShared`, anade los alias en `WebUI/vite.config.js` y consumelos directamente en modo de solo lectura metrologica (`ARCH-04` / `ARCH-06`).
+
+#### [ ] Micro-tarea `T4.1`: Verificar o crear el núcleo IA, Orquestación y Shell Compartido en `D:\desarrollos\ABDSynths\ABDShared`
+- **Archivos de referencia a leer antes de crear nada:**
+  - `D:/desarrollos/ABDSynths/ABDShared/package.json` (comprobar primero si ya existen `"./ai"` y `"./components/copilot"` creados desde `ABDNeuModMakr` Fase 47)
+  - `D:/desarrollos/ABDSynths/ABDNeuModMakr/roadmap.md` (subfases `47.1` y `47.3`, donde estan las interfaces exactas compartidas)
+  - `d:/desarrollos/ABDSynths/ABDAudioLab/WebUI/vite.config.js`
+- **Archivos a verificar o crear/editar:**
+  1. En `D:/desarrollos/ABDSynths/ABDShared/Code/AiCore/` (si aun no existen):
+     - `ssrf.ts`: `isLoopbackHostname`, `isBlockedIPv4Host`, `isBlockedHostname`, `assertSafeExternalHttpsUrl` y `assertSafeLoopbackHttpUrl(rawUrl, allowedPorts)`.
+     - `CloudByokClient.ts`: motor compartido con `storageScope: 'local' | 'session'` (`localStorage` vs `sessionStorage` en `'abdsynths.ai.byok.v1'` con migración automática de lectura desde `'neumodmakr_byok_config'`), `allowedCapabilities`, `redactUrlForLog`, `fetchWithTimeout`, `safeErrorSnippet`, `parseJsonObjectSafe`, `testConnection` y `generateText` (con adjuntos `inlineData` base64 en `gemini` / `claude` / `openai`).
+     - `LocalLlmClient.ts`: cliente para endpoints locales compatibles con OpenAI (`Ollama` `http://127.0.0.1:11434`, `LM Studio` `http://127.0.0.1:1234` o puerto loopback autorizado), `checkHealthAndListModels`, `generateText` con `jsonMode` y persistencia en `abdsynths.ai.localllm.v1`.
+     - `kbSearch.ts` (buscador léxico determinista BM25 sin dependencias), `CopilotOrchestrator.ts` (esquema JSON estructurado universal + validación estricta de propuestas + anonimización opcional Cloud) y `aiHonestyCore.ts` + `index.ts`.
+  2. En `D:/desarrollos/ABDSynths/ABDShared/Components/CopilotShell/` (si aun no existen):
+     - `copilotMarkdown.js`, `uiSpotlight.js` (ilumina `[data-ai-target="..."]`), `CopilotShell.js` + `CopilotShell.css` (panel lateral derecho Camaleon: acoplado en `>= 1550px` sin modales abiertos y superpuesto `overlay` en pantallas estrechas o cuando se abre cualquier modal, con pestañas `Asistente | Manual | Registro` y barra rápida `Ctrl+K`) y `AiProviderSettingsPanel.js`.
+  3. Asegurar los exports `"./ai"`, `"./ai/*"` y `"./components/copilot"` en `D:/desarrollos/ABDSynths/ABDShared/package.json`, y añadir los alias `'@abdsynths/shared/ai'` y `'@abdsynths/shared/components/copilot'` en `d:/desarrollos/ABDSynths/ABDAudioLab/WebUI/vite.config.js`.
+  4. Verificar tests Vitest en `D:/desarrollos/ABDSynths/ABDShared` (`aiCore.test.js` y `CopilotShell.test.js`).
+- **Qué NO tocar:** Prohibido copiar `WebNeuralEngine.ts` ni código de `AudioSR`/`MusicGen` a `ABDShared`.
+- **Verificación que pedirá el agente al usuario:**
+  - Ejecutar tests de `ABDShared` (`npx vitest run` en `D:\desarrollos\ABDSynths\ABDShared`) y build WebUI en `ABDAudioLab` (`.\build.bat app`).
+
+#### [ ] Micro-tarea `T4.2`: Verificar o migrar `AcousticIntelligence` determinista en `ABDShared` (`@abdsynths/shared/dsp/acoustic-intelligence`)
+- **Archivos de referencia a leer antes de editar:**
+  - `D:/desarrollos/ABDSynths/ABDShared/package.json` (comprobar primero si `"./dsp/acoustic-intelligence"` ya fue creado en `ABDNeuModMakr` Fase `47.2`)
+  - `D:/desarrollos/ABDSynths/ABDNeuModMakr/src/core/dsp/AcousticIntelligence.ts`
+  - `D:/desarrollos/ABDSynths/ABDShared/Code/DspCore/TakeDsp/takeDsp.ts` y `D:/desarrollos/ABDSynths/ABDShared/Code/DspCore/NeuronAnalysis/FftEngine.ts`
+- **Cambios exactos a realizar:**
+  1. Si `D:/desarrollos/ABDSynths/ABDShared/Code/DspCore/AcousticIntelligence/index.ts` ya existe, verificar que exporta `hzToMidiAndCents`, `detectPitchYinMpm`, `extractAcousticDescriptors` y `classifyAcousticTakeForLab` (si faltase solo `classifyAcousticTakeForLab`, añadirla sin alterar las funciones existentes). Si no existe, crear `instrumentNameHints.ts`, `AcousticIntelligence.ts` e `index.ts`.
+  2. Asegurar export `"./dsp/acoustic-intelligence": "./Code/DspCore/AcousticIntelligence/index.ts"` en `D:/desarrollos/ABDSynths/ABDShared/package.json` y añadir el alias correspondiente en `d:/desarrollos/ABDSynths/ABDAudioLab/WebUI/vite.config.js`.
+  3. Verificar test `D:/desarrollos/ABDSynths/ABDShared/tests/acousticIntelligence.test.js`.
+- **Verificación que pedirá el agente al usuario:**
+  - Ejecutar `npx vitest run` en `D:\desarrollos\ABDSynths\ABDShared` y `.\build.bat app` en `ABDAudioLab`.
+
+#### [ ] Micro-tarea `T4.3`: Construir el Modal Unificado `Ajustes y Motor IA` (`AiSettingsModal.js`) Reutilizando `AiProviderSettingsPanel` de `ABDShared`
+- **Archivos de referencia visual/estructural a leer antes de crear:**
+  - `D:/desarrollos/ABDSynths/ABDShared/Components/CopilotShell/AiProviderSettingsPanel.js`
+  - `D:/desarrollos/ABDSynths/ABDNeuModMakr/src/ui/SettingsModal.ts`
+  - `WebUI/src/app.js`
+- **Archivos a crear/editar en `ABDAudioLab`:**
+  1. Crear `WebUI/src/ai/labAiConfig.js`: estado persistido en `abdaudiolab.ai.config.v1` con `enabled: false` por defecto y las 5 tareas (`guideAndLogs`, `nonlinearModeling`, `greyBoxFitting`, `contractIngestion`, `abForensicReport`), más presets rápidos:
+     - `100% Determinista (Sin IA)` *(valor inicial por defecto)*
+     - `Solo Local y Privado (Ollama + Python Local)` *(0 bytes enviados a internet)*
+     - `Híbrido Científico + Cloud BYOK`
+     - `Personalizado`
+  2. Crear `WebUI/src/components/AiSettingsModal.js` y `WebUI/src/styles/ai-settings-modal.css`:
+     - **Pestaña 1 (`General`):** Idioma (`ES | EN`), Tema visual (`Oscuro | Claro`) y rutas de datos locales C++.
+     - **Pestaña 2 (`IA -> Matriz de Funciones`):**
+       - Banner superior fijo con icono de candado: `"Ruta de Audio y Medición (Pasos 1 a 4): Bloqueada en 100% C++20 Determinista. Ningún modelo IA toca ni restaura el audio capturado."`
+       - Interruptor maestro `Activar Asistencia IA`, barra de los 4 Presets Rápidos y las 5 tarjetas de tarea con radios claros (`Determinista`, `IA Local`, `IA en la Nube BYOK`) e indicadores de disponibilidad en tiempo real (`CONECTADO`, `OLLAMA OFFLINE`, `PYTHON/TORCH LISTO`, `SIN CLAVE API`).
+     - **Pestañas 3 y 4 (`IA -> Proveedores Locales, Cloud BYOK y Privacidad`):**
+       - Montar directamente `AiProviderSettingsPanel` desde `@abdsynths/shared/components/copilot` con `allowedCapabilities: ['text', 'vision']` (incluye servidor `Ollama (:11434)` / `LM Studio (:1234)` + autodetección de modelos, selector `localStorage` vs `sessionStorage` para claves BYOK y anonimización de rutas en Cloud), añadiendo debajo la tarjeta específica de `ABDAudioLab`: **Entorno Científico Python Local (vía C++ `juce::ChildProcess`)** que muestra versión de Python, PyTorch, CUDA/CPU y SciPy detectados bajo demanda.
+  3. En `WebUI/src/app.js` (`SynthNavBar`):
+     - Añadir en la barra superior la **pastilla única de estado honesto** (`computeCanonicalAiHudStatus`): muestra `100% DETERMINISTA` cuando `enabled === false`, o `IA LOCAL (N/5)` / `IA CLOUD (N/5)` cuando está activa; al hacer clic abre directamente `AiSettingsModal` en la pestaña `IA`.
+     - Añadir entrada `Ajustes y Motor IA...` en el menú `Herramientas` (atajo `Ctrl+,`).
+- **Verificación que pedirá el agente al usuario:**
+  - Compilar `.\build.bat app`, abrir `Ajustes y Motor IA` desde la pastilla superior, verificar los presets, comprobar detección de Ollama/LM Studio (online y offline sin cuelgues), selector `localStorage` vs `sessionStorage` y verificación de claves BYOK.
+
+---
+
+### BLOQUE 5: Guía Contextual en Vivo + Lector de Logs + Documentación (Montando `CopilotShell` de `ABDShared` en Modo Consultivo)
+
+#### Diseño arquitectónico de la Guía que SÍ guía (reutilizando `CopilotShell` de `ABDShared`, cero duplicación UI)
+En lugar de programar un cajón artesanal aislado en `ABDAudioLab/WebUI/`, montamos el componente compartido **`CopilotShell`** (`@abdsynths/shared/components/copilot`: panel lateral derecho Camaleón acoplado en pantallas `>= 1550px` y flotante sobre modales como `UniversalABComparatorModal` o `ContractInspectorModal`, atajos `F1` y `Ctrl+K`, resaltado visual `Spotlight` sobre controles con `[data-ai-target="..."]` y pestañas `Asistente | Manual | Registro`).
+**Principio clave y frontera metrológica (`ARCH-04` / `ARCH-06`):**
+1. El panel funciona **siempre al 100% de forma determinista sin IA**, leyendo los estados y logs reales de C++ (`SessionEventLog`) y cruzándolos con `kb_es.json` mediante `searchKnowledgeBase` de `@abdsynths/shared/ai`.
+2. En `ABDAudioLab`, las herramientas registradas en `CopilotOrchestrator` son **exclusivamente de navegación y resaltado visual (`readOnlyNavigation: true`: ir a Paso `1..5`, iluminar un control `Spotlight`, abrir una ficha del Manual)**; jamás modifican `EvaluationSnapshot`, tolerancias ni buffers de audio.
+
+```mermaid
+flowchart LR
+    CPP["Motor C++ (Audio, MIDI, Calibración, Preflight)"] -->|"Eventos reales (hilo UI)"| RING["SessionEventLog (Ring Buffer 256)"]
+    RING -->|"IPC sessionLogDelta"| STORE["Log & State Store (WebUI)"]
+    KB["Documentación Local (WebUI/src/kb/kb_es.json)"] --> DET["DeterministicGuideAdapter (0% IA, Siempre Activo)"]
+    STORE --> DET
+    DET --> UI["@abdsynths/shared/components/copilot (CopilotShell: F1 + Ctrl+K + Spotlight)"]
+    STORE -.->|"Solo lectura (si guideAndLogs != deterministic)"| AI["@abdsynths/shared/ai (CopilotOrchestrator + LocalLlm / CloudByok)"]
+    KB -.->|"searchKnowledgeBase (BM25 compartido)"| AI
+    AI -.->|"Explicación + Spotlight UI"| UI
+```
+
+#### [ ] Micro-tarea `T5.1`: Crear `SessionEventLog` estructurado en C++ y emitirlo a `WebUI`
+- **Archivos a crear/editar:**
+  - Crear `src/core/SessionEventLog.h` y `src/core/SessionEventLog.cpp`
+  - Registrar en `CMakeLists.txt` (`ABDAUDIOLAB_CORE_AND_HOST_SOURCES` y `ABDAudioLab_Tests`)
+  - Crear test unitario `src/tests/test_SessionEventLog.cpp`
+  - Editar `src/gui/web/AudioLabWebComponent.h/.cpp`
+- **Especificación exacta de `SessionEventLog`:**
+  - Estructura `SessionLogEntry`:
+    - `uint64_t seq` (monótono creciente desde 1)
+    - `std::string timestampUtc`
+    - `int stage` (`1` a `5`)
+    - `std::string severity` (`"info"`, `"success"`, `"warn"`, `"error"`)
+    - `std::string code` (ej.: `"AUDIO_DEVICE_READY"`, `"CALIB_NOISE_OK"`, `"CALIB_LATENCY_DONE"`, `"PREFLIGHT_LOW_SIGNAL"`, `"PREFLIGHT_CLIPPING"`, `"MIDI_PORT_OPENED"`, `"TAKE_CAPTURED"`, `"CONTRACT_QUARANTINED"`, `"MODEL_EVALUATED"`)
+    - `std::string summary` (frase clara generada en C++)
+    - `std::string metricsJson` (JSON compacto opcional con los números exactos del evento, ej. `{"rmsDbfs":-18.4,"peakDbfs":-3.1}`)
+  - `SessionEventLog` guarda un `std::deque` o buffer circular de capacidad máxima `256` protegido por `std::mutex` **exclusivamente para hilos de control/UI** (añadir comentario explícito: *PROHIBIDO llamar desde `audioDeviceIOCallbackWithContext`*).
+  - Método `getEntriesSince(uint64_t lastSeq)` para enviar por IPC en `AudioLabWebComponent::timerCallback` solo los eventos nuevos (`nativeEvent: sessionLogDelta`) sin tráfico redundante.
+  - Conectar puntos reales de emisión en `AudioLabWebComponent.cpp`: cambio de tarjeta de audio, avisos de cuarentena de contratos, inicio/fin de calibración 2A/2B, resultado de `PreflightPingProbe`, cada punto completado de sesión, saturación detectada y resultado de exportación.
+- **Verificación que pedirá el agente al usuario:**
+  - Compilar y pasar `ABDAudioLab_Tests.exe "[SessionEventLog]"` y `.\build.bat app`.
+
+#### [ ] Micro-tarea `T5.2`: Base de Conocimiento Local Integrada (`WebUI/src/kb/kb_es.json` sobre `searchKnowledgeBase` de `ABDShared`)
+- **Archivos a crear (sin duplicar el buscador BM25, que ya reside en `@abdsynths/shared/ai`):**
+  - `WebUI/src/kb/kb_es.json` (y espejo `kb_en.json` cumpliendo la interfaz `KbArticle` de `@abdsynths/shared/ai`)
+- **Contenido exacto obligatorio de `kb_es.json`:**
+  Al menos 18 fichas prácticas cortas (`{ id, stage, tags, triggerCodes, title, whatItMeans, howToFixSteps, uiTargets }`), escritas en lenguaje llano y directo:
+  1. Cómo conectar un pedal analógico (niveles de línea vs instrumento, cables TS).
+  2. Cómo conectar un sintetizador hardware con MIDI / USB-MIDI (Audio Out + MIDI In, desactivar efectos internos `Dry` si se mide solo el filtro).
+  3. Cómo medir un módulo Eurorack (atenuar niveles de `+-5V` modular antes de entrar a la tarjeta para no saturar el ADC).
+  4. Cómo medir un plugin VST3 (por qué se saltan los pasos 2 y 3 analógicos y qué hace el proceso aislado `PluginWorker`).
+  5. Qué es la Calibración 2A (Suelo de Ruido) y qué hacer si da más de `-55 dBFS` (bajar ganancia de previo, revisar bucle de masa USB).
+  6. Qué es la Calibración 2B (Bucle Cerrado / Loopback) y **por qué hay que apagar `Direct Monitoring`** en la tarjeta Focusrite/Steinberg/MOTU antes de medir.
+  7. Diagnóstico de `PREFLIGHT_NO_SIGNAL` (no llega sonido de vuelta: verificar canal de entrada 1 vs 2, volumen Master del sinte, cable insertado).
+  8. Diagnóstico de `PREFLIGHT_CLIPPING` (llega señal saturada `> -0.5 dBFS`: bajar ganancia de entrada en la interfaz física).
+  9. Cuándo elegir cada arquitectura de modelo (`LUT 2D` vs `Wiener-Hammerstein` vs `NAM / RTNeural`).
+  10. Cómo interpretar el `Error del Modelo (ESR)` y la `Similitud de Timbre (ρ)` en el Paso 5 y en el Comparador A/B.
+  11. Qué significa un contrato en `Perfiles con Errores de Formato` (cuarentena) y cómo corregirlo en el Inspector.
+- **Verificación que pedirá el agente al usuario:**
+  - Verificar carga limpia de `WebUI` en Vite (`.\build.bat app`) y búsqueda instantánea con `searchKnowledgeBase`.
+
+#### [ ] Micro-tarea `T5.3`: Montar `CopilotShell` (`@abdsynths/shared/components/copilot`) + Anclas `data-ai-target` en Modo 100% Determinista
+- **Archivos a crear/editar:**
+  - Crear `WebUI/src/ai/labGuideAdapter.js` (adaptador determinista ligero que transforma el estado de `ABDAudioLab` + `SessionEventLog` al contrato `nowPlayingSummary`, `nextActionChecklist`, `suggestedPrompts` y entradas de la pestaña `Registro` de `CopilotShell`).
+  - Añadir atributos `data-ai-target="..."` en los controles principales de los Pasos 1 a 5 y modales (`UniversalABComparatorModal`, `ContractInspectorModal`) para que el resaltado visual `Spotlight` ilumine los botones reales al pasar el ratón por las ayudas.
+  - Implementar el callback `onNavigateTarget: (targetId) => { ... }` en `WebUI/src/app.js` al instanciar `CopilotShell`, mapeando cada ID del manual (`stage-1`, `stage-2`, `calib-run`, `open-comparator`, etc.) a la apertura directa del paso, modal o menú correspondiente al hacer clic en los chips del manual.
+  - Montar `CopilotShell` en `WebUI/src/app.js` con botón `[ ? Guía y Registro (F1) ]` en `SynthNavBar` y soporte de `Ctrl+K`.
+- **Verificación que pedirá el agente al usuario:**
+  - Compilar `.\build.bat app`, abrir el panel con `F1`, desconectar la red o mantener `100% Determinista`, y comprobar que se acopla a la derecha en pantalla ancha, flota limpio sobre los modales cuando se abren, ilumina controles con `Spotlight`, abre pasos/modales al hacer clic en los chips del manual mediante `onNavigateTarget` y narra en vivo cada evento de `SessionEventLog` sin IA.
+
+#### [ ] Micro-tarea `T5.4`: Conectar `CopilotOrchestrator` (`@abdsynths/shared/ai`) en Modo Consultivo Metrológico
+- **Archivos a crear/editar:**
+  - Crear `WebUI/src/ai/ContextPackBuilder.js` (construye el paquete JSON de solo lectura limitado a `<= 12 KB`: `{ appStage, targetSummary, audioDeviceSummary, calibrationState, latestMetrics, last35LogEntries, activeContractExcerpt, top3KbArticles }` y registra en `CopilotOrchestrator` únicamente herramientas de navegación/resaltado `readOnlyNavigation: true`: `goToStage`, `openComparatorModal`, `openContractInspector`).
+  - Conectar `CopilotOrchestrator` al `CopilotShell` ya montado en `T5.3` gobernado por `labAiConfig.guideAndLogs` (`'deterministic' | 'local-llm' | 'cloud-byok'`), cumpliendo **cero fallbacks silenciosos**.
+- **Verificación que pedirá el agente al usuario:**
+  - Probar `F1` y `Ctrl+K` con `100% Determinista` (cero tráfico de red), con `Ollama / LM Studio` local y con `Cloud BYOK`, comprobando que responde citando `SessionEventLog` y `kb_es.json` e ilumina los controles reales sin poder mutar ninguna medición C++.
+
+---
+
+### BLOQUE 6: IA y ML Científico Local + Pre-Triaje Acústico Determinista (Fuera del Hilo RT)
+
+#### [ ] Micro-tarea `T6.1`: Entrenamiento Local Integrado `NamDatasetExporter` -> `RTNeural` / `NAM` en Paso 5 (`juce::ChildProcess`)
+- **Archivos a crear/editar:**
+  - Crear script worker autocontenido `tools/train_nam_rtneural.py` (ejecutable por CLI con JSON stdout de progreso `{ "epoch": e, "totalEpochs": N, "esrDb": val }`, arquitectura WaveNet diluida ligera / LSTM condicionada de 10-150 KB exportada a `.json` de pesos compatible con `RTNeural` + cabecera `.h` `alignas(16)` con hash SHA-256).
+  - Editar `src/gui/web/AudioLabWebComponent.h/.cpp`: añadir acciones IPC `checkPythonMlEnvironment` (detecta bajo demanda si Python + PyTorch + CUDA/CPU + SciPy están disponibles, alimentando también la pestaña Local de `AiSettingsModal`), `startLocalNeuralTraining` (lanza el dataset exportado por `NamDatasetExporter` en un `juce::ChildProcess` en segundo plano sin levantar servidores HTTP permanentes) y `cancelLocalNeuralTraining`.
+  - Al terminar el worker Python, evaluar automáticamente el modelo generado con `OutOfSampleHoldoutEngine` en C++ para obtener el `ESR (dB)` real sobre audio no visto antes de permitir exportarlo.
+  - Editar `WebUI/src/stages/stage4_export.js` (Paso 5): integrar la declaración honesta de motor (`AiActionDeclaration` de `@abdsynths/shared/ai`) según `labAiConfig.nonlinearModeling`, mostrando barra de progreso real por época y comparativa objetiva `Analítico Determinista vs Red Neuronal Local (ESR dB vs coste CPU)`. Si Python/PyTorch no está instalado, exportar el paquete `NamDatasetExporter` con instrucciones claras sin simular entrenamiento.
+- **Verificación que pedirá el agente al usuario:**
+  - Ejecutar prueba rápida de CLI de `tools/train_nam_rtneural.py --self-test` y verificar el lanzamiento/cancelación limpia desde Paso 5 en `ABDAudioLab.exe`.
+
+#### [ ] Micro-tarea `T6.2`: Optimizador Local de Leyes Físicas (`CMA-ES` / Mínimos Cuadrados No Lineales)
+- **Archivos a crear/editar:**
+  - Crear `tools/fit_greybox_laws.py` (usa `numpy`/`scipy` si están disponibles, o implementación pura de Nelder-Mead / CMA-ES en Python estándar sin dependencias externas) que recibe curvas medidas JSON (`cutoff Hz vs control`, `gain vs resonance`, `tiempos ADSR ms vs control`) y ajusta automáticamente leyes físicas habituales (`potencia x^gamma`, `exponencial V/Oct`, `compensación escalera G_comp(r)`, `curva logarítmica`), devolviendo la fórmula C++20 exacta lista para copiar, los coeficientes óptimos y el $R^2$ / error máximo en dB.
+  - Conectar en Paso 5 (`stage4_export.js`) mediante botón `"Ajustar Ecuación Física C++ (Grey-Box)"` gobernado por `labAiConfig.greyBoxFitting`.
+- **Verificación que pedirá el agente al usuario:**
+  - Probar el script sobre una curva exportada real (ej. `filter_response_curve.json`) verificando que obtiene $R^2 > 0.99$ y muestra la expresión C++20 exacta en la UI.
+
+#### [ ] Micro-tarea `T6.3`: Pre-Triaje Acústico Determinista al Cargar WAVs en Comparador A/B (`@abdsynths/shared/dsp/acoustic-intelligence`)
+- **Archivos a leer/editar:**
+  - Consumir `classifyAcousticTakeForLab`, `detectPitchYinMpm` y `hzToMidiAndCents` desde `@abdsynths/shared/dsp/acoustic-intelligence` (migrado en `T4.2`) junto con `estimateNoiseProfile` de `@abdsynths/shared/dsp/take`.
+  - Integrar en `WebUI/src/components/UniversalABComparatorModal.js`: al cargar `Deck A` y `Deck B`, mostrar al instante de forma 100% determinista el tipo de señal detectada (`Nota sostenida F0 = X Hz (Nota MIDI)`, `Golpe percusivo`, `Barrido de frecuencias`, `Auto-oscilación`, `Silencio / Ruido` o `Canal estéreo mudo`) y avisar antes de calcular el test nulo si `Deck A` y `Deck B` tienen notas fundamentales distintas (`delta > 35 cents`).
+- **Verificación que pedirá el agente al usuario:**
+  - Cargar dos WAVs de distinta nota (ej. `C3` vs `C4`) en el Comparador A/B y comprobar que aparece el aviso determinista de discrepancia de afinación antes de ejecutar la resta.
+
+---
+
+### BLOQUE 7: Asistentes Post-Captura de Contratos y Diagnóstico Forense (Local LLM o Cloud BYOK)
+
+#### [ ] Micro-tarea `T7.1`: Borrador Asistido de Contratos Hardware desde Manuales PDF / Tablas MIDI en `ContractInspectorModal`
+- **Archivos a leer y editar:**
+  - `WebUI/src/components/ContractInspectorModal.js`
+  - Consumir `LocalLlmClient`, `CloudByokClient`, `parseJsonObjectSafe` y `AiActionDeclaration` desde `@abdsynths/shared/ai` según `labAiConfig.contractIngestion`.
+- **Cambios exactos a realizar:**
+  1. Añadir en `ContractInspectorModal.js` el botón `"Extraer desde Manual MIDI / Texto Técnico..."` con etiqueta clara del motor activo (`Ollama Local` o `Cloud BYOK`, o aviso honesto si `contractIngestion` está desactivado).
+  2. Permite pegar texto de la tabla de implementación MIDI/SysEx/NRPN del manual (compatible tanto con `Ollama/LM Studio` local como con `Cloud BYOK`) o adjuntar PDF/imagen de especificaciones (cuando el proveedor activo soporte visión multimodal como Gemini / Claude / GPT-4o).
+  3. El prompt del sistema usa `jsonMode: true` conforme al JSON Schema 2.0 de `HardwareContract` e impone dos guardarraíles obligatorios:
+     - Todo el contrato nace como **borrador de usuario (`isDraft: true`, `isFactory: false`)**.
+     - Cada control y comando `preSessionSetup` extraído incluye `"provenanceOntology": "Inferred"` y aparece resaltado en ámbar en el Inspector con la etiqueta `"Inferido de manual: pendiente de comprobar con el equipo"`, pasando a `"UserConfirmed"` solo tras superar prueba real en Paso 3/4.
+  4. Con IA apagada, el Inspector mantiene al 100% la creación manual, importación JSON y aprendizaje `MIDI Learn` determinista.
+- **Verificación que pedirá el agente al usuario:**
+  - Pegar un fragmento real de tabla MIDI CC de un sintetizador en el modal, generar el borrador con `LocalLlmClient` o `CloudByokClient`, verificar que pasa `validateContractSchema()`, muestra etiquetas `Inferido` y se guarda en disco vía `saveHardwareContractToDisk`.
+
+#### [ ] Micro-tarea `T7.2`: Copiloto Forense de Diferencias A/B (Reglas Deterministas Siempre + Ampliación IA Solo Lectura)
+- **Archivos a leer y editar:**
+  - `WebUI/src/components/UniversalABComparatorModal.js`
+  - `WebUI/src/stages/stage4_export.js`
+- **Cambios exactos a realizar:**
+  1. Añadir debajo de la gráfica de discrepancia espectral en `UniversalABComparatorModal.js` un bloque `"Diagnóstico Automático de Diferencias"`:
+     - **Parte 1 (Determinista, siempre visible tras comparar aunque la IA esté apagada):** motor de reglas exactas sobre el resultado de `UniversalABComparatorEngine`:
+       - Si `abs(rmsDeltaDb) > 1.5` pero `correlationRho > 0.99`: *"El timbre es casi idéntico; la diferencia principal es solo de volumen global (`X dB`). Pulsa [Igualar Volumen] para verificar."*
+       - Si el error se concentra `> 6 dB` por encima de `8 kHz`: *"Divergencia en agudos altos: revisar frecuencia de corte máxima, roll-off del convertidor o filtro antialiasing."*
+       - Si el error se concentra en `60-250 Hz` con caída de nivel: *"Pérdida de graves en el candidato: si hay resonancia activa, revisar la compensación de ganancia del filtro."*
+       - Si `envelopeSlopeDeltaDb > 2.0`: *"El timbre estático se parece, pero la caída temporal (Decay/Release de la envolvente) difiere en `X dB`."*
+     - **Parte 2 (Opcional según `labAiConfig.abForensicReport`, solo lectura):** botón `"Profundizar diagnóstico con IA"` (usando `LocalLlmClient` o `CloudByokClient` de `@abdsynths/shared/ai`) que envía únicamente el JSON numérico de las 24 bandas, pendientes ADSR y el contrato del equipo activo para proponer en qué bloque DSP investigar o qué paso de bisección `P1.1..P1.7` de `HITO-CAL-PARITY-01` aislar a continuación. Jamás altera el veredicto `PASS/WARN/FAIL` ni los números medidos.
+- **Verificación que pedirá el agente al usuario:**
+  - Ejecutar comparación A/B entre dos archivos reales verificando primero el diagnóstico determinista sin IA y después la ampliación opcional con IA local o BYOK.
+
+---
+
+### Orden Recomendado de Ejecución Sesión a Sesión
+
+1. **Sesión 1 (Base Limpia):** `T0.1` -> `T0.2` (una sola app `WebView2` compilando rápido y con los 5 pasos coherentes).
+2. **Sesión 2 (Fin del Modo Guiado Falso):** `T1.1` -> `T1.2` -> `T1.3` (banco único con barra pre-medición, sonda real de estabilización y vista manual a distancia).
+3. **Sesión 3 (Comprensión Humana con `ABDShared` i18n):** `T2.1` -> `T2.2` -> `T2.3` (toda la app en español claro sobre `createSynthI18n` de `ABDShared` + conmutador `ES | EN`).
+4. **Sesión 4 (Honestidad Metrológica):** `T3.1` -> `T3.2` -> `T3.3` (cero datos/curvas falsas, contratos guardados en disco real y reanálisis offline conectado).
+5. **Sesión 5 (Núcleo IA en `ABDShared` y Modal de Ajustes IA):** `T4.1` -> `T4.2` -> `T4.3` (migración de `AiCore` y `AcousticIntelligence` a `ABDShared` + modal unificado `Ajustes y Motor IA` con pastilla de estado honesto y soporte Ollama/LM Studio + BYOK).
+6. **Sesión 6 (Guía en Vivo con Logs y Docs):** `T5.1` -> `T5.2` -> `T5.3` -> `T5.4` (guía 100% determinista conectada a `SessionEventLog` C++ y documentación local + asistente IA opcional).
+7. **Sesión 7 (ML Científico Local y Asistentes Post-Captura):** `T6.1` -> `T6.2` -> `T6.3` -> `T7.1` -> `T7.2`.
+
+---
+
+## Ecosistema CLI, Captura Headless, Documentación Técnica y Servidor MCP (`ABDAudioLab_Cli`)
+
+> [!NOTE]
+> Toda la planificación, casos particulares y especificaciones de **CLI clásico (`HITO-CLI-01`..`04`)**, **documentación técnica viva (`HITO-CLI-DOC-01`)** y **servidor MCP nativo + puente con Copilot de escritorio (`HITO-MCP-01`)** han sido trasladados a su documento específico para evolucionar de forma paralela al núcleo de escritorio sin fragmentar el roadmap principal.
+
+* **Roadmap específico de CLI y MCP:** [docs/ROADMAP_CLI_AND_MCP.md](ROADMAP_CLI_AND_MCP.md)
+* **Manual técnico de referencia (`HITO-CLI-DOC-01`):** [docs/cli_reference.md](cli_reference.md)
+

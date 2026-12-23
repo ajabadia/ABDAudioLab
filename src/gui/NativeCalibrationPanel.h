@@ -1,12 +1,12 @@
 #pragma once
 
-#include <juce_gui_basics/juce_gui_basics.h>
-#include "../math/LoopbackCalibrator.h"
 #include "../audio/LabAudioEngine.h"
+#include "../math/LoopbackCalibrator.h"
 #include "session/ProfilingSessionContracts.h"
+#include <juce_gui_basics/juce_gui_basics.h>
 
-#include "../calibration/CalibrationProfileStore.h"
 #include "../calibration/CalibrationMatchEvaluator.h"
+#include "../calibration/CalibrationProfileStore.h"
 #include "../calibration/CalibrationSnapshot.h"
 #include "../calibration/LoopbackProfile.h"
 
@@ -30,12 +30,12 @@ class NativeCalibrationPanel : public juce::Component,
                                public juce::Timer
 {
 public:
-    using State = calibrationpanel::State;
-    using CalibrationSubView = calibrationpanel::SubView;
-    using NoiseBaselineState = calibrationpanel::NoiseBaselineState;
-    using LoopbackState = calibrationpanel::LoopbackState;
-    using NoiseBaselineReport = calibrationpanel::NoiseBaselineReport;
-    using LoopbackReport = calibrationpanel::LoopbackReport;
+    using State                  = calibrationpanel::State;
+    using CalibrationSubView     = calibrationpanel::SubView;
+    using NoiseBaselineState     = calibrationpanel::NoiseBaselineState;
+    using LoopbackState          = calibrationpanel::LoopbackState;
+    using NoiseBaselineReport    = calibrationpanel::NoiseBaselineReport;
+    using LoopbackReport         = calibrationpanel::LoopbackReport;
     using CalibrationDiagnostics = calibrationpanel::CalibrationDiagnostics;
 
     explicit NativeCalibrationPanel(audio::LabAudioEngine& engine);
@@ -82,7 +82,7 @@ public:
     void setCalibrationChannels(const juce::String& outCh, const juce::String& inCh)
     {
         calibrationOutputChannelName = outCh;
-        calibrationInputChannelName = inCh;
+        calibrationInputChannelName  = inCh;
         repaint();
     }
     [[nodiscard]] juce::String getCalibrationOutputChannel() const noexcept { return calibrationOutputChannelName; }
@@ -106,6 +106,9 @@ public:
 
     /** Hook to report calibration measurement progress (stage, progress 0-1, statusText, currentInDb). */
     std::function<void(const juce::String& stage, float progress, const juce::String& statusText, float currentDb)> onCalibrationProgress;
+
+    /** Hook fired on noise baseline (2A) verification completion (passed, noiseDbfs, errorReason). */
+    std::function<void(bool passed, float noiseDbfs, const juce::String& errorReason)> onNoiseBaselineComplete;
 
     /** Hook fired on calibration completion or failure. */
     std::function<void(bool success, const math::LoopbackCalibrationData& data, const juce::String& errorReason)> onCalibrationComplete;
@@ -193,35 +196,35 @@ private:
     // State
     //==========================================================================
     audio::LabAudioEngine& audioEngine;
-    State currentState { State::ReadyToMeasure };
+    State currentState{State::ReadyToMeasure};
     math::LoopbackCalibrationData calibrationData;
 
     calibration::CalibrationProfileStore profileStore;
     std::vector<calibration::CalibrationRecord> savedProfiles;
-    bool showSavedProfilesSection_ { false };
-    bool showProfileDetails_ { false };
-    int selectedProfileIndex_ { 0 };
+    bool showSavedProfilesSection_{false};
+    bool showProfileDetails_{false};
+    int selectedProfileIndex_{0};
     juce::String saveFeedbackText_;
 
-    juce::String calibrationOutputChannelName { "Output 1" };
-    juce::String calibrationInputChannelName { "Input 1" };
+    juce::String calibrationOutputChannelName{"Output 1"};
+    juce::String calibrationInputChannelName{"Input 1"};
 
-    juce::TextButton btnStartMeasure { "Start Loopback Calibration" };
-    juce::TextButton btnRecheckBaseline { "Re-check Baseline (2A)" };
-    juce::TextButton btnSkip { "Bypass Calibration" };
-    juce::TextButton btnContinue { "Continue to Step 3 ->" };
-    juce::TextButton btnRetry { "Retry Calibration" };
-    juce::TextButton btnVerifyDigital { "Verify Digital Latency" };
+    juce::TextButton btnStartMeasure{"Start Loopback Calibration"};
+    juce::TextButton btnRecheckBaseline{"Re-check Baseline (2A)"};
+    juce::TextButton btnSkip{"Bypass Calibration"};
+    juce::TextButton btnContinue{"Continue to Step 3 ->"};
+    juce::TextButton btnRetry{"Retry Calibration"};
+    juce::TextButton btnVerifyDigital{"Verify Digital Latency"};
 
-    juce::TextButton btnReuseCalibration { "Reuse Saved Calibration" };
-    juce::TextButton btnSaveCalibration { "Save Calibration" };
-    juce::TextButton btnToggleSavedProfiles { "Saved Profiles" };
-    juce::TextButton btnDeleteProfile { "Delete" };
-    juce::TextButton btnViewProfileDetails { "View Details" };
-    juce::TextButton btnPrevProfile { "<" };
-    juce::TextButton btnNextProfile { ">" };
+    juce::TextButton btnReuseCalibration{"Reuse Saved Calibration"};
+    juce::TextButton btnSaveCalibration{"Save Calibration"};
+    juce::TextButton btnToggleSavedProfiles{"Saved Profiles"};
+    juce::TextButton btnDeleteProfile{"Delete"};
+    juce::TextButton btnViewProfileDetails{"View Details"};
+    juce::TextButton btnPrevProfile{"<"};
+    juce::TextButton btnNextProfile{">"};
 
-    calibration::ActiveCalibrationAlignment activeAlignment { calibration::ActiveCalibrationAlignment::None };
+    calibration::ActiveCalibrationAlignment activeAlignment{calibration::ActiveCalibrationAlignment::None};
     std::optional<calibration::CalibrationRecord> matchingProfile_;
     calibration::CalibrationMatchEvaluation matchEvaluation_;
     calibration::CalibrationRecord activeCalibrationRecord_;
@@ -229,34 +232,34 @@ private:
     std::optional<calibration::CalibrationDraft> activeDraft_;
     calibration::CalibrationNoiseBaseline lastNoiseBaseline_;
 
-    CalibrationSubView activeSubView_ { CalibrationSubView::NoiseBaseline_2A };
-    NoiseBaselineState noiseBaselineState_ { NoiseBaselineState::NotChecked };
-    LoopbackState loopbackState_ { LoopbackState::Locked };
+    CalibrationSubView activeSubView_{CalibrationSubView::NoiseBaseline_2A};
+    NoiseBaselineState noiseBaselineState_{NoiseBaselineState::NotChecked};
+    LoopbackState loopbackState_{LoopbackState::Locked};
     NoiseBaselineReport noiseReport_;
     LoopbackReport loopbackReport_;
-    int preflightTicks_ { 0 };
+    int preflightTicks_{0};
 
-    juce::Label lblDisplayName { "lblDisplayName", "Profile Name:" };
+    juce::Label lblDisplayName{"lblDisplayName", "Profile Name:"};
     juce::TextEditor txtDisplayName;
 
-    bool isDigitalMode_ { false };
-    bool isDigitalVerified_ { false };
+    bool isDigitalMode_{false};
+    bool isDigitalVerified_{false};
     juce::String digitalStatusText_;
 
     juce::ProgressBar progressBar;
-    double progressValue { 0.0 };
-    int measurementStep { 0 };
-    int measurementDeadlineTicks_ { 0 };
-    bool finalizingCapture_ { false };
-    bool baselineArmed_ { false };
-    int baselineTicks_ { 0 };
-    bool autoAdvanceToSweep_ { false };
+    double progressValue{0.0};
+    int measurementStep{0};
+    int measurementDeadlineTicks_{0};
+    bool finalizingCapture_{false};
+    bool baselineArmed_{false};
+    int baselineTicks_{0};
+    bool autoAdvanceToSweep_{false};
     audio::CaptureRequirements activeCaptureRequirements_;
     audio::CaptureStatus lastCaptureStatus_;
 
     CalibrationDiagnostics lastDiagnostics_;
 
-    float liveInputPeak { 0.0f };
+    float liveInputPeak{0.0f};
     std::unique_ptr<audio::ScopedPhysicalLoopbackCapture> scopedCapture_;
     juce::Rectangle<int> stepCard2ABounds_;
     juce::Rectangle<int> stepCard2BBounds_;

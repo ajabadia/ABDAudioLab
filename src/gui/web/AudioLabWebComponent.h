@@ -2,10 +2,11 @@
 
 #include <WebView2Bridge/JuceWebView2Component.h>
 #include <WebView2Bridge/WebView2ResourceProvider.h>
-#include <juce_gui_extra/juce_gui_extra.h>
 #include <atomic>
+#include <juce_gui_extra/juce_gui_extra.h>
 #include <string>
 
+#include "../../core/SessionEventLog.h"
 #include "../session/ProfilingSessionContracts.h"
 #include "../session/ProfilingSessionController.h"
 
@@ -27,7 +28,7 @@ class ScopeWebFloatingWindow;
 class SoundIdTheme;
 class PluginScanDirectoriesModal;
 class MeasurementFloatingWindow;
-}
+} // namespace abdaudiolab::gui
 
 namespace abdaudiolab::gui::web
 {
@@ -54,8 +55,8 @@ public:
     using ProgressCallback = std::function<void(const juce::String& message, float progress)>;
 
     explicit AudioLabWebComponent(session::ProfilingSessionController* controller = nullptr,
-                                  const juce::String& devServerUrl = {},
-                                  ProgressCallback progressCb = nullptr);
+                                  const juce::String& devServerUrl                = {},
+                                  ProgressCallback progressCb                     = nullptr);
     ~AudioLabWebComponent() override;
 
     // juce::ChangeListener
@@ -99,10 +100,13 @@ public:
     void updateScopeTheme();
     void promptSetWorkingDirectory();
     void openWorkingDirectory();
+    void resetWorkingDirectory();
+    void emitLabDataPaths();
     void openPluginScanModal();
     void openMeasurementViewerWindow();
     void openMeasurementComparisonWindow();
     void emitStartupNotices();
+    void emitHardwareCatalog();
     void emitWorkspaceRecipes();
     void saveRecipeToWorkspace(const juce::var& recipeVar);
 
@@ -124,11 +128,11 @@ protected:
     void onPageLoaded() override;
 
 private:
-    session::ProfilingSessionController* controller_ { nullptr };
-    audio::LabAudioEngine* audioEngine_ { nullptr };
-    gui::NativeCalibrationPanel* calibrationPanel_ { nullptr };
-    core::PluginHostManager* pluginHostManager_ { nullptr };
-    gui::PluginWindowController* pluginWindowController_ { nullptr };
+    session::ProfilingSessionController* controller_{nullptr};
+    audio::LabAudioEngine* audioEngine_{nullptr};
+    gui::NativeCalibrationPanel* calibrationPanel_{nullptr};
+    core::PluginHostManager* pluginHostManager_{nullptr};
+    gui::PluginWindowController* pluginWindowController_{nullptr};
     std::unique_ptr<gui::ScopeWebFloatingWindow> scopeWebWindow_;
     std::unique_ptr<gui::SoundIdTheme> soundIdTheme_;
     std::unique_ptr<gui::PluginScanDirectoriesModal> pluginScanModal_;
@@ -139,17 +143,26 @@ private:
     session::ProfilingSessionSnapshot cachedSnapshot_;
     juce::File currentSessionFile_;
     std::unique_ptr<juce::FileChooser> activeFileChooser_;
-    bool openGuiAfterLoad_ { false };
+    bool openGuiAfterLoad_{false};
 
     juce::String devUrl_;
-    std::atomic<float> latestInDbfs_ { -60.0f };
-    std::atomic<float> latestOutDbfs_ { -60.0f };
-    std::atomic<bool> hasTelemetryUpdate_ { false };
+    std::atomic<float> latestInDbfs_{-60.0f};
+    std::atomic<float> latestOutDbfs_{-60.0f};
+    std::atomic<bool> hasTelemetryUpdate_{false};
 
     // Sonda Preflight - Monitoreo acumulado durante la ráfaga
-    std::atomic<bool> isPreflightProbing_ { false };
-    std::atomic<float> preflightMaxPeak_ { 0.0f };
-    std::atomic<float> preflightMaxRms_ { 0.0f };
+    std::atomic<bool> isPreflightProbing_{false};
+    std::atomic<float> preflightMaxPeak_{0.0f};
+    std::atomic<float> preflightMaxRms_{0.0f};
+
+    // Log de Eventos de Sesión (Paso 5 / Copilot / Modo Consultivo)
+    core::SessionEventLog sessionEventLog_;
+    uint64_t lastEmittedLogSeq_{0};
+    void emitSessionLogDelta();
+
+    // Proceso de entrenamiento neuronal local en segundo plano (Paso 5)
+    std::unique_ptr<juce::ChildProcess> trainingProcess_;
+    void checkTrainingProcessOutput();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AudioLabWebComponent)
 };

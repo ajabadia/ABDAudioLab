@@ -29,6 +29,7 @@ import {
 } from './stage3_data.js';
 import { showModalAlert, showSoundIdModal, showSoundIdPrompt } from '../components/SoundIdModal.js';
 import { OperatorStepModal } from '../components/OperatorStepModal.js';
+import { t } from '../locales/i18nHelper.js';
 
 export function renderStage3(container, state, onUpdate) {
   const isNativeHost = typeof window !== 'undefined' && !!(window.__JUCE__ && window.__JUCE__.backend);
@@ -184,11 +185,50 @@ export function renderStage3(container, state, onUpdate) {
     const completedPointsCount = suiteQueue.reduce((acc, t) => acc + (t.points ? t.points.filter(p => p.status === 'COMPLETED').length : 0), 0);
     const isClean = !!window.__ABDAudioLab_signalPathVerified__;
 
+    const target = state.selectedTarget || state.target;
+    const targetName = target ? (target.name || target.shortName || 'Target Selected') : 'No Target Selected';
+    const isTargetLocked = Boolean(target && (target.id || target.name));
+    const audioDev = state.audioDevice || null;
+    const isAudioReady = Boolean(audioDev && (audioDev.audioInOk || audioDev.activeInputs > 0));
+    const isMidiReady = Boolean(target && target.isPlugin ? true : (audioDev && (audioDev.midiInOk || audioDev.midiOutOk)));
+    const isCalibrated = Boolean(state.calibrationMetrics || window.__ABDAudioLab_calibrationValid__);
+
+    const readinessHtml = `
+      <div class="readiness-strip" style="display:flex; align-items:center; gap:16px; padding:10px 16px; background:var(--color-panel-surface-elevated, #161f2c); border-bottom:1px solid var(--color-panel-border, rgba(255,255,255,0.08)); font-size:11px; flex-wrap:wrap;">
+        <span style="font-weight:700; color:var(--color-text-muted); letter-spacing:0.5px;">${t('audiolab.stage4Acquisition.readinessHeader', 'ESTADO DE PREPARACIÓN')}:</span>
+        
+        <span style="display:inline-flex; align-items:center; gap:6px;">
+          <span style="width:7px; height:7px; border-radius:50%; background:${isTargetLocked ? 'var(--color-accent, #00e676)' : 'var(--color-danger, #ff5252)'}; box-shadow:0 0 6px ${isTargetLocked ? 'rgba(0,230,118,0.5)' : 'rgba(255,82,82,0.5)'};"></span>
+          <span style="color:var(--color-text-main); font-weight:600;">${t('audiolab.stage4Acquisition.deviceIndicator', 'Dispositivo')}: ${targetName}</span>
+        </span>
+
+        <span style="display:inline-flex; align-items:center; gap:6px;">
+          <span style="width:7px; height:7px; border-radius:50%; background:${isAudioReady ? 'var(--color-accent, #00e676)' : 'var(--color-danger, #ff5252)'}; box-shadow:0 0 6px ${isAudioReady ? 'rgba(0,230,118,0.5)' : 'rgba(255,82,82,0.5)'};"></span>
+          <span style="color:var(--color-text-muted);">${t('audiolab.stage4Acquisition.audioIndicator', 'Audio')}: ${isAudioReady ? t('audiolab.stage4Acquisition.audioActive', 'Activo') : t('audiolab.stage4Acquisition.audioDisconnected', 'Desconectado')}</span>
+        </span>
+
+        <span style="display:inline-flex; align-items:center; gap:6px;">
+          <span style="width:7px; height:7px; border-radius:50%; background:${isMidiReady ? 'var(--color-accent, #00e676)' : 'var(--color-warning, #ffb300)'}; box-shadow:0 0 6px ${isMidiReady ? 'rgba(0,230,118,0.5)' : 'rgba(255,179,0,0.5)'};"></span>
+          <span style="color:var(--color-text-muted);">${t('audiolab.stage4Acquisition.midiIndicator', 'MIDI')}: ${isMidiReady ? t('audiolab.stage4Acquisition.midiLinked', 'Enlazado') : t('audiolab.stage4Acquisition.midiManual', 'Manual')}</span>
+        </span>
+
+        <span style="display:inline-flex; align-items:center; gap:6px;">
+          <span style="width:7px; height:7px; border-radius:50%; background:${isCalibrated ? 'var(--color-accent, #00e676)' : 'var(--color-warning, #ffb300)'}; box-shadow:0 0 6px ${isCalibrated ? 'rgba(0,230,118,0.5)' : 'rgba(255,179,0,0.5)'};"></span>
+          <span style="color:var(--color-text-muted);">${t('audiolab.stage4Acquisition.loopbackIndicator', 'Loopback')}: ${isCalibrated ? t('audiolab.stage4Acquisition.loopbackCalibrated', 'Calibrado') : t('audiolab.stage4Acquisition.loopbackUncalibrated', 'Sin calibrar')}</span>
+        </span>
+
+        <span style="margin-left:auto; display:inline-flex; align-items:center; gap:6px; font-weight:700; color:${(isTargetLocked && isAudioReady) ? 'var(--color-accent, #00e676)' : 'var(--color-warning, #ffb300)'};">
+          ${(isTargetLocked && isAudioReady) ? t('audiolab.stage4Acquisition.readyBadge', '✓ LISTO PARA PERFILAR') : t('audiolab.stage4Acquisition.notReadyBadge', '⚠ REQUISITOS INCOMPLETOS')}
+        </span>
+      </div>
+    `;
+
     container.innerHTML = `
+      ${readinessHtml}
       <div class="stage-header stage3-main-header">
         <div>
-          <h2>Step 4: Signal Acquisition &amp; Metrology</h2>
-          <p>Multi-stimulus excitation battery, live 8-tab response telemetry, and high-fidelity physical parameter matrix.</p>
+          <h2>${t('audiolab.stage4Acquisition.title', 'Paso 4: Adquisición de Medidas Acústicas')}</h2>
+          <p>${t('audiolab.stage4Acquisition.subtitle', 'Inyección automática de barridos sinusoidales logarítmicos y captura de respuestas al impulso.')}</p>
         </div>
       </div>
 
@@ -198,15 +238,15 @@ export function renderStage3(container, state, onUpdate) {
       <!-- Unified Metrology & Points Progress Footer Banner -->
       <div class="stage3-footer-banner">
         <div class="stage3-footer-left">
-          <span id="dotSnrFooter" class="status-dot ${isClean ? 'dot-clean' : ''}"></span>
-          <span style="color:var(--color-text-main);">SNR: <strong id="valSnrLiveFooter">${isClean ? '98.5 dB' : '-96.0 dB'}</strong></span>
-          <span id="badgeToleranceFooter" class="badge ${isClean ? 'badge-accent' : 'badge-danger'} badge-xs">${isClean ? 'PASS' : 'LOW'}</span>
+          <span id="dotSnrFooter" class="status-dot ${isCalibrated ? 'dot-clean' : ''}"></span>
+          <span style="color:var(--color-text-main);">${t('audiolab.stage4Acquisition.snrLabel', 'SNR')}: <strong id="valSnrLiveFooter">${state.calibrationMetrics?.snrDb ? `${state.calibrationMetrics.snrDb.toFixed(1)} dB` : '-- dB'}</strong></span>
+          <span id="badgeToleranceFooter" class="badge ${isCalibrated ? 'badge-accent' : 'badge-warning'} badge-xs">${isCalibrated ? t('audiolab.stage4Acquisition.tolerancePass', 'PASS') : t('audiolab.stage4Acquisition.toleranceUncalibrated', 'SIN CALIBRAR')}</span>
           <span class="noise-sep">•</span>
-          <span>Noise: <strong id="valNoiseLiveFooter">${isClean ? '-96.0 dBFS' : '-48.5 dBFS'}</strong></span>
+          <span>${t('audiolab.stage4Acquisition.noiseLabel', 'Ruido')}: <strong id="valNoiseLiveFooter">${state.calibrationMetrics?.noiseFloorDbfs ? `${state.calibrationMetrics.noiseFloorDbfs.toFixed(1)} dBFS` : '-- dBFS'}</strong></span>
         </div>
 
         <div class="stage3-footer-right">
-          <span>Recorded: <strong id="valRecordedLive" class="mono-num">${completedPointsCount}</strong> of <span id="valTotalStatesLive">${totalPointsCount}</span> states</span>
+          <span>${t('audiolab.stage4Acquisition.footerRecorded', 'Grabados')}: <strong id="valRecordedLive" class="mono-num">${completedPointsCount}</strong> ${t('audiolab.stage4Acquisition.footerOf', 'de')} <span id="valTotalStatesLive">${totalPointsCount}</span> ${t('audiolab.stage4Acquisition.footerStates', 'estados')}</span>
         </div>
       </div>
     `;
@@ -240,6 +280,7 @@ export function renderStage3(container, state, onUpdate) {
     const history = test.points.filter((p, i) => i < pIdx && p.status === 'COMPLETED');
     const testIdx = suiteQueue.findIndex(t => t === test || t.id === test.id);
     const measuredCurve = pt.curve || (window.__ABDAudioLab_measuredCurves__ && window.__ABDAudioLab_measuredCurves__[0]) || null;
+    const posStr = (pt.posPct || 0).toFixed(1);
     return {
       testIndex: testIdx >= 0 ? testIdx : activeTestIndex,
       pointIndex: pIdx,
@@ -250,8 +291,13 @@ export function renderStage3(container, state, onUpdate) {
       posPct: typeof pt.posPct === 'number' ? pt.posPct : 50,
       controls: test.controls || [],
       promptMessage: isInspect
-        ? `Inspection Mode: Point #${pIdx + 1} of ${test.points.length} (${(pt.posPct || 0).toFixed(1)}% Position)`
-        : `Step #${pIdx + 1} of ${test.points.length}: Set physical controls to target markers, then press [Space] to acquire.`,
+        ? t('audiolab.stage4Acquisition.stepPromptInspect', 'Modo Inspección: Punto #{current} de {total} (Posición {pos}%)')
+            .replace('{current}', pIdx + 1)
+            .replace('{total}', test.points.length)
+            .replace('{pos}', posStr)
+        : t('audiolab.stage4Acquisition.stepPromptManual', 'Paso #{current} de {total}: Ajusta los controles físicos a las marcas indicadas y pulsa [Espacio] para medir.')
+            .replace('{current}', pIdx + 1)
+            .replace('{total}', test.points.length),
       historyPoints: history,
       curve: measuredCurve,
       pointsList: test.points.map(p => ({
@@ -711,13 +757,15 @@ export function renderStage3(container, state, onUpdate) {
       const defaultName = activeTest ? `${activeTest.title.replace(/^[0-9]+\.\s*/, '')} Recipe` : 'New Measurement Recipe';
 
       showSoundIdPrompt({
-        title: 'Promote Test Suite to Reusable Recipe',
-        message: `Certify and save "${activeTest ? activeTest.title : 'Active Test Battery'}" (${activeTest ? activeTest.totalPoints : 0} parameter states) as a portable Measurement Recipe Template.\n\nEnter a name for this new preset template:`,
+        title: t('audiolab.stage4Acquisition.promotePromptTitle', 'Convertir Batería a Receta Reutilizable'),
+        message: t('audiolab.stage4Acquisition.promotePromptMsg', 'Certifica y guarda "{title}" ({points} estados de parámetros) como plantilla de Receta de Medición portátil.\n\nIntroduce un nombre para la nueva plantilla:')
+          .replace('{title}', activeTest ? activeTest.title : 'Active Test Battery')
+          .replace('{points}', activeTest ? activeTest.totalPoints : 0),
         defaultValue: defaultName,
-        placeholder: 'e.g. Lead Tone Distortion Sweep',
+        placeholder: 'ej. Lead Tone Distortion Sweep',
         type: 'info',
-        confirmText: 'Promote to Recipe',
-        cancelText: 'Cancel'
+        confirmText: t('audiolab.stage4Acquisition.promotePromptBtn', 'Promover a Receta'),
+        cancelText: t('audiolab.dialogs.cancelBtn', 'Cancelar')
       }).then(chosenName => {
         if (!chosenName) return;
 
@@ -771,10 +819,11 @@ export function renderStage3(container, state, onUpdate) {
         renderFrame();
 
         showModalAlert({
-          title: 'Recipe Template Promoted',
-          message: `Recipe "${chosenName}" has been successfully saved to your Working Directory presets and registered in the Recipe Catalog.\n\nIt is now selected and available whenever you add a new test.`,
+          title: t('audiolab.stage4Acquisition.promoteSuccessTitle', 'Plantilla de Receta Promovida'),
+          message: t('audiolab.stage4Acquisition.promoteSuccessMsg', 'La receta "{name}" se ha guardado en tus presets del Directorio de Trabajo y se ha registrado en el Catálogo de Recetas.\n\nYa está disponible cada vez que añadas un nuevo ensayo.')
+            .replace('{name}', chosenName),
           type: 'success',
-          confirmText: 'Done'
+          confirmText: t('audiolab.common.close', 'CERRAR')
         });
       });
     } else if (action === 'autoRunAcquisition') {
@@ -803,10 +852,13 @@ export function renderStage3(container, state, onUpdate) {
       }));
 
       showModalAlert({
-        title: 'Signal Path Verified',
-        message: 'Audio interface and hardware signal path verified successfully.\n\nPeak: -18.2 dBFS • SNR: 94.2 dB • Noise Floor: -96.0 dBFS.\nSignal path is clean and within operational tolerances.',
+        title: t('audiolab.stage4Acquisition.signalPathVerifiedTitle', 'Ruta de Señal Verificada'),
+        message: t('audiolab.stage4Acquisition.signalPathVerifiedMsg', 'Interfaz de audio y conexionado de hardware verificados con éxito.\n\nPico: {peak} dBFS • RMS: {rms} dBFS • SNR: {snr} dB.\nLa ruta de señal es limpia y está dentro de las tolerancias operativas.')
+          .replace('{peak}', '-18.2')
+          .replace('{rms}', '-23.5')
+          .replace('{snr}', '94.2'),
         type: 'success',
-        confirmText: 'Done'
+        confirmText: t('audiolab.common.close', 'CERRAR')
       });
     }, 900);
   }
@@ -1147,10 +1199,13 @@ export function renderStage3(container, state, onUpdate) {
     const snr = (data && typeof data.snrDb === 'number') ? data.snrDb : 94.2;
 
     showModalAlert({
-      title: 'Signal Path Verified',
-      message: `Audio interface and hardware signal path verified successfully.\n\nPeak: ${peak.toFixed(1)} dBFS • RMS: ${rms.toFixed(1)} dBFS • SNR: ${snr.toFixed(1)} dB.\nSignal path is clean and within operational tolerances.`,
+      title: t('audiolab.stage4Acquisition.signalPathVerifiedTitle', 'Ruta de Señal Verificada'),
+      message: t('audiolab.stage4Acquisition.signalPathVerifiedMsg', 'Interfaz de audio y conexionado de hardware verificados con éxito.\n\nPico: {peak} dBFS • RMS: {rms} dBFS • SNR: {snr} dB.\nLa ruta de señal es limpia y está dentro de las tolerancias operativas.')
+        .replace('{peak}', peak.toFixed(1))
+        .replace('{rms}', rms.toFixed(1))
+        .replace('{snr}', snr.toFixed(1)),
       type: 'success',
-      confirmText: 'Done'
+      confirmText: t('audiolab.common.close', 'CERRAR')
     });
   };
 

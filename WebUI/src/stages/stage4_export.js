@@ -13,6 +13,7 @@
 
 import { Knob } from '@components/knob.js';
 import { showModalAlert, showSoundIdModal } from '../components/SoundIdModal.js';
+import { t } from '../locales/i18nHelper.js';
 
 /**
  * Parses external SPICE AC analysis exports (e.g. LTSpice .txt/.csv), standard CSVs, or JSON curves.
@@ -176,7 +177,7 @@ function drawDecimatedCurves(svgEl, curves, overlayPoints = null) {
     svgEl.innerHTML = `
       ${gridSvg}
       <text x="${padL + plotW / 2}" y="${padT + plotH / 2}" text-anchor="middle" font-size="12" fill="var(--color-text-dim)" font-family="sans-serif">
-        No completed frequency response curves captured yet. Complete a profiling session in Step 3 to visualize the hardware transfer function.
+        No completed frequency response curves captured yet. Complete a profiling session in Step 4 to visualize the hardware transfer function.
       </text>
     `;
     return null;
@@ -281,16 +282,16 @@ export function renderStage4(container, state, onUpdate) {
   if (!hasEvaluation) {
     container.innerHTML = `
       <div class="stage-header">
-        <h2>Step 5: Results &amp; Model Export</h2>
-        <p>Metrological evaluation of the physical model against the held-out validation set.</p>
+        <h2>${t('audiolab.stage5Export.title', 'Paso 5: Resultados, Metrología y Exportación')}</h2>
+        <p>${t('audiolab.stage5Export.subtitle', 'Inspecciona la exactitud matemática del modelo acústico generado y descarga los artefactos de producción.')}</p>
       </div>
       <div class="module" style="padding: 48px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--color-text-muted); background: var(--color-panel-bg); border: 1px dashed var(--color-panel-border-dim); border-radius: 10px; min-height: 380px;">
         <div style="width: 140px; height: 140px; margin-bottom: 20px; display: flex; align-items: center; justify-content: center;">
           <img src="${getThemeNoDeviceImage()}" alt="No Model Evaluation" style="max-width: 100%; max-height: 100%; object-fit: contain;" onerror="this.src='interfaces/nodevice2_white.webp'" />
         </div>
-        <div style="font-size: 16px; font-weight: 700; color: var(--color-text-main); margin-bottom: 8px;">No Active Model Evaluation</div>
+        <div style="font-size: 16px; font-weight: 700; color: var(--color-text-main); margin-bottom: 8px;">${t('audiolab.stage5Export.verdictRejected', 'Sin Evaluación de Modelo Activa')}</div>
         <p style="font-size: 13px; max-width: 520px; margin: 0 auto; line-height: 1.5; color: var(--color-text-muted);">
-          To obtain reproducible metrological metrics and verify tolerances, complete the previous acquisition steps or load a capture session from the File menu.
+          ${t('audiolab.readiness.notReady', 'Para obtener métricas metrológicas reproducibles y verificar tolerancias, completa los pasos anteriores de adquisición o carga una sesión desde el menú Archivo.')}
         </p>
       </div>
     `;
@@ -305,8 +306,8 @@ export function renderStage4(container, state, onUpdate) {
   container.innerHTML = `
     <div class="stage4-container">
       <div class="stage-header">
-        <h2>Step 5: Results &amp; Model Export</h2>
-        <p>Physical model evaluated against the held-out validation set with reproducible metrological metrics.</p>
+        <h2>${t('audiolab.stage5Export.title', 'Paso 5: Resultados, Metrología y Exportación')}</h2>
+        <p>${t('audiolab.stage5Export.subtitle', 'Inspecciona la exactitud matemática del modelo acústico generado y descarga los artefactos de producción.')}</p>
       </div>
 
       <!-- Box 1: Physical Model Metrology & Certification (Full Width with Art5) -->
@@ -331,45 +332,45 @@ export function renderStage4(container, state, onUpdate) {
             <div style="display: flex; align-items: center; gap: 6px; overflow: hidden; min-width: 0;">
               <span style="color:var(--color-text-dim); font-size: 10px;">SHA-256:</span>
               <span id="hashDisplay" class="hash-text" style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap; max-width: 480px;" title="${data.sha256}">${data.sha256}</span>
-              <span class="badge badge-accent badge-xs">VERIFIED</span>
+              <span class="badge badge-accent badge-xs">${t('audiolab.stage5Export.hashVerified', 'VERIFICADO')}</span>
             </div>
-            <button id="copyHashBtn" class="btn btn-xs btn-outline" style="flex-shrink: 0;">Copy</button>
+            <button id="copyHashBtn" class="btn btn-xs btn-outline" style="flex-shrink: 0;">${t('audiolab.stage5Export.copyHashBtn', 'Copiar')}</button>
           </div>
 
           <!-- 6 Metrology Metrics Grid (Full width 6 columns) -->
           <div class="metrics-grid stage4-metrics-grid">
             <div class="metric-tile">
-              <span class="metric-label">Dynamic Range</span>
+              <span class="metric-label">${t('audiolab.stage5Export.dynRangeLabel', 'Rango Dinámico')}</span>
               <div class="metric-value ${isAccepted ? 'good' : 'bad'}" id="metricDynRange">
                 ${typeof data.dynamicRangeDb === 'number' ? data.dynamicRangeDb.toFixed(1) : '96.2'}<span class="metric-unit">dB</span>
               </div>
             </div>
             <div class="metric-tile">
-              <span class="metric-label">Peak Level</span>
+              <span class="metric-label">${t('audiolab.stage5Export.peakLevelLabel', 'Nivel de Pico')}</span>
               <div class="metric-value ${isAccepted ? 'good' : 'warn'}" id="metricPeak">
                 ${typeof data.lastPeakDb === 'number' ? data.lastPeakDb.toFixed(1) : '-18.2'}<span class="metric-unit">dBFS</span>
               </div>
             </div>
             <div class="metric-tile">
-              <span class="metric-label">Noise Floor (RMS)</span>
+              <span class="metric-label">${t('audiolab.stage5Export.noiseFloorLabel', 'Piso de Ruido (RMS)')}</span>
               <div class="metric-value ${isAccepted ? 'good' : 'bad'}" id="metricRms">
                 ${typeof data.lastRmsDb === 'number' ? data.lastRmsDb.toFixed(1) : '-96.0'}<span class="metric-unit">dBFS</span>
               </div>
             </div>
             <div class="metric-tile">
-              <span class="metric-label">ENOB Resolution</span>
+              <span class="metric-label">${t('audiolab.stage5Export.enobLabel', 'Resolución ENOB')}</span>
               <div class="metric-value ${isAccepted ? 'good' : 'bad'}" id="metricEnob">
                 ${typeof data.enobBits === 'number' ? data.enobBits.toFixed(1) : '15.7'}<span class="metric-unit">bits</span>
               </div>
             </div>
             <div class="metric-tile">
-              <span class="metric-label">Spectral Corr. ρ</span>
+              <span class="metric-label">${t('audiolab.stage5Export.spectralCorrLabel', 'Corr. Espectral ρ')}</span>
               <div class="metric-value ${isAccepted ? 'good' : 'warn'}" id="metricRho">
                 ${typeof data.spectralCorrelationRho === 'number' ? data.spectralCorrelationRho.toFixed(4) : '0.9998'}
               </div>
             </div>
             <div class="metric-tile">
-              <span class="metric-label">Valid Domain</span>
+              <span class="metric-label">${t('audiolab.stage5Export.validDomainLabel', 'Dominio Válido')}</span>
               <div class="metric-value" id="metricDomain" style="font-size:12px; font-weight:700;">
                 20Hz - 24kHz
               </div>
@@ -378,7 +379,7 @@ export function renderStage4(container, state, onUpdate) {
 
           <!-- Metrology Verdict Banner -->
           <div id="verdictBanner" class="verdict-banner ${isAccepted ? 'banner-accepted' : 'banner-rejected'}">
-            ${data.message || (isAccepted ? 'All physical measurement criteria verified within tolerance bounds.' : 'Measurement tolerances exceeded. Export blocked.')}
+            ${data.message || (isAccepted ? t('audiolab.stage5Export.verdictAccepted', 'Criterios de medición físicos verificados dentro de los márgenes de tolerancia.') : t('audiolab.stage5Export.verdictRejected', 'Tolerancias de medición excedidas. Exportación bloqueada.'))}
           </div>
         </div>
       </div>
@@ -392,22 +393,22 @@ export function renderStage4(container, state, onUpdate) {
         <div class="stage4-card-main-content">
           <div class="chart-header" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
             <div style="display: flex; align-items: center; gap: 10px;">
-              <span class="chart-title">METROLOGICAL FREQUENCY RESPONSE &amp; TRANSFER FUNCTION (dB)</span>
+              <span class="chart-title">${t('audiolab.stage5Export.chartTitle', 'RESPUESTA EN FRECUENCIA Y FUNCIÓN DE TRANSFERENCIA METROLÓGICA (dB)')}</span>
               <span id="overlayMetricsBadge" class="badge badge-accent badge-xs" style="display:none; font-family:var(--font-mono, monospace);"></span>
             </div>
             <div style="display: flex; align-items: center; gap: 14px;">
               <div class="chart-legend">
-                <div class="legend-item"><span class="legend-color" style="background: var(--color-accent);"></span>Measured Hardware Response</div>
-                <div class="legend-item"><span class="legend-color" style="background: var(--color-info);"></span>Model Fit</div>
-                <div class="legend-item" id="legendOverlayItem" style="display:none;"><span class="legend-color" style="background: #38bdf8;"></span>SPICE / Reference</div>
-                <div class="legend-item" id="legendResidualItem" style="display:none;"><span class="legend-color" style="background: #f97316;"></span>Error (ΔdB)</div>
+                <div class="legend-item"><span class="legend-color" style="background: var(--color-accent);"></span>${t('audiolab.stage5Export.legendMeasured', 'Respuesta Medida Hardware')}</div>
+                <div class="legend-item"><span class="legend-color" style="background: var(--color-info);"></span>${t('audiolab.stage5Export.legendModel', 'Ajuste del Modelo')}</div>
+                <div class="legend-item" id="legendOverlayItem" style="display:none;"><span class="legend-color" style="background: #38bdf8;"></span>${t('audiolab.stage5Export.legendSpice', 'SPICE / Referencia')}</div>
+                <div class="legend-item" id="legendResidualItem" style="display:none;"><span class="legend-color" style="background: #f97316;"></span>${t('audiolab.stage5Export.legendResidual', 'Error (ΔdB)')}</div>
               </div>
               <div style="display: flex; align-items: center; gap: 6px;">
                 <input type="file" id="spiceFileInput" accept=".csv,.txt,.json,.dat" style="display:none;" />
-                <button id="overlaySpiceBtn" class="btn btn-xs btn-outline" style="font-weight:600;" title="Load external SPICE simulation AC analysis or CSV reference curve to compare against measured hardware">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; vertical-align:middle; margin-right:4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>+ Overlay SPICE / Reference...
+                <button id="overlaySpiceBtn" class="btn btn-xs btn-outline" style="font-weight:600;" title="${t('audiolab.stage5Export.overlaySpiceTooltip', 'Cargar curva de referencia CSV o análisis AC de SPICE para comparar con el hardware medido')}">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; vertical-align:middle; margin-right:4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>${t('audiolab.stage5Export.overlaySpiceBtn', '+ Superponer SPICE / Ref...')}
                 </button>
-                <button id="clearOverlayBtn" class="btn btn-xs btn-outline" style="display:none;" title="Remove overlaid reference curve">Clear</button>
+                <button id="clearOverlayBtn" class="btn btn-xs btn-outline" style="display:none;" title="${t('audiolab.stage5Export.clearOverlayTooltip', 'Eliminar curva de referencia superpuesta')}">${t('audiolab.stage5Export.clearOverlayBtn', 'Limpiar')}</button>
               </div>
             </div>
           </div>
@@ -422,28 +423,74 @@ export function renderStage4(container, state, onUpdate) {
       <div class="stage4-audition-bar" style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: var(--color-panel-surface); border: 1px solid var(--color-panel-border); border-radius: var(--radius-md); margin-top: 4px;">
         <div style="display: flex; flex-direction: column; gap: 4px;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span class="chart-title" style="font-size: 13px; font-weight: 700;">Recorded Audio Verification &amp; FAIR Artifacts</span>
+            <span class="chart-title" style="font-size: 13px; font-weight: 700;">${t('audiolab.stage5Export.fairTitle', 'Verificación de Audio Grabado y Artefactos FAIR')}</span>
             <span class="badge badge-accent badge-xs">WAV Float32</span>
           </div>
-          <span style="font-size: 11px; color: var(--color-text-dim);">Inspect and listen to verified audio files recorded from <strong>${targetIdentity}</strong> (raw captured audio, test stimulus, and deconvolved impulse response <em>h[n]</em>).</span>
+          <span style="font-size: 11px; color: var(--color-text-dim);">${t('audiolab.stage5Export.fairSubtitle', 'Inspecciona y escucha los audios grabados verificados del hardware (captura cruda, estímulo de prueba y respuesta al impulso deconvolucionada h[n]).')}</span>
         </div>
         <div style="display: flex; gap: 10px; align-items: center;">
-          <button id="openPlayerBtn" class="btn btn-primary btn-md" style="font-weight: 600; padding: 8px 18px;" title="Open FAIR Measurement Audio Player to listen to and inspect recorded audio waveforms">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; vertical-align:middle; margin-right:6px;"><path d="M3 10v4M7 6v12M11 3v18M15 8v8M19 11v2M21 12v0"></path></svg>Open Waveform Player
+          <button id="openPlayerBtn" class="btn btn-primary btn-md" style="font-weight: 600; padding: 8px 18px;" title="${t('audiolab.stage5Export.openWaveformTooltip', 'Abrir reproductor de audio de medición FAIR para escuchar e inspeccionar ondas grabadas')}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; vertical-align:middle; margin-right:6px;"><path d="M3 10v4M7 6v12M11 3v18M15 8v8M19 11v2M21 12v0"></path></svg>${t('audiolab.stage5Export.openWaveformBtn', 'Abrir Reproductor FAIR')}
           </button>
         </div>
+      </div>
+
+      <!-- Box 3.5: Local Neural / RTNeural Training (Paso 5 - Linea A) -->
+      <div class="stage4-audition-bar" style="display: flex; flex-direction: column; gap: 10px; padding: 14px 20px; background: var(--color-panel-surface); border: 1px solid var(--color-panel-border); border-radius: var(--radius-md); margin-top: 4px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+          <div style="display: flex; flex-direction: column; gap: 3px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span class="chart-title" style="font-size: 13px; font-weight: 700;">${t('audiolab.stage5Export.neuralTraining.title', 'Entrenamiento Neuronal Local (NAM / RTNeural)')}</span>
+              <span id="neuralTrainStatusBadge" class="badge badge-outline badge-xs">LOCAL (NUMPY / PYTORCH)</span>
+            </div>
+            <span style="font-size: 11px; color: var(--color-text-dim);">
+              ${t('audiolab.stage5Export.neuralTraining.desc', 'Entrena un modelo residual RTNeural 16x16 (cabecera C++20 alignas(16) .h + .json con validacion Holdout 80/20) sobre el par (input.wav, target.wav) exportado.')}
+            </span>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <button id="startNeuralTrainBtn" class="btn btn-outline btn-sm" style="font-weight: 600; ${isNativeHost ? '' : 'opacity: 0.55; cursor: not-allowed;'}" ${isNativeHost ? '' : 'disabled title="Requiere ABDAudioLab Desktop"'}>
+              ${t('audiolab.stage5Export.neuralTraining.startBtn', 'Entrenar Modelo RTNeural')}
+            </button>
+            <button id="cancelNeuralTrainBtn" class="btn btn-outline btn-sm" style="display:none; color:var(--color-warning);">
+              ${t('audiolab.stage5Export.neuralTraining.cancelBtn', 'Cancelar')}
+            </button>
+          </div>
+        </div>
+        <div id="neuralTrainProgressContainer" style="display: none; flex-direction: column; gap: 6px;">
+          <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--color-text-dim);">
+            <span id="neuralTrainProgressText">${t('audiolab.stage5Export.neuralTraining.initWorker', 'Inicializando worker local Python/NumPy...')}</span>
+            <span id="neuralTrainMetricsText" style="font-family: monospace;">Epoch 0/80</span>
+          </div>
+          <div style="width: 100%; height: 6px; background: rgba(0,0,0,0.3); border-radius: 3px; overflow: hidden;">
+            <div id="neuralTrainProgressBar" style="width: 0%; height: 100%; background: var(--color-accent); transition: width 0.2s;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Box 3.6: Grey-Box Physical Law Optimization (T6.2) -->
+      <div class="stage4-audition-bar" style="display: flex; flex-direction: column; gap: 8px; padding: 14px 20px; background: var(--color-panel-surface); border: 1px solid var(--color-panel-border); border-radius: var(--radius-md); margin-top: 4px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span class="chart-title" style="font-size: 13px; font-weight: 700;">${t('audiolab.stage5Export.greybox.title', 'Ajuste de Ecuaciones Físicas C++ (Grey-Box)')}</span>
+            <span id="greyboxFitBadge" class="badge badge-outline badge-xs">${t('audiolab.stage5Export.greybox.badgeDeterministic', 'CIENTÍFICO DETERMINISTA')}</span>
+          </div>
+          <button id="btnFitGreybox" class="btn btn-outline btn-sm" style="font-weight: 600;">
+            ${t('audiolab.stage5Export.greybox.fitBtn', 'Ajustar Ley Física C++')}
+          </button>
+        </div>
+        <div id="greyboxSnippetContainer" style="display: none; background: rgba(0,0,0,0.35); padding: 10px 14px; border-radius: 4px; font-family: monospace; font-size: 11px; color: #a5d6a7; border-left: 3px solid var(--color-accent); white-space: pre-wrap;"></div>
       </div>
 
       <!-- Box 4: Actions Footer (Aligned to Bottom) -->
       <div class="actions-footer">
         <button id="exportPackageBtn" class="btn btn-primary btn-xl" style="flex: 1;" ${data.canExport ? '' : 'disabled'}>
-          ${data.canExport ? 'Export Production Package (C++20, NAM, HTML)' : 'Export Blocked (Verification Rejected)'}
+          ${data.canExport ? t('audiolab.stage5Export.exportPackageBtn', 'Exportar Paquete de Producción (C++20, NAM, HTML)') : t('audiolab.stage5Export.exportBlockedBtn', 'Exportación Bloqueada (Verificación Rechazada)')}
         </button>
         <div class="secondary-actions">
-          <button id="exportDatasetBtn" class="btn btn-accent btn-xl" style="font-weight:700;" title="Export empirical frequency response, phase, harmonics and metrology to open CSV or JSON dataset">Export Dataset (CSV / JSON)</button>
-          <button id="exportWavsBtn" class="btn btn-outline btn-xl" title="Open directory containing all 24-bit raw audio WAV takes">Export Takes (WAV)</button>
-          <button id="openHtmlBtn" class="btn btn-info btn-xl">Open HTML Report</button>
-          <button id="newSessionBtn" class="btn btn-outline btn-xl">New Session</button>
+          <button id="exportDatasetBtn" class="btn btn-accent btn-xl" style="font-weight:700;" title="${t('audiolab.stage5Export.exportDatasetTooltip', 'Exportar respuesta empírica, fase, armónicos y metrología a dataset abierto CSV o JSON')}">${t('audiolab.stage5Export.exportDatasetBtn', 'Exportar Dataset (CSV / JSON)')}</button>
+          <button id="exportWavsBtn" class="btn btn-outline btn-xl" title="${t('audiolab.stage5Export.exportWavsTooltip', 'Abrir directorio con todas las tomas de audio WAV crudo de 24-bit')}">${t('audiolab.stage5Export.exportWavsBtn', 'Exportar Tomas (WAV)')}</button>
+          <button id="openHtmlBtn" class="btn btn-info btn-xl">${t('audiolab.stage5Export.openHtmlBtn', 'Abrir Informe HTML')}</button>
+          <button id="newSessionBtn" class="btn btn-outline btn-xl">${t('audiolab.stage5Export.newSessionBtn', 'Nueva Sesión')}</button>
         </div>
       </div>
     </div>
@@ -500,10 +547,10 @@ export function renderStage4(container, state, onUpdate) {
         const pts = parseSpiceOrCsv(text);
         if (pts.length === 0) {
           showModalAlert({
-            title: 'File Parse Error',
-            message: 'Could not extract frequency/dB points from selected file. Supported formats: LTSpice AC text exports, standard CSV (freq,mag), or JSON curve.',
+            title: t('audiolab.stage5Export.fileParseErrorTitle', 'Error al Leer Archivo'),
+            message: t('audiolab.stage5Export.fileParseErrorMsg', 'No se pudieron extraer puntos de frecuencia/dB del archivo seleccionado. Formatos soportados: exportaciones de texto LTSpice AC, CSV estándar (freq, mag) o curvas JSON.'),
             type: 'warning',
-            confirmText: 'Understood'
+            confirmText: t('audiolab.dialogs.understoodBtn', 'Entendido')
           });
           return;
         }
@@ -527,11 +574,163 @@ export function renderStage4(container, state, onUpdate) {
   if (copyBtn) {
     copyBtn.addEventListener('click', () => {
       navigator.clipboard.writeText(data.sha256).then(() => {
-        copyBtn.textContent = 'Copied';
-        setTimeout(() => copyBtn.textContent = 'Copy', 1500);
+        copyBtn.textContent = t('audiolab.stage5Export.copiedHashBtn', 'Copiado');
+        setTimeout(() => {
+          copyBtn.textContent = t('audiolab.stage5Export.copyHashBtn', 'Copiar');
+        }, 1500);
       });
     });
   }
+
+  // Neural Training Local Worker Listeners
+  const startNeuralTrainBtn = container.querySelector('#startNeuralTrainBtn');
+  const cancelNeuralTrainBtn = container.querySelector('#cancelNeuralTrainBtn');
+  const neuralTrainStatusBadge = container.querySelector('#neuralTrainStatusBadge');
+  const neuralTrainProgressContainer = container.querySelector('#neuralTrainProgressContainer');
+  const neuralTrainProgressBar = container.querySelector('#neuralTrainProgressBar');
+  const neuralTrainProgressText = container.querySelector('#neuralTrainProgressText');
+  const neuralTrainMetricsText = container.querySelector('#neuralTrainMetricsText');
+
+  if (startNeuralTrainBtn) {
+    startNeuralTrainBtn.addEventListener('click', () => {
+      if (startNeuralTrainBtn.disabled) return;
+      if (isNativeHost && window.__JUCE__?.backend) {
+        if (neuralTrainProgressContainer) neuralTrainProgressContainer.style.display = 'flex';
+        if (neuralTrainMetricsText) neuralTrainMetricsText.textContent = 'Epoch 0/80';
+        window.__JUCE__.backend.emitEvent('nativeEvent', {
+          action: 'startLocalNeuralTraining',
+          epochs: 80,
+          modelType: 'rtneural_residual_16x16'
+        });
+      }
+    });
+  }
+
+  if (cancelNeuralTrainBtn) {
+    cancelNeuralTrainBtn.addEventListener('click', () => {
+      if (isNativeHost) {
+        window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'cancelLocalNeuralTraining' });
+      }
+    });
+  }
+
+  // Window event listeners for training progress from C++
+  const handleTrainStarted = () => {
+    if (neuralTrainProgressContainer) neuralTrainProgressContainer.style.display = 'flex';
+    if (startNeuralTrainBtn) startNeuralTrainBtn.style.display = 'none';
+    if (cancelNeuralTrainBtn) cancelNeuralTrainBtn.style.display = 'inline-block';
+    if (neuralTrainStatusBadge) {
+      neuralTrainStatusBadge.textContent = t('audiolab.stage5Export.neuralTraining.statusTraining', 'ENTRENANDO');
+      neuralTrainStatusBadge.className = 'badge badge-accent badge-xs';
+    }
+  };
+
+  const handleTrainProgress = (e) => {
+    const p = e.detail || {};
+    if (neuralTrainProgressContainer) neuralTrainProgressContainer.style.display = 'flex';
+    if (neuralTrainProgressBar && p.progressPercent != null) {
+      neuralTrainProgressBar.style.width = `${p.progressPercent}%`;
+    }
+    if (neuralTrainProgressText && p.message) {
+      neuralTrainProgressText.textContent = p.message;
+    }
+    if (neuralTrainMetricsText) {
+      const epStr = p.epoch != null ? `Epoch ${p.epoch}/${p.totalEpochs || 200}` : '';
+      const esrStr = p.esrDb != null ? ` • ESR ${p.esrDb.toFixed(1)} dB` : '';
+      neuralTrainMetricsText.textContent = `${epStr}${esrStr}`;
+    }
+  };
+
+  const handleTrainComplete = (e) => {
+    const c = e.detail || {};
+    if (neuralTrainProgressBar) neuralTrainProgressBar.style.width = '100%';
+    if (neuralTrainStatusBadge) {
+      neuralTrainStatusBadge.textContent = t('audiolab.stage5Export.neuralTraining.statusCompleted', 'COMPLETADO');
+      neuralTrainStatusBadge.className = 'badge badge-accent badge-xs';
+    }
+    if (neuralTrainMetricsText && c.holdoutEsrDb != null) {
+      neuralTrainMetricsText.textContent = `Holdout ESR ${Number(c.holdoutEsrDb).toFixed(2)} dB`;
+    }
+    if (neuralTrainProgressText) {
+      neuralTrainProgressText.textContent = c.message || t('audiolab.stage5Export.neuralTraining.completeMsg', 'Modelo RTNeural entrenado y sellado exitosamente.');
+    }
+    if (startNeuralTrainBtn) startNeuralTrainBtn.style.display = 'inline-block';
+    if (cancelNeuralTrainBtn) cancelNeuralTrainBtn.style.display = 'none';
+  };
+
+  const handleTrainError = (e) => {
+    const err = e.detail || {};
+    if (neuralTrainStatusBadge) {
+      neuralTrainStatusBadge.textContent = t('audiolab.stage5Export.neuralTraining.statusError', 'ERROR');
+      neuralTrainStatusBadge.className = 'badge badge-warning badge-xs';
+    }
+    if (neuralTrainProgressText) {
+      neuralTrainProgressText.textContent = err.error || err.message || t('audiolab.stage5Export.neuralTraining.failedMsg', 'Fallo durante el entrenamiento.');
+    }
+    if (startNeuralTrainBtn) startNeuralTrainBtn.style.display = 'inline-block';
+    if (cancelNeuralTrainBtn) cancelNeuralTrainBtn.style.display = 'none';
+  };
+
+  const handleTrainCancelled = () => {
+    if (neuralTrainStatusBadge) {
+      neuralTrainStatusBadge.textContent = t('audiolab.stage5Export.neuralTraining.statusCancelled', 'CANCELADO');
+      neuralTrainStatusBadge.className = 'badge badge-outline badge-xs';
+    }
+    if (startNeuralTrainBtn) startNeuralTrainBtn.style.display = 'inline-block';
+    if (cancelNeuralTrainBtn) cancelNeuralTrainBtn.style.display = 'none';
+  };
+
+  window.addEventListener('neuralTrainingStarted', handleTrainStarted);
+  window.addEventListener('neuralTrainingProgress', handleTrainProgress);
+  window.addEventListener('neuralTrainingComplete', handleTrainComplete);
+  window.addEventListener('neuralTrainingError', handleTrainError);
+  window.addEventListener('neuralTrainingCancelled', handleTrainCancelled);
+
+  // Greybox Fitter Listener
+  const btnFitGreybox = container.querySelector('#btnFitGreybox');
+  const greyboxContainer = container.querySelector('#greyboxSnippetContainer');
+  const greyboxBadge = container.querySelector('#greyboxFitBadge');
+
+  if (btnFitGreybox && greyboxContainer) {
+    btnFitGreybox.addEventListener('click', () => {
+      greyboxContainer.style.display = 'block';
+      if (isNativeHost) {
+        greyboxContainer.textContent = t('audiolab.stage5Export.greybox.fittingMsg', '// Ajustando ley analitica fisica sobre la respuesta medida...');
+        window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'fitGreyBoxLaws' });
+      } else {
+        if (greyboxBadge) greyboxBadge.textContent = 'SOLO DESKTOP';
+        greyboxContainer.textContent = '// El ajuste de leyes fisicas requiere ABDAudioLab Desktop con una curva medida.';
+      }
+    });
+  }
+
+  const handleGreyBoxResult = (e) => {
+    const res = e.detail || {};
+    if (!greyboxContainer) return;
+    greyboxContainer.style.display = 'block';
+    if (res.self_test === 'passed') {
+      if (greyboxBadge) greyboxBadge.textContent = 'SIN CURVA EN DISCO';
+      greyboxContainer.textContent = '// Sin curva medida guardada en disco aun. Completa una medicion en el Paso 4 antes de ajustar ecuaciones fisicas.';
+    } else if (res.best_fit) {
+      const bf = res.best_fit;
+      if (greyboxBadge) greyboxBadge.textContent = `R² = ${bf.r_squared.toFixed(4)} (${bf.law})`;
+      const lawMsg = t('audiolab.stage5Export.greybox.lawFitted', '// Ley fisica: {law} (R² = {r2})')
+        .replace('{law}', bf.law)
+        .replace('{r2}', bf.r_squared.toFixed(4));
+      greyboxContainer.textContent = `${lawMsg}\n${bf.cpp_snippet}`;
+    } else if (res.fit) {
+      const bf = res.fit;
+      if (greyboxBadge) greyboxBadge.textContent = `R² = ${bf.r_squared.toFixed(4)} (${bf.law})`;
+      const lawMsg = t('audiolab.stage5Export.greybox.lawFitted', '// Ley fisica: {law} (R² = {r2})')
+        .replace('{law}', bf.law)
+        .replace('{r2}', bf.r_squared.toFixed(4));
+      greyboxContainer.textContent = `${lawMsg}\n${bf.cpp_snippet}`;
+    } else {
+      greyboxContainer.textContent = `// ${res.message || t('audiolab.stage5Export.greybox.fallbackFitFailed', 'No se pudieron ajustar coeficientes analiticos.')}`;
+    }
+  };
+
+  window.addEventListener('greyBoxFitResult', handleGreyBoxResult);
 
   // Export C++ production package button
   const exportBtn = container.querySelector('#exportPackageBtn');
@@ -543,10 +742,10 @@ export function renderStage4(container, state, onUpdate) {
         window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'exportProductionPackage' });
       } else {
         showModalAlert({
-          title: 'Export Notice',
-          message: 'Demo Mode: Sealed C++20 production package successfully generated.',
+          title: t('audiolab.stage5Export.exportNoticeTitle', 'Aviso de Exportación'),
+          message: t('audiolab.stage5Export.exportNoticeMsg', 'Modo Demo: Paquete de producción C++20 sellado generado exitosamente.'),
           type: 'success',
-          confirmText: 'Got it'
+          confirmText: t('audiolab.dialogs.understoodBtn', 'Entendido')
         });
       }
     });
@@ -640,26 +839,26 @@ export function renderStage4(container, state, onUpdate) {
   if (exportDatasetBtn) {
     exportDatasetBtn.addEventListener('click', () => {
       showSoundIdModal({
-        title: 'Export Scientific Telemetry Dataset',
+        title: t('audiolab.stage5Export.datasetModal.title', 'Exportar Dataset de Telemetría Científica'),
         type: 'info',
         html: `
           <div style="font-size: 12px; line-height: 1.5; color: var(--color-text-main); display: flex; flex-direction: column; gap: 12px;">
-            <p>Export empirical physical measurements for external mathematical analysis in <strong>Python (scipy/pandas), MATLAB, Julia, R, or Excel</strong> without requiring C++ compilation.</p>
+            <p>${t('audiolab.stage5Export.datasetModal.desc', 'Exporta mediciones físicas empíricas para análisis matemático externo en Python (scipy/pandas), MATLAB, Julia, R o Excel sin requerir compilación C++.')}</p>
             <div style="display: flex; flex-direction: column; gap: 8px; background: var(--color-bg-base); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--color-panel-border);">
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                 <input type="radio" name="datasetFormat" value="csv" checked />
-                <span><strong>CSV Tabular</strong> (Normalized 20Hz-20kHz, magnitude dB, phase, THD, SNR)</span>
+                <span>${t('audiolab.stage5Export.datasetModal.optCsv', '<strong>CSV Tabular</strong> (Normalizado 20Hz-20kHz, magnitud dB, fase, THD, SNR)')}</span>
               </label>
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                 <input type="radio" name="datasetFormat" value="json" />
-                <span><strong>JSON Structured</strong> (Full RFC 8785 provenance, metrological bounds &amp; points)</span>
+                <span>${t('audiolab.stage5Export.datasetModal.optJson', '<strong>JSON Estructurado</strong> (Procedencia completa RFC 8785, cotas metrológicas y puntos)')}</span>
               </label>
             </div>
-            <span style="font-size: 11px; color: var(--color-text-dim);">Audio files (Float32 WAV pairs) can be extracted independently via <em>Export Takes (WAV)</em>.</span>
+            <span style="font-size: 11px; color: var(--color-text-dim);">${t('audiolab.stage5Export.datasetModal.footerNote', 'Los archivos de audio (pares Float32 WAV) pueden extraerse independientemente con <em>Exportar Tomas (WAV)</em>.')}</span>
           </div>
         `,
-        confirmText: 'Download Dataset',
-        cancelText: 'Cancel'
+        confirmText: t('audiolab.stage5Export.datasetModal.confirmBtn', 'Descargar Dataset'),
+        cancelText: t('audiolab.dialogs.cancelBtn', 'Cancelar')
       }).then(confirmed => {
         if (!confirmed) return;
         const selectedRadio = document.querySelector('input[name="datasetFormat"]:checked');
@@ -687,10 +886,10 @@ export function renderStage4(container, state, onUpdate) {
         window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'exportWavTakes' });
       } else {
         showModalAlert({
-          title: 'WAV Takes Export',
-          message: 'Demo Mode: RAW WAV takes are stored in experiments/raw_audio/',
+          title: t('audiolab.stage5Export.wavTakesExportTitle', 'Exportar Tomas WAV'),
+          message: t('audiolab.stage5Export.wavTakesExportMsg', 'Modo Demo: Las tomas de audio WAV crudas se guardan en experiments/raw_audio/'),
           type: 'info',
-          confirmText: 'OK'
+          confirmText: t('audiolab.dialogs.understoodBtn', 'Entendido')
         });
       }
     });

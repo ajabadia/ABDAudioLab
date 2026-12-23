@@ -41,9 +41,9 @@ void MainContentComponent::updateGovernanceUi()
         btnPromoteToRecipe.setVisible(false);
         btnPrimaryAction.setVisible(false);
         btnCancelAction.setVisible(false);
-        
+
         // Excepto si la sesión está cargada para revisar: mostramos el banner explicativo
-        if (profilingSessionController.getCurrentSnapshot().sessionStatus != 
+        if (profilingSessionController.getCurrentSnapshot().sessionStatus !=
             gui::session::ProfilingSessionStatus::EvaluationLoadedForReview)
         {
             lblActionReasonBanner.setVisible(false);
@@ -57,28 +57,28 @@ void MainContentComponent::updateGovernanceUi()
     // Hide suiteList run button to avoid duplicate conflicting execution buttons
     suiteList.setRunButtonVisible(false);
 
-    auto mode = sessionCoordinator.getWorkspaceInteractionMode();
-    auto state = sessionCoordinator.getCoordinatorState();
+    auto mode     = sessionCoordinator.getWorkspaceInteractionMode();
+    auto state    = sessionCoordinator.getCoordinatorState();
     int currentPt = sessionCoordinator.getTotalPointsMeasured();
-    int totalPts = suiteList.getTotalPointCount();
+    int totalPts  = suiteList.getTotalPointCount();
     if (totalPts <= 0) totalPts = suiteList.getQueueSize();
 
     auto summary = sidebarStepper.getSessionSummary();
     if (summary.pointsMeasured != currentPt || summary.totalPointsPlanned != totalPts)
     {
-        summary.pointsMeasured = currentPt;
+        summary.pointsMeasured     = currentPt;
         summary.totalPointsPlanned = totalPts;
         sidebarStepper.setSessionSummary(summary);
     }
 
-    auto sessState = sessionCoordinator.getSessionState();
+    auto sessState       = sessionCoordinator.getSessionState();
     unsigned progressPct = totalPts > 0 ? static_cast<unsigned>(currentPt * 100 / totalPts) : 0;
 
     juce::String errMessage;
     if (sessState == gui::SessionState::Failed || state == measurement::CoordinatorState::Error)
     {
         const auto& hist = sessionCoordinator.getTransitionHistory();
-        errMessage = hist.empty() ? juce::String("Error en el flujo de medicion") : juce::String(hist.back().reason);
+        errMessage       = hist.empty() ? juce::String("Error en el flujo de medicion") : juce::String(hist.back().reason);
     }
     const auto sessionStatus = gui::presentation::SessionStatusPresenter::present(sessState, progressPct, errMessage);
 
@@ -95,7 +95,7 @@ void MainContentComponent::updateGovernanceUi()
     juce::String stateStr = sessionStatus.statusText;
     juce::Colour stateCol = sessionStatus.badgeColour;
 
-    const bool isDark = (gui::AppTheme::currentMode == gui::AppTheme::ThemeMode::Dark);
+    const bool isDark        = (gui::AppTheme::currentMode == gui::AppTheme::ThemeMode::Dark);
     const bool hasRealTarget = resolveCanonicalTarget().has_value() ||
                                gui::session::hasRealTargetInSnapshot(profilingSessionController.getCurrentSnapshot());
 
@@ -112,11 +112,11 @@ void MainContentComponent::updateGovernanceUi()
                              : ("Recorded takes: " + juce::String(currentPt));
 
     float liveRms = audioEngine.getLastPluginOutputRms();
-    int lastNote = audioEngine.getLastNoteOnNumber();
+    int lastNote  = audioEngine.getLastNoteOnNumber();
     juce::String telemetrySuffix;
     if (liveRms > 0.00001f)
     {
-        float rmsDb = juce::Decibels::gainToDecibels(liveRms);
+        float rmsDb     = juce::Decibels::gainToDecibels(liveRms);
         telemetrySuffix = "  |  RMS: " + juce::String(rmsDb, 1) + " dBFS";
         if (lastNote >= 0)
             telemetrySuffix += " (" + juce::MidiMessage::getMidiNoteName(lastNote, true, true, 3) + ")";
@@ -224,7 +224,7 @@ void MainContentComponent::updateSplitLayout()
     {
         case CenterSplitMode::Balanced:
             curvePlotter.setChevronGlyph(juce::String::fromUTF8(u8"\u25bc")); // ▼ (pointing down to expand downwards)
-            suiteList.setChevronGlyph(juce::String::fromUTF8(u8"\u25b2")); // ▲ (pointing up to expand upwards)
+            suiteList.setChevronGlyph(juce::String::fromUTF8(u8"\u25b2"));    // ▲ (pointing up to expand upwards)
             curvePlotter.setCollapsed(false);
             suiteList.setCollapsed(false);
             targetBottomH = balancedBottomH;
@@ -232,19 +232,19 @@ void MainContentComponent::updateSplitLayout()
 
         case CenterSplitMode::GraphMaximized:
             curvePlotter.setChevronGlyph(juce::String::fromUTF8(u8"\u25b2")); // ▲ (restore back up to balanced)
-            suiteList.setChevronGlyph(juce::String::fromUTF8(u8"\u25b2")); // ▲ (restore back up to balanced)
+            suiteList.setChevronGlyph(juce::String::fromUTF8(u8"\u25b2"));    // ▲ (restore back up to balanced)
             targetBottomH = 36.0f;
             break;
 
         case CenterSplitMode::QueueMaximized:
             curvePlotter.setChevronGlyph(juce::String::fromUTF8(u8"\u25bc")); // ▼ (restore back down to balanced)
-            suiteList.setChevronGlyph(juce::String::fromUTF8(u8"\u25bc")); // ▼ (restore back down to balanced)
+            suiteList.setChevronGlyph(juce::String::fromUTF8(u8"\u25bc"));    // ▼ (restore back down to balanced)
             {
                 auto totalArea = getLocalBounds().reduced(20);
                 // Reserve at least 180px graph + 32px health + 12px splitter + 48px top header
                 int minTopAndGraphH = 48 + 180 + 32 + 12;
-                int maxH = totalArea.getHeight() - minTopAndGraphH;
-                targetBottomH = static_cast<float>(std::max(140, maxH));
+                int maxH            = totalArea.getHeight() - minTopAndGraphH;
+                targetBottomH       = static_cast<float>(std::max(140, maxH));
             }
             break;
     }
@@ -289,7 +289,6 @@ void MainContentComponent::resized()
     bounds.removeFromTop(avisosAlto + (avisosAlto > 0 ? 8 : 0));
 
     bounds.removeFromTop(10);
-
 
     // 2. Left Collapsible Sidebar Stepper (SoundID Vertical Workflow Rail)
     int sidebarW = sidebarStepper.getDesiredWidth();
@@ -460,10 +459,7 @@ void MainContentComponent::applyTelemetrySnapshot(const gui::TelemetrySnapshot& 
     meterStrip.setLevels(snap.inputPeakL, snap.inputPeakR, snap.inputRmsL,
                          snap.outputPeakL, snap.outputPeakR, snap.outputRmsL);
 
-    if (snap.spectrumReady)
-    {
-        curvePlotter.getSpectrumAnalyzer().pushSpectrumData(snap.fftMagnitudes, snap.sampleRate);
-    }
+    // Live spectrum rendered by embedded ABDScope (taps/collector); native analyzer retired.
 
     if (snap.calibrationTickDue)
     {
@@ -472,39 +468,37 @@ void MainContentComponent::applyTelemetrySnapshot(const gui::TelemetrySnapshot& 
 
     if (profilingRunView != nullptr && profilingRunView->isVisible())
     {
-        auto profileSnap = profilingSessionController.getCurrentSnapshot();
-        profileSnap.progress.currentTrial = snap.currentTrial;
-        profileSnap.progress.totalTrials = snap.totalTrials;
-        profileSnap.progress.progressPercent = snap.progressPercent;
-        profileSnap.observation.lastRmsDb = snap.lastPluginOutputRmsDb;
+        auto profileSnap                                = profilingSessionController.getCurrentSnapshot();
+        profileSnap.progress.currentTrial               = snap.currentTrial;
+        profileSnap.progress.totalTrials                = snap.totalTrials;
+        profileSnap.progress.progressPercent            = snap.progressPercent;
+        profileSnap.observation.lastRmsDb               = snap.lastPluginOutputRmsDb;
         profileSnap.progress.currentStimulusDescription = snap.stimulusDescription;
 
         switch (snap.sessionStateCode)
         {
             case 1:
-                profileSnap.sessionStatus = gui::session::ProfilingSessionStatus::Profiling;
+                profileSnap.sessionStatus       = gui::session::ProfilingSessionStatus::Profiling;
                 profileSnap.progress.trialStage = gui::session::TrialLifecycleStage::Capturing;
                 break;
             case 2:
                 profileSnap.sessionStatus = gui::session::ProfilingSessionStatus::Paused;
                 break;
             case 3:
-                profileSnap.sessionStatus = gui::session::ProfilingSessionStatus::Completed;
+                profileSnap.sessionStatus       = gui::session::ProfilingSessionStatus::Completed;
                 profileSnap.progress.trialStage = gui::session::TrialLifecycleStage::Finished;
                 break;
             case 4:
                 profileSnap.sessionStatus = gui::session::ProfilingSessionStatus::Cancelled;
                 break;
             default:
-                profileSnap.sessionStatus = gui::session::ProfilingSessionStatus::ReadyToProfile;
+                profileSnap.sessionStatus       = gui::session::ProfilingSessionStatus::ReadyToProfile;
                 profileSnap.progress.trialStage = gui::session::TrialLifecycleStage::Armed;
                 break;
         }
 
         profilingRunView->updateFromSnapshot(profileSnap);
     }
-
-
 }
 
 void MainContentComponent::onSessionSnapshotUpdated(const gui::session::ProfilingSessionSnapshot& snapshot)
@@ -524,7 +518,7 @@ void MainContentComponent::onSessionSnapshotUpdated(const gui::session::Profilin
     {
         // Verificar si hay suficiente contexto para continuar
         bool hasTarget = gui::session::hasRealTargetInSnapshot(snapshot);
-        
+
         if (hasTarget)
         {
             // Sesión con suficiente contexto: puede continuar

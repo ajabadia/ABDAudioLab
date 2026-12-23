@@ -5,6 +5,8 @@
  * Features two dedicated, independent modal wizards for Step 2A and Step 2B.
  */
 
+import { t } from '../locales/i18nHelper.js';
+
 export function getThemeAudioInterfaceImage() {
   const isLight = document.documentElement.getAttribute('data-theme') === 'audiolab-light' ||
                   document.body?.getAttribute('data-theme') === 'audiolab-light';
@@ -103,26 +105,33 @@ export function renderStage2(container, state, onUpdate) {
   let step2BPassed = isAudioCompleted;
   let currentNoiseFloor = metrics ? metrics.noiseFloorDbfs : -51.8;
 
-  const rtlSamplesText = metrics ? `${metrics.latencySamples}` : '--';
-  const rtlMsText = metrics ? `${metrics.latencyMs.toFixed(2)} ms @ ${sampleRate} kHz` : `-- ms @ ${sampleRate} kHz`;
-  const snrText = metrics ? `${metrics.snrDb.toFixed(1)}` : '--';
-  const noiseFloorText = metrics ? `${metrics.noiseFloorDbfs.toFixed(1)}` : '--';
-  const trimText = metrics ? `${metrics.gainTrimDb.toFixed(2)}` : '--';
+  const fmtNum = (val, digits = 2, fallback = '--') => {
+    return (typeof val === 'number' && Number.isFinite(val)) ? val.toFixed(digits) : fallback;
+  };
+
+  const rtlSamplesText = metrics && metrics.latencySamples != null ? `${metrics.latencySamples}` : '--';
+  const rtlMsText = metrics && typeof metrics.latencyMs === 'number' ? `${fmtNum(metrics.latencyMs, 2)} ms @ ${sampleRate} kHz` : `-- ms @ ${sampleRate} kHz`;
+  const snrText = metrics ? fmtNum(metrics.snrDb, 1) : '--';
+  const noiseFloorText = metrics ? fmtNum(metrics.noiseFloorDbfs, 1) : '--';
+  const trimText = metrics ? fmtNum(metrics.gainTrimDb, 2) : '--';
 
   let lcdLine1Text = isAudioCompleted
-    ? 'CALIBRATION STATUS: VERIFIED & ACTIVE'
-    : 'CALIBRATION STATUS: PENDING HARDWARE MEASUREMENT';
+    ? t('audiolab.stage2.statusVerified', 'CALIBRATION STATUS: VERIFIED & ACTIVE')
+    : t('audiolab.stage2.statusPending', 'CALIBRATION STATUS: PENDING HARDWARE MEASUREMENT');
 
   let lcdLine2Text = isAudioCompleted && metrics
-    ? `Hardware loopback aligned (${metrics.latencySamples} spls, ${metrics.latencyMs.toFixed(2)} ms) • SNR: ${metrics.snrDb.toFixed(1)} dB`
-    : 'Step 2A: Check input noise baseline. Step 2B: Connect loopback cable and run sweep.';
+    ? t('audiolab.stage2.alignedDesc', 'Hardware loopback aligned ({samples} spls, {ms} ms) • SNR: {snr} dB')
+        .replace('{samples}', metrics.latencySamples != null ? metrics.latencySamples : '--')
+        .replace('{ms}', fmtNum(metrics.latencyMs, 2))
+        .replace('{snr}', fmtNum(metrics.snrDb, 1))
+    : t('audiolab.stage2.step2APendingDesc', 'Step 2A: Check input noise baseline. Step 2B: Connect loopback cable and run sweep.');
 
   if (isVirtual) {
-    lcdLine1Text = 'CALIBRATION STATUS: ZERO PHYSICAL LATENCY (VST3)';
-    lcdLine2Text = 'Direct memory block call • Analogue converters & loopback calibration bypassed.';
+    lcdLine1Text = t('audiolab.stage2.statusVst', 'CALIBRATION STATUS: ZERO PHYSICAL LATENCY (VST3)');
+    lcdLine2Text = t('audiolab.stage2.vstExplanation', 'Direct memory block call • Analogue converters & loopback calibration bypassed.');
   } else if (isSynth) {
-    lcdLine1Text = isAudioCompleted ? 'CALIBRATION STATUS: VERIFIED' : 'CALIBRATION STATUS: SYNTH LINE INPUT MODE';
-    lcdLine2Text = 'Check baseline input noise (2A). Physical audio loopback is optional for hardware synthesizers.';
+    lcdLine1Text = isAudioCompleted ? t('audiolab.stage2.statusVerified', 'CALIBRATION STATUS: VERIFIED & ACTIVE') : t('audiolab.stage2.statusSynth', 'CALIBRATION STATUS: SYNTH LINE INPUT MODE');
+    lcdLine2Text = t('audiolab.stage2.synthExplanation', 'Check baseline input noise (2A). Physical audio loopback is optional for hardware synthesizers.');
   }
 
   const isThemeDev = isGenericInterface(audioDevName) || isNoDeviceInterface(audioDevName);
@@ -131,8 +140,8 @@ export function renderStage2(container, state, onUpdate) {
   container.innerHTML = `
     <div class="stage-header" style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px;">
       <div>
-        <h2>Step 2: Interface Calibration &amp; Noise Verification</h2>
-        <p>Noise baseline safety check (2A), loopback sample-latency compensation, and frequency alignment (2B).</p>
+        <h2>${t('audiolab.stage2.title', 'Paso 2: Calibración de tu Tarjeta de Sonido (Loopback)')}</h2>
+        <p>${t('audiolab.stage2.subtitle', 'Conecta la salida de tu tarjeta directamente a su entrada con un cable de audio para medir su retardo y restar su color acústico.')}</p>
       </div>
     </div>
 
@@ -140,13 +149,13 @@ export function renderStage2(container, state, onUpdate) {
       <!-- Case 1: VST3 Virtual Plugin Bypass Banner -->
       <div class="module" style="background:linear-gradient(135deg, rgba(0, 230, 118, 0.05) 0%, rgba(0, 195, 255, 0.05) 100%); border:1px solid rgba(0, 230, 118, 0.3); padding:20px; border-radius:var(--radius-lg); text-align:center; margin-bottom:16px;">
         <div style="font-size:15px; font-weight:700; color:var(--color-text-main); margin-bottom:6px;">
-          Virtual DSP Target Active: ${target ? target.name : 'VST3 Plugin'}
+          ${target ? target.name : 'VST3 Plugin'}
         </div>
         <div style="display:inline-block; font-size:10px; font-weight:800; letter-spacing:0.8px; text-transform:uppercase; background:rgba(0, 230, 118, 0.15); color:var(--color-accent); border:1px solid rgba(0, 230, 118, 0.4); padding:4px 12px; border-radius:9999px; margin-bottom:10px;">
-          ANALOGUE CALIBRATION BYPASSED (DIRECT IN-MEMORY C++ PROCESSING)
+          ${t('audiolab.stage2.bypassNotice', 'CALIBRACIÓN ANALÓGICA OMITIDA (PROCESAMIENTO DIRECTO EN MEMORIA C++)')}
         </div>
         <p style="font-size:12px; color:var(--color-text-muted); max-width:620px; margin:0 auto; line-height:1.5;">
-          When profiling a VST3 digital plugin, audio samples are transferred directly through RAM buffers (Sample-Accurate). No physical DAC/ADC converters, patch cables, or acoustic propagation delays are involved. The system is calibrated by design.
+          ${t('audiolab.stage2.vstExplanation', 'Al medir un plugin VST3 digital interno, los bloques de audio se transfieren directamente en RAM con exactitud a nivel de muestra. No intervienen convertidores DAC/ADC ni cables físicos.')}
         </p>
       </div>
     ` : ''}
@@ -165,23 +174,23 @@ export function renderStage2(container, state, onUpdate) {
             <div class="stage2-card-header">
               <div style="display:flex; align-items:center; gap:8px;">
                 <span class="badge badge-accent badge-pill">2A</span>
-                <strong class="stage2-step-title">Input Noise Baseline</strong>
+                <strong class="stage2-step-title">${t('audiolab.stage2.card2ATitle', 'Input Noise Baseline')}</strong>
               </div>
               <span id="badgeStep2A" class="badge ${step2APassed ? 'badge-pass' : 'badge-pending'}">
-                ${step2APassed ? 'PASS' : 'PENDING'}
+                ${step2APassed ? t('audiolab.stage2.badgePass', 'PASS') : t('audiolab.stage2.badgePending', 'PENDING')}
               </span>
             </div>
-            <div class="stage2-step-subtitle">Safety Baseline Check</div>
+            <div class="stage2-step-subtitle">${t('audiolab.stage2.card2ASubtitle', 'Safety Baseline Check')}</div>
             <p class="stage2-step-desc">
-              Disconnect the loopback cable and leave the input idle with no signal. The digital output remains at -inf dBFS. Measures 400 ms of input to verify noise floor is below -45 dBFS and prevent overload.
+              ${t('audiolab.stage2.card2ADesc', 'Disconnect the loopback cable and leave the input idle with no signal. The digital output remains at -inf dBFS. Measures 400 ms of input to verify noise floor is below -45 dBFS and prevent overload.')}
             </p>
           </div>
           <div class="stage2-card-footer">
             <span id="infoBaseline2A" class="stage2-card-status-info">
-              ${step2APassed ? `Measured floor: ${currentNoiseFloor.toFixed(1)} dBFS [PASS]` : 'Status: Measurement pending'}
+              ${step2APassed ? t('audiolab.stage2.measuredFloorPass', 'Measured floor: {floor} dBFS [PASS]').replace('{floor}', typeof currentNoiseFloor === 'number' ? currentNoiseFloor.toFixed(1) : '--') : t('audiolab.stage2.statusPendingShort', 'Status: Measurement pending')}
             </span>
-            <button id="btnOpenModal2A" type="button" class="btn btn-primary stage2-action-btn" ${isVirtual ? 'disabled title="Analogue noise check bypassed for virtual VST3"' : ''}>
-              ${isVirtual ? 'Noise Baseline Bypassed (VST3)' : 'Check Noise Floor (Step 2A)...'}
+            <button id="btnOpenModal2A" type="button" class="btn btn-primary stage2-action-btn" ${isVirtual ? 'disabled' : ''}>
+              ${isVirtual ? t('audiolab.stage2.btnNoiseBypassed', 'Noise Baseline Bypassed (VST3)') : t('audiolab.stage2.btnCheckNoise2A', 'Check Noise Floor (Step 2A)...')}
             </button>
           </div>
         </div>
@@ -198,23 +207,23 @@ export function renderStage2(container, state, onUpdate) {
             <div class="stage2-card-header">
               <div style="display:flex; align-items:center; gap:8px;">
                 <span class="badge badge-info badge-pill">2B</span>
-                <strong class="stage2-step-title">Physical Loopback Sweep</strong>
+                <strong class="stage2-step-title">${t('audiolab.stage2.card2BTitle', 'Physical Loopback Sweep')}</strong>
               </div>
               <span id="badgeStep2B" class="badge ${step2BPassed ? 'badge-pass' : (step2APassed ? 'badge-ready' : 'badge-locked')}">
-                ${isVirtual ? 'BYPASSED' : (isSynth ? 'OPTIONAL' : (step2BPassed ? 'PASS' : (step2APassed ? 'READY' : 'REQUIRES 2A')))}
+                ${isVirtual ? t('audiolab.stage2.badgeBypassed', 'BYPASSED') : (isSynth ? t('audiolab.stage2.badgeOptional', 'OPTIONAL') : (step2BPassed ? t('audiolab.stage2.badgePass', 'PASS') : (step2APassed ? t('audiolab.stage2.badgeReady', 'READY') : t('audiolab.stage2.badgeRequires2A', 'REQUIRES 2A'))))}
               </span>
             </div>
-            <div class="stage2-step-subtitle">Latency Compensation &amp; SNR</div>
+            <div class="stage2-step-subtitle">${t('audiolab.stage2.card2BSubtitle', 'Latency Compensation & SNR')}</div>
             <p class="stage2-step-desc">
-              Connect a balanced patch cable directly from Audio Out 1 to Audio In 1 on your audio interface. The Farina sine sweep will measure exact fractional delay and frequency response for compensation.
+              ${t('audiolab.stage2.card2BDesc', 'Connect a balanced patch cable directly from Audio Out 1 to Audio In 1 on your audio interface. The Farina sine sweep will measure exact fractional delay and frequency response for compensation.')}
             </p>
           </div>
           <div class="stage2-card-footer">
             <span id="infoLoopback2B" class="stage2-card-status-info">
-              ${step2BPassed && metrics ? `RTL: ${metrics.latencySamples} spls (${metrics.latencyMs.toFixed(2)} ms) • SNR: ${metrics.snrDb.toFixed(1)} dB` : (step2APassed ? 'Status: Ready to connect patch cable' : 'Locked: Requires noise baseline 2A')}
+              ${step2BPassed && metrics ? `RTL: ${metrics.latencySamples} spls (${metrics.latencyMs.toFixed(2)} ms) • SNR: ${metrics.snrDb.toFixed(1)} dB` : (step2APassed ? t('audiolab.stage2.statusReadyConnect', 'Status: Ready to connect patch cable') : t('audiolab.stage2.statusLockedRequires2A', 'Locked: Requires noise baseline 2A'))}
             </span>
             <button id="btnOpenModal2B" type="button" class="btn btn-primary stage2-action-btn" ${(!step2APassed && !isSynth) || isVirtual ? 'disabled' : ''}>
-              ${isVirtual ? 'Loopback Bypassed (VST3)' : 'Run Loopback Sweep (Step 2B)...'}
+              ${isVirtual ? t('audiolab.stage2.btnLoopbackBypassed', 'Loopback Bypassed (VST3)') : t('audiolab.stage2.btnRunLoopback2B', 'Run Loopback Sweep (Step 2B)...')}
             </button>
           </div>
         </div>
@@ -233,33 +242,33 @@ export function renderStage2(container, state, onUpdate) {
       <div class="stage2-metrics-content">
         <!-- Section Title -->
         <div class="stage2-metrics-subheading">
-          INTERFACE METROLOGY METRICS
+          ${t('audiolab.stage2.metrologyTitle', 'INTERFACE METROLOGY METRICS')}
         </div>
 
         <!-- 4 Metrology Metric Tiles across full width -->
         <div class="metrics-grid stage2-metrics-4col">
           <div class="metric-tile">
-            <span class="metric-label">Round-Trip Latency</span>
+            <span class="metric-label">${t('audiolab.stage2.metricRtl', 'Round-Trip Latency')}</span>
             <div class="metric-value ${metrics ? 'good' : ''}" id="valLatencySamples">${rtlSamplesText}<span class="metric-unit">spls</span></div>
             <span id="valLatencyMs" style="font-size:10px; color:var(--color-text-dim);">${rtlMsText}</span>
           </div>
 
           <div class="metric-tile">
-            <span class="metric-label">Signal-to-Noise (SNR)</span>
+            <span class="metric-label">${t('audiolab.stage2.metricSnr', 'Signal-to-Noise (SNR)')}</span>
             <div class="metric-value ${metrics ? 'good' : ''}" id="valSnr">${snrText}<span class="metric-unit">dB</span></div>
-            <span style="font-size:10px; color:var(--color-text-dim);">&gt; 90 dB tolerance</span>
+            <span style="font-size:10px; color:var(--color-text-dim);">${t('audiolab.stage2.snrTolerance', '> 90 dB tolerance')}</span>
           </div>
 
           <div class="metric-tile">
-            <span class="metric-label">Thermal Noise Floor (2A)</span>
+            <span class="metric-label">${t('audiolab.stage2.metricNoiseFloor', 'Thermal Noise Floor (2A)')}</span>
             <div class="metric-value ${metrics ? 'good' : ''}" id="valNoiseFloor">${noiseFloorText}<span class="metric-unit">dBFS</span></div>
-            <span style="font-size:10px; color:var(--color-text-dim);">RMS baseline</span>
+            <span style="font-size:10px; color:var(--color-text-dim);">${t('audiolab.stage2.noiseBaselineRms', 'RMS baseline')}</span>
           </div>
 
           <div class="metric-tile">
-            <span class="metric-label">Calibrated Return Level</span>
+            <span class="metric-label">${t('audiolab.stage2.metricTrim', 'Calibrated Return Level')}</span>
             <div class="metric-value ${metrics ? 'good' : ''}" id="valGainTrim">${trimText}<span class="metric-unit">dBFS</span></div>
-            <span style="font-size:10px; color:var(--color-text-dim);">Auto-trim compensation</span>
+            <span style="font-size:10px; color:var(--color-text-dim);">${t('audiolab.stage2.autoTrimComp', 'Auto-trim compensation')}</span>
           </div>
         </div>
 
@@ -274,11 +283,15 @@ export function renderStage2(container, state, onUpdate) {
           </div>
 
           <div class="stage2-merged-actions">
+            <button id="btnOpenStimulusModal" type="button" class="btn btn-sm btn-outline stage2-action-profile-btn" style="border-color:var(--color-accent); color:var(--color-accent);" title="${t('audiolab.stage2.btnExportStimulusTooltip', 'Sintetizar y exportar archivo de calibración WAV a disco')}">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>${t('audiolab.stage2.btnExportStimulus', 'Generar Estímulo WAV...')}</span>
+            </button>
             <button id="btnSaveCalProfile" type="button" class="btn btn-sm btn-outline stage2-action-profile-btn" ${!isAudioCompleted ? 'disabled' : ''}>
-              Save Calibrated Profile
+              ${t('audiolab.stage2.btnSaveProfile', 'Save Calibrated Profile')}
             </button>
             <button id="btnBypassCalibration" type="button" class="btn btn-sm btn-outline stage2-action-bypass-btn">
-              Bypass Calibration
+              ${t('audiolab.stage2.btnBypass', 'Bypass Calibration')}
             </button>
           </div>
         </div>
@@ -303,7 +316,7 @@ export function renderStage2(container, state, onUpdate) {
           <div style="display:flex; align-items:center; gap:12px;">
             <img src="${getAudioInterfaceImage(audioDevName)}" alt="Device" class="${devThemeClass}" style="width:36px; height:36px; object-fit:contain; border:none; background:transparent; padding:0;" onerror="this.src='interfaces/auidomididev_black.webp'" />
             <div>
-              <div style="font-size:14px; font-weight:700; color:var(--color-text-main);">Step 2A: Input Noise Floor (Safety Baseline)</div>
+              <div style="font-size:14px; font-weight:700; color:var(--color-text-main);">${t('audiolab.stage2.modal2ATitle', 'Step 2A: Input Noise Floor (Safety Baseline)')}</div>
               <div style="font-size:10.5px; color:var(--color-text-muted);">${audioDevName} • ${sampleRate}000 Hz • Buffer ${bufferSize} spls</div>
             </div>
           </div>
@@ -318,39 +331,39 @@ export function renderStage2(container, state, onUpdate) {
           <!-- Left Column: 2A Checklist -->
           <div style="display:flex; flex-direction:column; gap:12px;">
             <div style="font-size:10.5px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.6px;">
-              PHYSICAL PREPARATION INSTRUCTIONS (2A)
+              ${t('audiolab.stage2.prep2AInstructions', 'PHYSICAL PREPARATION INSTRUCTIONS (2A)')}
             </div>
 
             <div style="display:flex; flex-direction:column; gap:12px; font-size:12px;">
               <div style="display:flex; gap:12px; align-items:flex-start;">
                 <span style="width:22px; height:22px; border-radius:50%; background:var(--color-panel-surface); border:1px solid var(--color-accent); color:var(--color-accent); font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;">1</span>
                 <div>
-                  <strong style="color:var(--color-text-main); display:block;">Disconnect Loopback Cable</strong>
-                  <span style="color:var(--color-text-muted); font-size:11px;">Disconnect loopback cable. Unplug instruments and microphones from test inputs.</span>
+                  <strong style="color:var(--color-text-main); display:block;">${t('audiolab.stage2.step2A_1_Title', 'Disconnect Loopback Cable')}</strong>
+                  <span style="color:var(--color-text-muted); font-size:11px;">${t('audiolab.stage2.step2A_1_Desc', 'Disconnect loopback cable. Unplug instruments and microphones from test inputs.')}</span>
                 </div>
               </div>
 
               <div style="display:flex; gap:12px; align-items:flex-start;">
                 <span style="width:22px; height:22px; border-radius:50%; background:var(--color-panel-surface); border:1px solid var(--color-accent); color:var(--color-accent); font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;">2</span>
                 <div>
-                  <strong style="color:var(--color-text-main); display:block;">Digital Output Muted</strong>
-                  <span style="color:var(--color-text-muted); font-size:11px;">Digital output remains muted at 0.0f (-inf dBFS). Guarantees zero signal injection.</span>
+                  <strong style="color:var(--color-text-main); display:block;">${t('audiolab.stage2.step2A_2_Title', 'Digital Output Muted')}</strong>
+                  <span style="color:var(--color-text-muted); font-size:11px;">${t('audiolab.stage2.step2A_2_Desc', 'Digital output remains muted at 0.0f (-inf dBFS). Guarantees zero signal injection.')}</span>
                 </div>
               </div>
 
               <div style="display:flex; gap:12px; align-items:flex-start;">
                 <span style="width:22px; height:22px; border-radius:50%; background:var(--color-panel-surface); border:1px solid var(--color-accent); color:var(--color-accent); font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;">3</span>
                 <div>
-                  <strong style="color:var(--color-text-main); display:block;">Set Input Gain</strong>
-                  <span style="color:var(--color-text-muted); font-size:11px;">Adjust preamp gain to nominal operating level. Do not modify after calibration.</span>
+                  <strong style="color:var(--color-text-main); display:block;">${t('audiolab.stage2.step2A_3_Title', 'Set Input Gain')}</strong>
+                  <span style="color:var(--color-text-muted); font-size:11px;">${t('audiolab.stage2.step2A_3_Desc', 'Adjust preamp gain to nominal operating level. Do not modify after calibration.')}</span>
                 </div>
               </div>
 
               <div style="display:flex; gap:12px; align-items:flex-start;">
                 <span style="width:22px; height:22px; border-radius:50%; background:var(--color-panel-surface); border:1px solid var(--color-accent); color:var(--color-accent); font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;">4</span>
                 <div>
-                  <strong style="color:var(--color-text-main); display:block;">Noise Baseline Check (400 ms)</strong>
-                  <span style="color:var(--color-text-muted); font-size:11px;">Measures 400 ms of input to verify noise floor is below -45 dBFS and rule out feedback.</span>
+                  <strong style="color:var(--color-text-main); display:block;">${t('audiolab.stage2.step2A_4_Title', 'Noise Baseline Check (400 ms)')}</strong>
+                  <span style="color:var(--color-text-muted); font-size:11px;">${t('audiolab.stage2.step2A_4_Desc', 'Measures 400 ms of input to verify noise floor is below -45 dBFS and rule out feedback.')}</span>
                 </div>
               </div>
             </div>
@@ -361,8 +374,8 @@ export function renderStage2(container, state, onUpdate) {
             
             <div style="background:var(--color-panel-surface); border:1px solid var(--color-panel-border); border-radius:var(--radius-md); padding:14px; display:flex; flex-direction:column; gap:10px;">
               <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.6px;">REAL-TIME SIGNAL MONITOR</span>
-                <span id="signalBadge2A" style="font-size:10px; font-weight:700; color:var(--color-accent);">[Idle / Silent]</span>
+                <span style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.6px;">${t('audiolab.stage2.realtimeMonitor', 'REAL-TIME SIGNAL MONITOR')}</span>
+                <span id="signalBadge2A" style="font-size:10px; font-weight:700; color:var(--color-accent);">${t('audiolab.stage2.idleSilent', '[Idle / Silent]')}</span>
               </div>
 
               <div style="background:rgba(0,0,0,0.4); border:1px solid var(--color-panel-border-dim); border-radius:4px; height:12px; position:relative; overflow:hidden; padding:2px;">
@@ -370,20 +383,20 @@ export function renderStage2(container, state, onUpdate) {
               </div>
 
               <div style="display:flex; justify-content:space-between; font-size:11px;">
-                <span style="color:var(--color-text-muted);">Input Level:</span>
+                <span style="color:var(--color-text-muted);">${t('audiolab.stage2.inputLevel', 'Input Level:')}</span>
                 <strong id="signalLevelText2A" style="font-family:var(--font-mono, monospace); color:var(--color-text-main);">-inf dBFS</strong>
               </div>
             </div>
 
             <div style="background:var(--color-panel-surface); border:1px solid var(--color-panel-border); border-radius:var(--radius-md); padding:14px; display:flex; flex-direction:column; gap:8px; flex:1;">
               <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.6px;">2A NOISE BASELINE REPORT</span>
+                <span style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.6px;">${t('audiolab.stage2.reportTitle2A', '2A NOISE BASELINE REPORT')}</span>
                 <span id="reportStatus2A" style="font-size:10px; font-weight:800; color:var(--color-warning);">${step2APassed ? '[ PASS ]' : '[ PENDING ]'}</span>
               </div>
               <div id="reportDetails2A" style="font-size:11.5px; color:var(--color-text-muted); line-height:1.45; background:rgba(0,0,0,0.2); border:1px solid var(--color-panel-border-dim); border-radius:4px; padding:10px; flex:1;">
                 ${step2APassed
-                  ? `Input noise baseline verified (${currentNoiseFloor.toFixed(1)} dBFS). Idle level is nominal and safe.`
-                  : `Noise floor has not been verified yet. Click [Measure Noise Floor (400 ms)].`}
+                  ? t('audiolab.stage2.reportPassed2A', 'Input noise baseline verified ({floor} dBFS). Idle level is nominal and safe.').replace('{floor}', typeof currentNoiseFloor === 'number' ? currentNoiseFloor.toFixed(1) : '--')
+                  : t('audiolab.stage2.reportPending2A', 'Noise floor has not been verified yet. Click [Measure Noise Floor (400 ms)].')}
               </div>
             </div>
 
@@ -394,15 +407,15 @@ export function renderStage2(container, state, onUpdate) {
         <!-- Modal 2A Footer -->
         <div style="position:relative; z-index:2; display:flex; justify-content:space-between; align-items:center; padding:14px 20px; border-top:1px solid var(--color-panel-border); background:rgba(0,0,0,0.2);">
           <button id="btnModalBypass2A" type="button" class="btn btn-sm btn-outline">
-            Bypass Calibration
+            ${t('audiolab.stage2.btnBypass', 'Bypass Calibration')}
           </button>
           
           <div style="display:flex; gap:10px; align-items:center;">
             <button id="btnModalCancel2A" type="button" class="btn btn-sm btn-outline">
-              Cancel
+              ${t('audiolab.common.cancel', 'Cancel')}
             </button>
             <button id="btnModalAction2A" type="button" class="btn btn-primary btn-lg">
-              ${step2APassed ? 'Accept & Close' : 'Measure Noise Floor (400 ms)'}
+              ${step2APassed ? t('audiolab.stage2.btnAcceptClose', 'Accept & Close') : t('audiolab.stage2.btnMeasure400', 'Measure Noise Floor (400 ms)')}
             </button>
           </div>
         </div>
@@ -427,7 +440,7 @@ export function renderStage2(container, state, onUpdate) {
           <div style="display:flex; align-items:center; gap:12px;">
             <img src="${getAudioInterfaceImage(audioDevName)}" alt="Device" class="${devThemeClass}" style="width:36px; height:36px; object-fit:contain; border:none; background:transparent; padding:0;" onerror="this.src='interfaces/auidomididev_black.webp'" />
             <div>
-              <div style="font-size:14px; font-weight:700; color:var(--color-text-main);">Step 2B: Physical Loopback Measurement (Latency &amp; SNR)</div>
+              <div style="font-size:14px; font-weight:700; color:var(--color-text-main);">${t('audiolab.stage2.modal2BTitle', 'Step 2B: Physical Loopback Measurement (Latency & SNR)')}</div>
               <div style="font-size:10.5px; color:var(--color-text-muted);">${audioDevName} • ${sampleRate}000 Hz • Buffer ${bufferSize} spls</div>
             </div>
           </div>
@@ -442,39 +455,39 @@ export function renderStage2(container, state, onUpdate) {
           <!-- Left Column: 2B Checklist -->
           <div style="display:flex; flex-direction:column; gap:12px;">
             <div style="font-size:10.5px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.6px;">
-              PHYSICAL LOOPBACK INSTRUCTIONS (2B)
+              ${t('audiolab.stage2.prep2BInstructions', 'PHYSICAL LOOPBACK INSTRUCTIONS (2B)')}
             </div>
 
             <div style="display:flex; flex-direction:column; gap:12px; font-size:12px;">
               <div style="display:flex; gap:12px; align-items:flex-start;">
                 <span style="width:22px; height:22px; border-radius:50%; background:var(--color-panel-surface); border:1px solid var(--color-info); color:var(--color-info); font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;">1</span>
                 <div>
-                  <strong style="color:var(--color-text-main); display:block;">Connect Patch Cable: Main Out -> Input</strong>
-                  <span style="color:var(--color-text-muted); font-size:11px;">Connect a direct balanced patch cable from Audio Out 1 to Audio In 1 on your audio interface.</span>
+                  <strong style="color:var(--color-text-main); display:block;">${t('audiolab.stage2.step2B_1_Title', 'Connect Patch Cable: Main Out -> Input')}</strong>
+                  <span style="color:var(--color-text-muted); font-size:11px;">${t('audiolab.stage2.step2B_1_Desc', 'Connect a direct balanced patch cable from Audio Out 1 to Audio In 1 on your audio interface.')}</span>
                 </div>
               </div>
 
               <div style="display:flex; gap:12px; align-items:flex-start;">
                 <span style="width:22px; height:22px; border-radius:50%; background:var(--color-panel-surface); border:1px solid var(--color-info); color:var(--color-info); font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;">2</span>
                 <div>
-                  <strong style="color:var(--color-text-main); display:block;">Disable Direct Monitoring</strong>
-                  <span style="color:var(--color-text-muted); font-size:11px;">Turn off Direct Monitor or set Mix control entirely to Playback to avoid feedback loops.</span>
+                  <strong style="color:var(--color-text-main); display:block;">${t('audiolab.stage2.step2B_2_Title', 'Disable Direct Monitoring')}</strong>
+                  <span style="color:var(--color-text-muted); font-size:11px;">${t('audiolab.stage2.step2B_2_Desc', 'Turn off Direct Monitor or set Mix control entirely to Playback to avoid feedback loops.')}</span>
                 </div>
               </div>
 
               <div style="display:flex; gap:12px; align-items:flex-start;">
                 <span style="width:22px; height:22px; border-radius:50%; background:var(--color-panel-surface); border:1px solid var(--color-info); color:var(--color-info); font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;">3</span>
                 <div>
-                  <strong style="color:var(--color-text-main); display:block;">Safety Preflight (200 ms)</strong>
-                  <span style="color:var(--color-text-muted); font-size:11px;">Before emitting the sweep, 200 ms of muted output verifies connection stability.</span>
+                  <strong style="color:var(--color-text-main); display:block;">${t('audiolab.stage2.step2B_3_Title', 'Safety Preflight (200 ms)')}</strong>
+                  <span style="color:var(--color-text-muted); font-size:11px;">${t('audiolab.stage2.step2B_3_Desc', 'Before emitting the sweep, 200 ms of muted output verifies connection stability.')}</span>
                 </div>
               </div>
 
               <div style="display:flex; gap:12px; align-items:flex-start;">
                 <span style="width:22px; height:22px; border-radius:50%; background:var(--color-panel-surface); border:1px solid var(--color-info); color:var(--color-info); font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;">4</span>
                 <div>
-                  <strong style="color:var(--color-text-main); display:block;">Contractual Farina Sweep (1300 ms)</strong>
-                  <span style="color:var(--color-text-muted); font-size:11px;">1300 ms capture (1000 ms Farina sweep + 200 ms latency margin) measures delay and frequency response.</span>
+                  <strong style="color:var(--color-text-main); display:block;">${t('audiolab.stage2.step2B_4_Title', 'Contractual Farina Sweep (1300 ms)')}</strong>
+                  <span style="color:var(--color-text-muted); font-size:11px;">${t('audiolab.stage2.step2B_4_Desc', '1300 ms capture (1000 ms Farina sweep + 200 ms latency margin) measures delay and frequency response.')}</span>
                 </div>
               </div>
             </div>
@@ -485,29 +498,34 @@ export function renderStage2(container, state, onUpdate) {
             
             <div style="background:var(--color-panel-surface); border:1px solid var(--color-panel-border); border-radius:var(--radius-md); padding:14px; display:flex; flex-direction:column; gap:10px;">
               <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.6px;">REAL-TIME SIGNAL MONITOR</span>
-                <span id="signalBadge2B" style="font-size:10px; font-weight:700; color:var(--color-accent);">[Cable Connected]</span>
+                <span style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.6px;">${t('audiolab.stage2.realtimeMonitor', 'REAL-TIME SIGNAL MONITOR')}</span>
+                <span id="signalBadge2B" style="font-size:10px; font-weight:700; color:var(--color-accent);">${t('audiolab.stage2.cableConnected', '[Cable Connected]')}</span>
               </div>
 
-              <div style="background:rgba(0,0,0,0.4); border:1px solid var(--color-panel-border-dim); border-radius:4px; height:12px; position:relative; overflow:hidden; padding:2px;">
+              <div style="background:rgba(0,0,0,0.4); border:1px solid var(--color-panel-border-dim); border-radius:4px; height:12px; position:hidden; overflow:hidden; padding:2px;">
                 <div id="signalBar2B" style="width:0%; height:100%; border-radius:2px; background:linear-gradient(90deg, var(--color-accent) 0%, var(--color-warning) 80%, var(--color-danger) 100%); transition:width 0.08s ease-out;"></div>
               </div>
 
               <div style="display:flex; justify-content:space-between; font-size:11px;">
-                <span style="color:var(--color-text-muted);">Input Level:</span>
+                <span style="color:var(--color-text-muted);">${t('audiolab.stage2.inputLevel', 'Input Level:')}</span>
                 <strong id="signalLevelText2B" style="font-family:var(--font-mono, monospace); color:var(--color-text-main);">-inf dBFS</strong>
               </div>
             </div>
 
             <div style="background:var(--color-panel-surface); border:1px solid var(--color-panel-border); border-radius:var(--radius-md); padding:14px; display:flex; flex-direction:column; gap:8px; flex:1;">
               <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.6px;">2B PHYSICAL LOOPBACK REPORT</span>
+                <span style="font-size:10px; font-weight:700; color:var(--color-text-dim); text-transform:uppercase; letter-spacing:0.6px;">${t('audiolab.stage2.reportTitle2B', '2B PHYSICAL LOOPBACK REPORT')}</span>
                 <span id="reportStatus2B" style="font-size:10px; font-weight:800; color:${step2BPassed ? 'var(--color-accent)' : 'var(--color-info)'};">${step2BPassed ? '[ PASS ]' : (step2APassed ? '[ READY ]' : '[ LOCKED ]')}</span>
               </div>
               <div id="reportDetails2B" style="font-size:11.5px; color:var(--color-text-muted); line-height:1.45; background:rgba(0,0,0,0.2); border:1px solid var(--color-panel-border-dim); border-radius:4px; padding:10px; flex:1;">
                 ${step2BPassed && metrics
-                  ? `Farina sweep verified successfully.<br/>• Latency: ${metrics.latencySamples} spls (${metrics.latencyMs.toFixed(2)} ms)<br/>• SNR: ${metrics.snrDb.toFixed(1)} dB • Trim: ${metrics.gainTrimDb.toFixed(2)} dBFS`
-                  : `Step 2A verified (${currentNoiseFloor.toFixed(1)} dBFS). Connect patch cable from Audio Out 1 to Audio In 1 and click [Run Farina Sweep (1300 ms)].`}
+                  ? t('audiolab.stage2.reportPassed2B', 'Farina sweep verified successfully.<br/>• Latency: {samples} spls ({ms} ms)<br/>• SNR: {snr} dB • Trim: {trim} dBFS')
+                      .replace('{samples}', metrics.latencySamples != null ? metrics.latencySamples : '--')
+                      .replace('{ms}', fmtNum(metrics.latencyMs, 2))
+                      .replace('{snr}', fmtNum(metrics.snrDb, 1))
+                      .replace('{trim}', fmtNum(metrics.gainTrimDb, 2))
+                  : t('audiolab.stage2.reportPending2B', 'Step 2A verified ({floor} dBFS). Connect patch cable from Audio Out 1 to Audio In 1 and click [Run Farina Sweep (1300 ms)].')
+                      .replace('{floor}', fmtNum(currentNoiseFloor, 1))}
               </div>
             </div>
 
@@ -518,17 +536,98 @@ export function renderStage2(container, state, onUpdate) {
         <!-- Modal 2B Footer -->
         <div style="position:relative; z-index:2; display:flex; justify-content:space-between; align-items:center; padding:14px 20px; border-top:1px solid var(--color-panel-border); background:rgba(0,0,0,0.2);">
           <button id="btnModalBypass2B" type="button" class="btn btn-sm btn-outline">
-            Bypass Calibration
+            ${t('audiolab.stage2.btnBypass', 'Bypass Calibration')}
           </button>
           
           <div style="display:flex; gap:10px; align-items:center;">
             <button id="btnModalCancel2B" type="button" class="btn btn-sm btn-outline">
-              Cancel
+              ${t('audiolab.common.cancel', 'Cancel')}
             </button>
             <button id="btnModalAction2B" type="button" class="btn btn-primary btn-lg">
-              ${step2BPassed ? 'Apply Calibration & Close' : 'Run Farina Sweep (1300 ms)'}
+              ${step2BPassed ? t('audiolab.stage2.btnApplyClose', 'Apply Calibration & Close') : t('audiolab.stage2.btnRunFarina1300', 'Run Farina Sweep (1300 ms)')}
             </button>
           </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- DEDICATED MODAL STIMULUS: GENERADOR DE SEÑALES WAV DE CALIBRACION     -->
+    <!-- ===================================================================== -->
+    <div id="modalOverlayStimulus" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0, 0, 0, 0.75); backdrop-filter:blur(6px); z-index:99999; align-items:center; justify-content:center; padding:20px;">
+      <div class="modal-dialog-watermarked" style="background:var(--color-panel-surface-elevated); border:1px solid var(--color-panel-border); border-radius:var(--radius-lg, 12px); width:100%; max-width:680px; box-shadow:0 24px 60px rgba(0,0,0,0.7); display:flex; flex-direction:column; overflow:hidden; position:relative;">
+        
+        <div class="modal-watermark-art">
+          <img src="${getMetrologyImage()}" class="modal-watermark-img theme-img-calibration-metrology" alt="Watermark" />
+          <div class="modal-watermark-fade"></div>
+        </div>
+
+        <div style="position:relative; z-index:2; display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid var(--color-panel-border); background:rgba(0,0,0,0.2);">
+          <div>
+            <div style="font-size:14px; font-weight:700; color:var(--color-text-main);">${t('audiolab.stage2.stimulusModalTitle', 'Generador de Señales de Calibración WAV')}</div>
+            <div style="font-size:10.5px; color:var(--color-text-muted);">${t('audiolab.stage2.stimulusModalSubtitle', 'Síntesis matemática offline para samplers hardware, pendrives o pruebas externas')}</div>
+          </div>
+          <button id="btnModalCloseStimulus" type="button" class="btn btn-outline btn-circle btn-sm" title="Cerrar">✕</button>
+        </div>
+
+        <div style="position:relative; z-index:2; padding:20px; display:flex; flex-direction:column; gap:14px;">
+          
+          <div style="display:grid; grid-template-columns:1.2fr 0.8fr; gap:12px;">
+            <div>
+              <label style="font-size:11px; font-weight:700; color:var(--color-text-dim); display:block; margin-bottom:4px;">Tipo de Señal / Estímulo:</label>
+              <select id="selStimulusType" style="width:100%; padding:6px 8px; background:var(--color-panel-surface); color:var(--color-text-main); border:1px solid var(--color-panel-border); border-radius:4px; font-size:11px;">
+                <option value="farina_sweep" selected>Barrido Farina Log (20 Hz - 20 kHz)</option>
+                <option value="pink_noise">Ruido Rosa (Equal Energy / Octave)</option>
+                <option value="white_noise">Ruido Blanco (Flat Spectrum)</option>
+                <option value="sine">Seno Puro (1.000 Hz Calibración)</option>
+                <option value="smpte_imd">IMD SMPTE (60 Hz + 7 kHz, 4:1)</option>
+                <option value="ccif_imd">IMD CCIF (19 kHz + 20 kHz, 1:1)</option>
+                <option value="amp_ramp">Rampa Lineal de Amplitud (0.0 a 1.0)</option>
+                <option value="dirac">Impulso Unitario Dirac</option>
+                <option value="sync_pulses">Pulsos de Sincronización Temporal</option>
+                <option value="nam_calibration">Tren de Calibración Redes Neuronales NAM</option>
+              </select>
+            </div>
+
+            <div>
+              <label style="font-size:11px; font-weight:700; color:var(--color-text-dim); display:block; margin-bottom:4px;">Frecuencia de Muestreo (Hz):</label>
+              <select id="selStimulusSr" style="width:100%; padding:6px 8px; background:var(--color-panel-surface); color:var(--color-text-main); border:1px solid var(--color-panel-border); border-radius:4px; font-size:11px;">
+                <option value="44100">44.100 Hz (CD Audio)</option>
+                <option value="48000" selected>48.000 Hz (Estándar Estudio)</option>
+                <option value="96000">96.000 Hz (Alta Definición)</option>
+                <option value="192000">192.000 Hz (Audiófilo / Metrología Extrema)</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div>
+              <label style="font-size:11px; font-weight:700; color:var(--color-text-dim); display:block; margin-bottom:4px;">Duración (segundos):</label>
+              <input id="inputStimulusDur" type="number" min="0.5" max="30.0" step="0.5" value="4.0" style="width:100%; padding:6px 8px; background:var(--color-panel-surface); color:var(--color-text-main); border:1px solid var(--color-panel-border); border-radius:4px; font-size:11px;" />
+            </div>
+
+            <div>
+              <label style="font-size:11px; font-weight:700; color:var(--color-text-dim); display:block; margin-bottom:4px;">Profundidad de Bits:</label>
+              <select id="selStimulusBits" style="width:100%; padding:6px 8px; background:var(--color-panel-surface); color:var(--color-text-main); border:1px solid var(--color-panel-border); border-radius:4px; font-size:11px;">
+                <option value="24">PCM 24-bit (Compatibilidad Máxima)</option>
+                <option value="32f" selected>IEEE 32-bit Float (Rango Dinámico Infinito)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label style="font-size:11px; font-weight:700; color:var(--color-text-dim); display:block; margin-bottom:4px;">Nombre / Ruta del Archivo WAV de Salida:</label>
+            <input id="inputStimulusOut" type="text" value="exports/stimulus_farina_sweep_48k.wav" style="width:100%; padding:6px 8px; background:var(--color-panel-surface); color:var(--color-text-main); border:1px solid var(--color-panel-border); border-radius:4px; font-family:var(--font-mono, monospace); font-size:11px;" />
+          </div>
+
+          <div id="stimulusResultBox" style="display:none; padding:10px 12px; background:rgba(0,0,0,0.3); border:1px solid var(--color-panel-border-dim); border-radius:6px; font-size:11px;"></div>
+
+        </div>
+
+        <div style="position:relative; z-index:2; display:flex; justify-content:flex-end; gap:10px; align-items:center; padding:14px 20px; border-top:1px solid var(--color-panel-border); background:rgba(0,0,0,0.2);">
+          <button id="btnModalCancelStimulus" type="button" class="btn btn-sm btn-outline">${t('audiolab.common.cancel', 'Cancelar')}</button>
+          <button id="btnGenerateStimulusAction" type="button" class="btn btn-primary btn-lg">${t('audiolab.stage2.btnGenerateWav', 'Generar Archivo WAV')}</button>
         </div>
 
       </div>
@@ -610,6 +709,119 @@ export function renderStage2(container, state, onUpdate) {
   if (btnModalClose2B) btnModalClose2B.addEventListener('click', closeModal2B);
   if (btnModalCancel2B) btnModalCancel2B.addEventListener('click', closeModal2B);
 
+  // Modal Stimulus DOM References & Handlers
+  const btnOpenStimulusModal = container.querySelector('#btnOpenStimulusModal');
+  const modalOverlayStimulus = container.querySelector('#modalOverlayStimulus');
+  const btnModalCloseStimulus = container.querySelector('#btnModalCloseStimulus');
+  const btnModalCancelStimulus = container.querySelector('#btnModalCancelStimulus');
+  const selStimulusType = container.querySelector('#selStimulusType');
+  const selStimulusSr = container.querySelector('#selStimulusSr');
+  const inputStimulusDur = container.querySelector('#inputStimulusDur');
+  const selStimulusBits = container.querySelector('#selStimulusBits');
+  const inputStimulusOut = container.querySelector('#inputStimulusOut');
+  const stimulusResultBox = container.querySelector('#stimulusResultBox');
+  const btnGenerateStimulusAction = container.querySelector('#btnGenerateStimulusAction');
+
+  function openModalStimulus() {
+    if (modalOverlayStimulus) modalOverlayStimulus.style.display = 'flex';
+  }
+  function closeModalStimulus() {
+    if (modalOverlayStimulus) modalOverlayStimulus.style.display = 'none';
+  }
+
+  function updateSuggestedStimulusFilename() {
+    if (!selStimulusType || !selStimulusSr || !inputStimulusOut) return;
+    const type = selStimulusType.value || 'farina_sweep';
+    const sr = (Number(selStimulusSr.value) || 48000) / 1000;
+    inputStimulusOut.value = `exports/stimulus_${type}_${sr}k.wav`;
+  }
+
+  if (btnOpenStimulusModal) btnOpenStimulusModal.addEventListener('click', openModalStimulus);
+  if (btnModalCloseStimulus) btnModalCloseStimulus.addEventListener('click', closeModalStimulus);
+  if (btnModalCancelStimulus) btnModalCancelStimulus.addEventListener('click', closeModalStimulus);
+  if (selStimulusType) selStimulusType.addEventListener('change', updateSuggestedStimulusFilename);
+  if (selStimulusSr) selStimulusSr.addEventListener('change', updateSuggestedStimulusFilename);
+
+  if (btnGenerateStimulusAction) {
+    btnGenerateStimulusAction.addEventListener('click', async () => {
+      const type = selStimulusType?.value || 'farina_sweep';
+      const sr = Number(selStimulusSr?.value) || 48000;
+      const durSec = Number(inputStimulusDur?.value) || 4.0;
+      const bits = selStimulusBits?.value || '32f';
+      const outWav = (inputStimulusOut?.value || `exports/stimulus_${type}.wav`).trim();
+
+      if (!outWav) {
+        if (stimulusResultBox) {
+          stimulusResultBox.style.display = 'block';
+          stimulusResultBox.innerHTML = '<span style="color:var(--color-danger); font-weight:700;">Especifica una ruta de archivo WAV válida.</span>';
+        }
+        return;
+      }
+
+      btnGenerateStimulusAction.disabled = true;
+      if (stimulusResultBox) {
+        stimulusResultBox.style.display = 'block';
+        stimulusResultBox.innerHTML = `
+          <div style="display:flex; align-items:center; gap:8px; color:var(--color-accent);">
+            <span>Sintetizando señal matemática (${type}, ${sr} Hz, ${durSec}s, ${bits})...</span>
+          </div>
+        `;
+      }
+
+      try {
+        const adapter = state.guideAdapter || (window.app && window.app.guideAdapter) || window.labGuideAdapter;
+        if (!adapter || typeof adapter.callMcpTool !== 'function') {
+          throw new Error('Puente metrológico MCP no disponible.');
+        }
+
+        const res = await adapter.callMcpTool('audiolab_generate_stimulus', {
+          type,
+          outWav,
+          sr,
+          durSec,
+          bits
+        });
+
+        let stimRes = res;
+        if (res && res.hw) stimRes = res.hw;
+        else if (res && res.content && Array.isArray(res.content)) {
+          const txt = res.content.find(c => c.type === 'text')?.text;
+          if (txt) {
+            try { stimRes = JSON.parse(txt); } catch { stimRes = { error: txt }; }
+            if (stimRes.hw) stimRes = stimRes.hw;
+          }
+        }
+
+        if (stimRes.error) {
+          stimulusResultBox.innerHTML = `
+            <div style="color:var(--color-danger); font-weight:700;">[ ✗ ERROR AL GENERAR ESTÍMULO ]</div>
+            <div style="color:var(--color-text-dim); margin-top:2px;">${stimRes.error}</div>
+          `;
+          return;
+        }
+
+        stimulusResultBox.innerHTML = `
+          <div style="color:var(--color-accent); font-weight:700; margin-bottom:4px;">[ ✓ ESTÍMULO WAV GENERADO EXITOSAMENTE ]</div>
+          <div style="font-family:var(--font-mono, monospace); font-size:10px; color:var(--color-text-main); line-height:1.5;">
+            <div>• Archivo: <strong>${stimRes.outWav || outWav}</strong></div>
+            <div>• Muestras: <strong>${(stimRes.numSamples || 0).toLocaleString()}</strong> @ ${stimRes.sampleRate || sr} Hz</div>
+            <div>• Duración: <strong>${stimRes.durationSec || durSec} seg</strong> (${stimRes.bitsPerSample || bits} bits)</div>
+            <div>• Nivel Pico: <strong>${(stimRes.peakDbfs != null ? stimRes.peakDbfs.toFixed(2) : '0.00')} dBFS</strong></div>
+          </div>
+        `;
+      } catch (err) {
+        if (stimulusResultBox) {
+          stimulusResultBox.innerHTML = `
+            <div style="color:var(--color-danger); font-weight:700;">[ ✗ ERROR DE EJECUCIÓN ]</div>
+            <div style="color:var(--color-text-dim);">${err.message || err}</div>
+          `;
+        }
+      } finally {
+        btnGenerateStimulusAction.disabled = false;
+      }
+    });
+  }
+
   // Modal 2A Action: Measure Noise Baseline
   if (btnModalAction2A) {
     btnModalAction2A.addEventListener('click', () => {
@@ -619,10 +831,10 @@ export function renderStage2(container, state, onUpdate) {
       }
 
       btnModalAction2A.disabled = true;
-      btnModalAction2A.textContent = 'Measuring Noise Baseline (400 ms)...';
+      btnModalAction2A.textContent = t('audiolab.stage2.checkingNoise', 'Measuring Noise Floor...');
       reportStatus2A.textContent = '[ MEASURING... ]';
       reportStatus2A.style.color = 'var(--color-info)';
-      reportDetails2A.textContent = 'Testing 400 ms with output completely muted to verify baseline silence and absence of stray loops...';
+      reportDetails2A.textContent = 'Testing 400 ms with output completely muted to verify baseline silence...';
 
       if (window.__JUCE__ && window.__JUCE__.backend) {
         window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'startNoiseBaselineCheck' });
@@ -631,7 +843,7 @@ export function renderStage2(container, state, onUpdate) {
         setTimeout(() => {
           updateStep2AStatus(true, -51.8);
           btnModalAction2A.disabled = false;
-          btnModalAction2A.textContent = 'Accept & Close';
+          btnModalAction2A.textContent = t('audiolab.stage2.btnAcceptClose', 'Accept & Close');
         }, 600);
       }
     });
@@ -641,7 +853,6 @@ export function renderStage2(container, state, onUpdate) {
   if (btnModalAction2B) {
     btnModalAction2B.addEventListener('click', () => {
       if (step2BPassed) {
-        // Already completed, save profile and close modal
         if (window.__JUCE__ && window.__JUCE__.backend) {
           window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'saveCalibrationProfile' });
         }
@@ -650,10 +861,10 @@ export function renderStage2(container, state, onUpdate) {
       }
 
       btnModalAction2B.disabled = true;
-      btnModalAction2B.textContent = 'Emitting Farina Sweep (1300 ms)...';
+      btnModalAction2B.textContent = t('audiolab.stage2.measuringLatency', 'Calculating Round-Trip Latency...');
       reportStatus2B.textContent = '[ EMITTING SWEEP... ]';
       reportStatus2B.style.color = 'var(--color-info)';
-      reportDetails2B.textContent = 'Emitting logarithmic sinusoidal sweep to measure round-trip delay, SNR, and frequency response...';
+      reportDetails2B.textContent = 'Emitting logarithmic sinusoidal sweep to measure delay, SNR, and response...';
 
       if (window.__JUCE__ && window.__JUCE__.backend) {
         window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'startPhysicalLoopbackSweep' });
@@ -669,7 +880,7 @@ export function renderStage2(container, state, onUpdate) {
             flatnessDb: 0.12
           });
           btnModalAction2B.disabled = false;
-          btnModalAction2B.textContent = 'Apply Calibration & Close';
+          btnModalAction2B.textContent = t('audiolab.stage2.btnApplyClose', 'Apply Calibration & Close');
         }, 1400);
       }
     });
@@ -678,93 +889,105 @@ export function renderStage2(container, state, onUpdate) {
   function updateStep2AStatus(passed, noiseDbfs) {
     step2APassed = passed;
     currentNoiseFloor = noiseDbfs;
+    const safeFloor = typeof noiseDbfs === 'number' ? noiseDbfs.toFixed(1) : '--';
 
-    badgeStep2A.textContent = passed ? 'PASS' : 'FAILED';
+    badgeStep2A.textContent = passed ? t('audiolab.stage2.badgePass', 'PASS') : 'FAILED';
     badgeStep2A.style.background = passed ? 'rgba(0, 230, 118, 0.15)' : 'rgba(255, 82, 82, 0.15)';
     badgeStep2A.style.color = passed ? 'var(--color-accent)' : 'var(--color-danger)';
 
-    infoBaseline2A.textContent = passed ? `Measured floor: ${noiseDbfs.toFixed(1)} dBFS [PASS]` : 'Baseline measurement failed';
+    infoBaseline2A.textContent = passed
+      ? t('audiolab.stage2.measuredFloorPass', 'Measured floor: {floor} dBFS [PASS]').replace('{floor}', safeFloor)
+      : 'Baseline measurement failed';
 
     reportStatus2A.textContent = passed ? '[ PASS ]' : '[ FAILED ]';
     reportStatus2A.style.color = passed ? 'var(--color-accent)' : 'var(--color-danger)';
     reportDetails2A.textContent = passed
-      ? `Input noise baseline verified (${noiseDbfs.toFixed(1)} dBFS). Idle level is nominal and safe. You can now proceed to Step 2B.`
+      ? t('audiolab.stage2.reportPassed2A', 'Input noise baseline verified ({floor} dBFS). Idle level is nominal and safe.').replace('{floor}', safeFloor)
       : `Noise floor exceeds the -45 dBFS safety threshold. Ensure no cables or instruments are plugged into the input.`;
 
     if (btnModalAction2A) {
-      btnModalAction2A.textContent = 'Accept & Close';
+      btnModalAction2A.textContent = t('audiolab.stage2.btnAcceptClose', 'Accept & Close');
     }
 
     if (!step2BPassed) {
-      badgeStep2B.textContent = 'READY';
+      badgeStep2B.textContent = t('audiolab.stage2.badgeReady', 'READY');
       badgeStep2B.style.background = 'var(--color-info-dim, rgba(0, 195, 255, 0.15))';
       badgeStep2B.style.color = 'var(--color-info)';
-      infoLoopback2B.textContent = 'Status: Ready to connect patch cable';
+      infoLoopback2B.textContent = t('audiolab.stage2.statusReadyConnect', 'Status: Ready to connect patch cable');
       btnOpenModal2B.disabled = false;
 
       reportStatus2B.textContent = '[ READY ]';
       reportStatus2B.style.color = 'var(--color-info)';
-      reportDetails2B.textContent = `Step 2A verified (${noiseDbfs.toFixed(1)} dBFS). Connect patch cable from Audio Out 1 to Audio In 1 and click [Run Farina Sweep (1300 ms)].`;
+      reportDetails2B.textContent = t('audiolab.stage2.reportPending2B', 'Step 2A verified ({floor} dBFS). Connect patch cable from Audio Out 1 to Audio In 1 and click [Run Farina Sweep (1300 ms)].').replace('{floor}', safeFloor);
     }
 
     if (valNoiseFloor) {
       valNoiseFloor.className = 'metric-value good';
-      valNoiseFloor.innerHTML = `${noiseDbfs.toFixed(1)}<span class="metric-unit">dBFS</span>`;
+      valNoiseFloor.innerHTML = `${safeFloor}<span class="metric-unit">dBFS</span>`;
     }
 
     lcdStatusLine1.textContent = 'CALIBRATION STATUS: STEP 2A VERIFIED';
-    lcdStatusLine2.textContent = `Baseline noise floor: ${noiseDbfs.toFixed(1)} dBFS. Proceed to Step 2B with loopback cable.`;
+    lcdStatusLine2.textContent = `Baseline noise floor: ${safeFloor} dBFS. Proceed to Step 2B with loopback cable.`;
   }
 
   function applyCompletedCalibrationMetrics(m) {
+    if (!m) return;
     step2APassed = true;
     step2BPassed = true;
 
-    badgeStep2A.textContent = 'PASS';
+    const safeLatencySamples = m.latencySamples != null ? m.latencySamples : '--';
+    const safeLatencyMs = typeof m.latencyMs === 'number' ? m.latencyMs.toFixed(2) : '--';
+    const safeSnrDb = typeof m.snrDb === 'number' ? m.snrDb.toFixed(1) : '--';
+    const safeNoiseFloor = typeof m.noiseFloorDbfs === 'number' ? m.noiseFloorDbfs.toFixed(1) : (typeof currentNoiseFloor === 'number' ? currentNoiseFloor.toFixed(1) : '--');
+    const safeGainTrim = typeof m.gainTrimDb === 'number' ? m.gainTrimDb.toFixed(2) : '0.00';
+
+    badgeStep2A.textContent = t('audiolab.stage2.badgePass', 'PASS');
     badgeStep2A.style.background = 'rgba(0, 230, 118, 0.15)';
     badgeStep2A.style.color = 'var(--color-accent)';
 
-    badgeStep2B.textContent = 'PASS';
+    badgeStep2B.textContent = t('audiolab.stage2.badgePass', 'PASS');
     badgeStep2B.style.background = 'rgba(0, 230, 118, 0.15)';
     badgeStep2B.style.color = 'var(--color-accent)';
 
-    infoLoopback2B.textContent = `RTL: ${m.latencySamples} spls (${m.latencyMs.toFixed(2)} ms) • SNR: ${m.snrDb.toFixed(1)} dB`;
+    infoLoopback2B.textContent = `RTL: ${safeLatencySamples} spls (${safeLatencyMs} ms) • SNR: ${safeSnrDb} dB`;
 
     reportStatus2B.textContent = '[ PASS ]';
     reportStatus2B.style.color = 'var(--color-accent)';
-    reportDetails2B.innerHTML = `
-      Farina sweep verified successfully.<br/>
-      • Round-Trip Latency: ${m.latencySamples} spls (${m.latencyMs.toFixed(2)} ms)<br/>
-      • Signal-to-Noise Ratio (SNR): ${m.snrDb.toFixed(1)} dB (Tolerance: &gt; 90 dB OK)<br/>
-      • Calibrated Gain Trim: ${m.gainTrimDb.toFixed(2)} dBFS
-    `;
+    reportDetails2B.innerHTML = t('audiolab.stage2.reportPassed2B', 'Farina sweep verified successfully.<br/>• Latency: {samples} spls ({ms} ms)<br/>• SNR: {snr} dB • Trim: {trim} dBFS')
+      .replace('{samples}', safeLatencySamples)
+      .replace('{ms}', safeLatencyMs)
+      .replace('{snr}', safeSnrDb)
+      .replace('{trim}', safeGainTrim);
 
     if (btnModalAction2B) {
-      btnModalAction2B.textContent = 'Apply Calibration & Close';
+      btnModalAction2B.textContent = t('audiolab.stage2.btnApplyClose', 'Apply Calibration & Close');
     }
 
     if (valLatencySamples) {
       valLatencySamples.className = 'metric-value good';
-      valLatencySamples.innerHTML = `${m.latencySamples}<span class="metric-unit">spls</span>`;
+      valLatencySamples.innerHTML = `${safeLatencySamples}<span class="metric-unit">spls</span>`;
     }
     if (valLatencyMs) {
-      valLatencyMs.textContent = `${m.latencyMs.toFixed(2)} ms @ ${sampleRate} kHz`;
+      valLatencyMs.textContent = `${safeLatencyMs} ms @ ${sampleRate} kHz`;
     }
     if (valSnr) {
       valSnr.className = 'metric-value good';
-      valSnr.innerHTML = `${m.snrDb.toFixed(1)}<span class="metric-unit">dB</span>`;
+      valSnr.innerHTML = `${safeSnrDb}<span class="metric-unit">dB</span>`;
     }
     if (valNoiseFloor) {
       valNoiseFloor.className = 'metric-value good';
-      valNoiseFloor.innerHTML = `${m.noiseFloorDbfs.toFixed(1)}<span class="metric-unit">dBFS</span>`;
+      valNoiseFloor.innerHTML = `${safeNoiseFloor}<span class="metric-unit">dBFS</span>`;
     }
     if (valGainTrim) {
       valGainTrim.className = 'metric-value good';
-      valGainTrim.innerHTML = `${m.gainTrimDb.toFixed(2)}<span class="metric-unit">dBFS</span>`;
+      valGainTrim.innerHTML = `${safeGainTrim}<span class="metric-unit">dBFS</span>`;
     }
 
-    lcdStatusLine1.textContent = 'CALIBRATION STATUS: VERIFIED & ACTIVE';
-    lcdStatusLine2.textContent = `Hardware loopback aligned (${m.latencySamples} spls, ${m.latencyMs.toFixed(2)} ms) • SNR: ${m.snrDb.toFixed(1)} dB`;
+    lcdStatusLine1.textContent = t('audiolab.stage2.statusVerified', 'CALIBRATION STATUS: VERIFIED & ACTIVE');
+    lcdStatusLine2.textContent = t('audiolab.stage2.alignedDesc', 'Hardware loopback aligned ({samples} spls, {ms} ms) • SNR: {snr} dB')
+      .replace('{samples}', safeLatencySamples)
+      .replace('{ms}', safeLatencyMs)
+      .replace('{snr}', safeSnrDb);
 
     if (btnSaveCalProfile) btnSaveCalProfile.disabled = false;
   }
@@ -776,8 +999,8 @@ export function renderStage2(container, state, onUpdate) {
     }
     step2APassed = true;
     step2BPassed = true;
-    badgeStep2A.textContent = 'BYPASSED';
-    badgeStep2B.textContent = 'BYPASSED';
+    badgeStep2A.textContent = t('audiolab.stage2.badgeBypassed', 'BYPASSED');
+    badgeStep2B.textContent = t('audiolab.stage2.badgeBypassed', 'BYPASSED');
     infoBaseline2A.textContent = 'Noise Baseline: Calibration bypassed';
     infoLoopback2B.textContent = 'Loopback: Calibration bypassed';
 
@@ -804,7 +1027,7 @@ export function renderStage2(container, state, onUpdate) {
       if (window.__JUCE__ && window.__JUCE__.backend) {
         window.__JUCE__.backend.emitEvent('nativeEvent', { action: 'saveCalibrationProfile' });
         btnSaveCalProfile.textContent = 'Profile Saved';
-        setTimeout(() => { btnSaveCalProfile.textContent = 'Save Calibrated Profile'; }, 2000);
+        setTimeout(() => { btnSaveCalProfile.textContent = t('audiolab.stage2.btnSaveProfile', 'Save Calibrated Profile'); }, 2000);
       }
     });
   }
@@ -826,11 +1049,12 @@ export function renderStage2(container, state, onUpdate) {
         if (signalBar2A) signalBar2A.style.width = `${pct}%`;
         if (signalLevelText2A) signalLevelText2A.textContent = formattedLevel;
         if (signalBadge2A) {
-          if (inDb > -45) {
-            signalBadge2A.textContent = '[High Idle Level / Warning]';
+          // Hysteresis window: warning above -44 dBFS, idle/silent below -46 dBFS
+          if (inDb > -44) {
+            signalBadge2A.textContent = t('audiolab.stage2.highIdleWarning', '[Nivel Alto / Advertencia]');
             signalBadge2A.style.color = 'var(--color-warning)';
-          } else {
-            signalBadge2A.textContent = '[Idle / Silent]';
+          } else if (inDb < -46) {
+            signalBadge2A.textContent = t('audiolab.stage2.idleSilent', '[En reposo / Silencio]');
             signalBadge2A.style.color = 'var(--color-accent)';
           }
         }
@@ -888,6 +1112,25 @@ export function renderStage2(container, state, onUpdate) {
     }
   };
 
+  const onNoiseBaselineComplete = (e) => {
+    const detail = e.detail;
+    if (!detail) return;
+    if (btnModalAction2A) btnModalAction2A.disabled = false;
+    if (detail.passed) {
+      updateStep2AStatus(true, detail.noiseFloorDbfs != null ? detail.noiseFloorDbfs : -51.8);
+    } else {
+      updateStep2AStatus(false, detail.noiseFloorDbfs != null ? detail.noiseFloorDbfs : -40.0);
+      if (reportStatus2A) {
+        reportStatus2A.textContent = '[ FAILED ]';
+        reportStatus2A.style.color = 'var(--color-danger)';
+      }
+      if (reportDetails2A) {
+        reportDetails2A.textContent = detail.errorReason || t('audiolab.stage2.noiseExceedsSafety', 'El suelo de ruido supera el umbral de seguridad (-45 dBFS).');
+      }
+    }
+  };
+
   window.addEventListener('calibrationProgress', onProgress);
+  window.addEventListener('noiseBaselineComplete', onNoiseBaselineComplete);
   window.addEventListener('calibrationComplete', onComplete);
 }

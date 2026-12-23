@@ -1,0 +1,243 @@
+[
+  {
+    "id": "kb_connect_pedal",
+    "stage": 1,
+    "tags": ["hardware", "pedal", "guitar", "cabling", "instrument", "connect", "connect pedal", "device", "target", "gear"],
+    "triggerCodes": ["TARGET_SELECTED_PEDAL", "ANALOGUE_PEDAL"],
+    "title": "Connecting an effects pedal to your audio interface",
+    "whatItMeans": "Analog guitar pedals expect instrument-level high impedance input and output unbalanced signals, operating typically between -20 dBu and 0 dBu.",
+    "howToFixSteps": [
+      "Connect Line Output 1 (L) from your audio interface to the pedal Input using a shielded 1/4\" TS instrument cable.",
+      "Connect the pedal Output to Line/Instrument Input 1 on your interface using another 1/4\" TS cable.",
+      "Power the pedal with an isolated 9V DC supply to prevent ground loop hum.",
+      "Engage the pedal footswitch and verify the status LED is illuminated."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnLockTarget", "label": "Lock Target" },
+      { "targetId": "#studioTopologyContainer", "label": "Studio Topology" }
+    ]
+  },
+  {
+    "id": "kb_connect_synth_midi",
+    "stage": 1,
+    "tags": ["synthesizer", "midi", "hardware", "cabling", "din", "usb", "connect synth", "device", "target", "gear", "keyboard"],
+    "triggerCodes": ["TARGET_SELECTED_SYNTH", "AUTOMATED_MIDI_CC", "AUTOMATED_SYSEX"],
+    "title": "Connecting a hardware synthesizer via MIDI and Audio",
+    "whatItMeans": "The profiler transmits pitch and parameter automation over MIDI (SysEx / CC) and acquires the resulting analog waveform through the interface in strict sample synchrony.",
+    "howToFixSteps": [
+      "Connect the synth USB cable to the PC (or a 5-pin DIN cable from interface MIDI Out to synth MIDI In).",
+      "Connect the synthesizer Main/Left output to Input 1 on your interface using a 1/4\" TRS/TS cable.",
+      "Set the synth Master volume to a nominal operating position (around 75%).",
+      "If profiling filter or oscillator responses, disable internal reverb and chorus effects."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnLockTarget", "label": "Lock Target" },
+      { "targetId": "navAudioMidiPill", "label": "Audio & MIDI Settings" }
+    ]
+  },
+  {
+    "id": "kb_connect_eurorack",
+    "stage": 1,
+    "tags": ["eurorack", "modular", "voltage", "attenuation", "cv", "gate", "connect modular"],
+    "triggerCodes": ["TARGET_SELECTED_EURORACK", "MANUAL_EURORACK"],
+    "title": "Measuring Eurorack modules safely without converter damage",
+    "whatItMeans": "Eurorack signals reach +/-5V or +/-10V peak-to-peak (up to +20 dBu), significantly higher than standard studio line level (+4 dBu / 1.23V).",
+    "howToFixSteps": [
+      "Use an attenuator module or Eurorack-to-Line interface before feeding the signal into the audio interface.",
+      "Connect the module output via a 3.5mm minijack cable to the attenuated input on your sound card.",
+      "Keep the interface preamp gain at minimum (0 dB) and verify that clip LEDs remain unlit.",
+      "Ensure Eurorack power rails (+12V/-12V/5V) are active and ripple-free."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnLockTarget", "label": "Lock Target" },
+      { "targetId": "#studioTopologyContainer", "label": "Studio Topology" }
+    ]
+  },
+  {
+    "id": "kb_vst3_profiling",
+    "stage": 1,
+    "tags": ["vst3", "plugin", "digital", "in-memory", "isolated", "worker"],
+    "triggerCodes": ["TARGET_SELECTED_VST3", "VIRTUAL_PLUGIN"],
+    "title": "Measuring virtual VST3 plugins in isolation",
+    "whatItMeans": "VST3 plugins execute inside a separate sandboxed process (ABDAudioLab_PluginWorker.exe). No physical cables or DAC/ADC converters are used.",
+    "howToFixSteps": [
+      "The profiler automatically skips cable latency calibration (Step 2) because RAM transfers have zero physical delay.",
+      "In Step 3, the preflight test checks that the plugin processes audio cleanly without CPU spikes or floating point anomalies (NaNs).",
+      "Click 'Open Plugin GUI' to inspect or adjust plugin controls directly in its native window."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnOpenPluginGui", "label": "Open Plugin GUI" },
+      { "targetId": "#btnLockTarget", "label": "Lock Target" }
+    ]
+  },
+  {
+    "id": "kb_calib_noise_floor",
+    "stage": 2,
+    "tags": ["calibration", "noise", "snr", "interface", "noise floor", "preamp"],
+    "triggerCodes": ["CALIB_NOISE_CHECK", "CALIB_NOISE_OK", "CALIB_NOISE_HIGH"],
+    "title": "Calibration 2A: Static Noise Floor and how to improve SNR",
+    "whatItMeans": "Measures residual noise with interface inputs open or connected without active stimulus. Determines the maximum measurable dynamic range.",
+    "howToFixSteps": [
+      "A healthy reading for a modern audio interface is below -65 dBFS (ideally between -75 dBFS and -95 dBFS).",
+      "If noise exceeds -50 dBFS, decrease the input preamp gain knob.",
+      "Keep audio lines away from power adapters, transformers, and unshielded monitors.",
+      "If 50 Hz / 60 Hz hum is present, connect all equipment to the same grounded AC circuit."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnStartNoiseCheck", "label": "Check Noise Floor" },
+      { "targetId": "navAudioMidiPill", "label": "Audio Settings" }
+    ]
+  },
+  {
+    "id": "kb_calib_loopback_latency",
+    "stage": 2,
+    "tags": ["calibration", "loopback", "latency", "direct-monitoring", "delay", "dac", "adc"],
+    "triggerCodes": ["CALIB_LOOPBACK_SWEEP", "CALIB_LOOPBACK_OK", "CALIB_LOOPBACK_FAILED"],
+    "title": "Calibration 2B: Loopback Delay and Direct Monitoring precautions",
+    "whatItMeans": "Calculates round-trip delay (DAC + ADC) and interface frequency response using a direct cable loop between output and input.",
+    "howToFixSteps": [
+      "Connect a balanced or unbalanced 1/4\" cable from Line Out 1 to Line In 1 on your interface.",
+      "Disable 'Direct Monitor' or hardware zero-latency mixing in your audio interface control panel to avoid feedback loops.",
+      "Click 'Run Loopback Calibration Sweep' and wait for precise sub-sample latency detection.",
+      "Saving this profile automatically compensates for interface timing offsets during hardware acquisition."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnStartLoopbackSweep", "label": "Run Loopback Sweep" },
+      { "targetId": "#btnSaveCalibProfile", "label": "Save Profile" }
+    ]
+  },
+  {
+    "id": "kb_preflight_no_signal",
+    "stage": 3,
+    "tags": ["preflight", "no-signal", "error", "cables", "continuity", "silence"],
+    "triggerCodes": ["PREFLIGHT_PING_FAIL_NOSIGNAL", "FAIL_NOSIGNAL"],
+    "title": "Diagnostics: No signal detected during Preflight verification",
+    "whatItMeans": "The test ping (1 kHz sine or MIDI note) was sent, but the audio input captured only silence or residual floor (< -55 dBFS).",
+    "howToFixSteps": [
+      "Confirm that the return cable is plugged into Input 1 (Left) of your audio interface.",
+      "Verify that the target device is powered on and its output volume is turned up.",
+      "For pedals: verify the bypass switch is off (effect actively processing).",
+      "For MIDI synths: verify MIDI channels match (channel 1 by default) and test with Virtual Keyboard (Ctrl+K)."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnRunPreflightPing", "label": "Run Preflight Ping" },
+      { "targetId": "navVirtualKeyboardBtn", "label": "Virtual MIDI Keyboard" }
+    ]
+  },
+  {
+    "id": "kb_preflight_clipping",
+    "stage": 3,
+    "tags": ["preflight", "clipping", "saturation", "adc-distortion", "gain"],
+    "triggerCodes": ["PREFLIGHT_PING_FAIL_CLIPPING", "FAIL_CLIPPING"],
+    "title": "Diagnostics: Input signal is clipping converter headroom",
+    "whatItMeans": "Return audio level exceeds -0.5 dBFS, causing hard digital clipping distortion in your sound card ADC.",
+    "howToFixSteps": [
+      "Lower the Input Gain potentiometer on your audio interface.",
+      "If your interface offers a PAD switch (-10 dB or -20 dB), engage it.",
+      "Lower the Master Output volume on the target synth or pedal.",
+      "Repeat the preflight test until the signal indicator glows green."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnRunPreflightPing", "label": "Retry Preflight" }
+    ]
+  },
+  {
+    "id": "kb_model_architectures",
+    "stage": 5,
+    "tags": ["models", "lut", "wiener-hammerstein", "nam", "rtneural", "grey-box", "export"],
+    "triggerCodes": ["MODEL_SELECTION", "EXPORT_READY"],
+    "title": "Model architectures and selection criteria",
+    "whatItMeans": "ABDAudioLab provides three model families for exporting hardware profiles to virtual instruments and plugins, trading CPU cost for non-linear depth:",
+    "howToFixSteps": [
+      "SIMD 2D LUT: Zero CPU impact (< 1%), ideal for analog filter response curves (cutoff/resonance) and mild static saturation.",
+      "Grey-Box Wiener-Hammerstein: Combines linear IIR filters with fitted empirical laws (Nelder-Mead / V-Oct). Ideal for overdrive pedals and preamps.",
+      "Neural Networks (NAM / RTNeural): WaveNet or LSTM architectures for capturing extreme non-linear behavior (fuzz, heavy distortion, tube amps)."
+    ],
+    "uiTargets": [
+      { "targetId": "#btnExportCpp", "label": "Export C++20" },
+      { "targetId": "#btnExportNam", "label": "Export NAM" },
+      { "targetId": "#btnExportLut", "label": "Export LUT" }
+    ]
+  },
+  {
+    "id": "kb_esr_metrics",
+    "stage": 5,
+    "tags": ["metrology", "esr", "correlation", "rho", "enob", "tolerances", "standard"],
+    "triggerCodes": ["MODEL_EVALUATED", "METROLOGY_REPORT"],
+    "title": "Interpreting Error-to-Signal Ratio (ESR) and Spectral Correlation (ρ)",
+    "whatItMeans": "Quantitative objective metrics determining model fidelity against unseen physical ground truth audio test stimuli (holdout set).",
+    "howToFixSteps": [
+      "ESR (Error-to-Signal Ratio in dB): More negative indicates higher fidelity (-30 dB is excellent, -20 dB is good, > -12 dB indicates noticeable variance).",
+      "Correlation (ρ): Measures spectral shape similarity from 0.0 to 1.0 (values > 0.98 indicate indistinguishable tonal timbre).",
+      "ENOB (Effective Number of Bits): Quantifies clean dynamic resolution free of measurement noise and harmonic distortion."
+    ],
+    "uiTargets": [
+      { "targetId": "#modelCard", "label": "Model Summary" },
+      { "targetId": "#btnOpenHtmlReport", "label": "Metrology Report" }
+    ]
+  },
+  {
+    "id": "kb_ab_comparator_tool",
+    "stage": 5,
+    "tags": ["comparator", "ab", "null-test", "differential", "blind", "forensic", "listening"],
+    "triggerCodes": ["TOOL_AB_COMPARATOR"],
+    "title": "Universal A/B blind comparator and forensic difference analysis",
+    "whatItMeans": "Dual-channel analytical listening tool featuring blind A/B evaluation, phase inversion null-testing, and quantitative difference decomposition.",
+    "howToFixSteps": [
+      "Open Tools > Universal A/B Diff & Null-Test Comparator or use shortcut Ctrl+Alt+A.",
+      "Assign reference signal to Channel A (hardware ground truth or model) and target audio to Channel B.",
+      "Click 'Null-Test' to audition residual phase cancellation and compute empirical ESR.",
+      "Click 'Explain Differences (Forensic)' to obtain an objective breakdown of spectral correlation, envelope attack, and level mismatch."
+    ],
+    "uiTargets": [
+      { "targetId": "navAbCompareBtn", "label": "Open A/B Comparator" }
+    ]
+  },
+  {
+    "id": "kb_ai_settings_matrix",
+    "stage": 1,
+    "tags": ["ai", "settings", "ollama", "local", "cloud", "byok", "deterministic", "policy"],
+    "triggerCodes": ["SETTINGS_AI_MATRIX"],
+    "title": "AI Engine Configuration and Metrological Governance Policies",
+    "whatItMeans": "Configures intelligent copilot assistance levels. By default, ABDAudioLab operates in 100% Deterministic mode (zero external inference on audio measurements).",
+    "howToFixSteps": [
+      "Open Tools > Ajustes y Motor IA... or use shortcut Ctrl+,.",
+      "Select between '100% Deterministic (No AI)', 'Local AI (Ollama)' for private offline assistance, or 'Cloud BYOK' for extended inquiries.",
+      "The top-bar HUD status indicator immediately reflects the active governance tier."
+    ],
+    "uiTargets": [
+      { "targetId": "navAiStatusPill", "label": "AI Settings" }
+    ]
+  },
+  {
+    "id": "kb_mcp_tools",
+    "stage": 1,
+    "tags": ["mcp", "copilot", "tools", "json-rpc", "stdio", "audiolab_list_devices", "audiolab_measure", "audiolab_compare_audio", "offline", "disconnected"],
+    "triggerCodes": ["MCP_BRIDGE_READY", "MCP_TOOLS"],
+    "title": "Native MCP Server & In-Memory Copilot Tools",
+    "whatItMeans": "ABDAudioLab exposes 15 metrological MCP tools (audiolab_measure_*, audiolab_compare_audio, audiolab_render_vst3, audiolab_list_devices, audiolab_capture_hardware...) and 3 documentation resources. In 100% Deterministic (disconnected) mode, Copilot only searches the built-in manual and does not execute tools automatically.",
+    "howToFixSteps": [
+      "To let Copilot invoke the 15 MCP tools automatically from chat, open AI Settings (Ctrl+,) and enable 'Local AI (Ollama)' or 'Cloud BYOK' for Contextual Guide.",
+      "Once an AI engine is active, ask in chat for real actions such as: 'List connected devices with audiolab_list_devices' or 'Compare ref.wav and cand.wav with audiolab_compare_audio'.",
+      "Side-effect tools (audiolab_capture_hardware requires confirmHardwareCapture=true) always request explicit operator confirmation.",
+      "For external MCP clients (Claude Desktop, Cursor, Antigravity), launch ABDAudioLab_Cli.exe with --mcp (JSON-RPC 2.0 over stdio)."
+    ],
+    "uiTargets": [
+      { "targetId": "navAiStatusPill", "label": "Enable Local AI / BYOK" }
+    ]
+  },
+  {
+    "id": "kb_cli_vst3_headless",
+    "stage": 1,
+    "tags": ["cli", "ABDAudioLab_Cli", "vst3", "inspect", "audit", "render", "param", "headless", "compare"],
+    "triggerCodes": ["CLI_HEADLESS", "VST3_CLI"],
+    "title": "Offline CLI (ABDAudioLab_Cli) & Parameterized VST3 Hosting",
+    "whatItMeans": "ABDAudioLab_Cli.exe runs the same metrological probes, hardware captures, and VST3 hosting headlessly without opening a GUI window.",
+    "howToFixSteps": [
+      "Inspect a plugin's exact parameter catalog: ABDAudioLab_Cli vst3 inspect --plugin Path.vst3.",
+      "Render or audit a plugin specifying parameters by index, id, or visible title (0.0 to 1.0): --param cutoff=0.75 --param 0=0.5.",
+      "Compare recorded hardware audio against a VST3 plugin on the fly: ABDAudioLab_Cli compare --ref hw.wav --cand-vst3 Plugin.vst3 --midi-note 60 --align."
+    ],
+    "uiTargets": []
+  }
+]

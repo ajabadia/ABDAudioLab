@@ -1,9 +1,16 @@
 #include "SoundIdCurvePlotter.h"
-#include "Waterfall3DComponent.h"
-#include "PlotterModulationTableRenderer.h"
-#include "PlotterHeatmapRenderer.h"
 #include "PlotterFrequencyCurveRenderer.h"
+#include "PlotterHeatmapRenderer.h"
+#include "PlotterModulationTableRenderer.h"
+#include "Waterfall3DComponent.h"
+
 #include <cmath>
+
+#include <Core/ScopeDataCollector.h>
+#include <JUCE/JuceWebScopeComponent.h>
+#include <array>
+#include <juce_dsp/juce_dsp.h>
+#include <juce_gui_extra/juce_gui_extra.h>
 
 namespace abdaudiolab::gui
 {
@@ -31,21 +38,34 @@ SoundIdCurvePlotter::SoundIdCurvePlotter()
     addAndMakeVisible(btnWaterfall3D);
     addAndMakeVisible(btnModMatrix);
     addAndMakeVisible(btnPaletteToggle);
-    addChildComponent(spectrumAnalyzer);
 
     btnToggleCollapse.setButtonText(juce::String::fromUTF8(u8"\u25bc")); // ▼ (pointing down to expand downwards)
     btnToggleCollapse.setTooltip("Maximize / Restore Graph Area - Expand graph area down to maximize or restore balanced split");
     btnToggleCollapse.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
     btnToggleCollapse.setColour(juce::TextButton::textColourOffId, SoundIdTheme::textSecondary);
-    btnToggleCollapse.onClick = [this] { if (onToggleCollapse) onToggleCollapse(); };
+    btnToggleCollapse.onClick = [this] {
+        if (onToggleCollapse) onToggleCollapse();
+    };
     addAndMakeVisible(btnToggleCollapse);
 
-    btnCurve.onClick = [this] { setViewMode(ViewMode::FrequencyCurve); };
-    btnHeatmap.onClick = [this] { setViewMode(ViewMode::Heatmap2D); };
-    btnSpectrum.onClick = [this] { setViewMode(ViewMode::SpectrumFFT); };
-    btnPhaseDelay.onClick = [this] { setViewMode(ViewMode::PhaseGroupDelay); };
-    btnWaterfall3D.onClick = [this] { setViewMode(ViewMode::Waterfall3D); };
-    btnModMatrix.onClick = [this] { setViewMode(ViewMode::ModulationMatrix); };
+    btnCurve.onClick = [this] {
+        setViewMode(ViewMode::FrequencyCurve);
+    };
+    btnHeatmap.onClick = [this] {
+        setViewMode(ViewMode::Heatmap2D);
+    };
+    btnSpectrum.onClick = [this] {
+        setViewMode(ViewMode::SpectrumFFT);
+    };
+    btnPhaseDelay.onClick = [this] {
+        setViewMode(ViewMode::PhaseGroupDelay);
+    };
+    btnWaterfall3D.onClick = [this] {
+        setViewMode(ViewMode::Waterfall3D);
+    };
+    btnModMatrix.onClick = [this] {
+        setViewMode(ViewMode::ModulationMatrix);
+    };
 
     btnPaletteToggle.onClick = [this] {
         useThermalPalette = !useThermalPalette;
@@ -70,27 +90,37 @@ SoundIdCurvePlotter::SoundIdCurvePlotter()
     // 1.7.10 Conmutable Legend Toggles
     toggleMean.setButtonText(juce::String::fromUTF8(u8"Mean (\u03bc)"));
     toggleMean.setTooltip("Conmutar visualización de la curva de respuesta media estimada");
-    toggleMean.onClick = [this] { setShowMeanCurve(!showMeanCurve); };
+    toggleMean.onClick = [this] {
+        setShowMeanCurve(!showMeanCurve);
+    };
     addAndMakeVisible(toggleMean);
 
     toggleSigma.setButtonText(juce::String::fromUTF8(u8"\u00b1\u03c3 Band"));
     toggleSigma.setTooltip(juce::String::fromUTF8(u8"Conmutar visualización de la banda de tolerancia/dispersión \u00b11\u03c3"));
-    toggleSigma.onClick = [this] { setShowSigmaBand(!showSigmaBand); };
+    toggleSigma.onClick = [this] {
+        setShowSigmaBand(!showSigmaBand);
+    };
     addAndMakeVisible(toggleSigma);
 
     toggleThd.setButtonText("THD %");
     toggleThd.setTooltip("Conmutar visualización de los nodos de distorsión armónica total (THD)");
-    toggleThd.onClick = [this] { setShowThdPoints(!showThdPoints); };
+    toggleThd.onClick = [this] {
+        setShowThdPoints(!showThdPoints);
+    };
     addAndMakeVisible(toggleThd);
 
     togglePhase.setButtonText("Phase (rad)");
     togglePhase.setTooltip("Conmutar curva de respuesta de fase");
-    togglePhase.onClick = [this] { setShowPhaseCurve(!showPhaseCurve); };
+    togglePhase.onClick = [this] {
+        setShowPhaseCurve(!showPhaseCurve);
+    };
     addChildComponent(togglePhase);
 
     toggleGroupDelay.setButtonText("Group Delay");
     toggleGroupDelay.setTooltip("Conmutar curva de retardo de grupo (ms)");
-    toggleGroupDelay.onClick = [this] { setShowGroupDelayCurve(!showGroupDelayCurve); };
+    toggleGroupDelay.onClick = [this] {
+        setShowGroupDelayCurve(!showGroupDelayCurve);
+    };
     addChildComponent(toggleGroupDelay);
 
     updateLegendToggleStyles();
@@ -102,7 +132,7 @@ SoundIdCurvePlotter::~SoundIdCurvePlotter() = default;
 
 void SoundIdCurvePlotter::setMeasuringState(bool measuring, float progress)
 {
-    isMeasuring = measuring;
+    isMeasuring       = measuring;
     measuringProgress = std::clamp(progress, 0.0f, 1.0f);
     if (frequencyCurveView != nullptr)
         frequencyCurveView->setMeasuringProgress(measuring, measuringProgress);
@@ -151,12 +181,12 @@ void SoundIdCurvePlotter::setShowGroupDelayCurve(bool show) noexcept
 }
 
 void SoundIdCurvePlotter::setPhaseData(const std::vector<float>& freqsHz,
-                                      const std::vector<float>& phaseRad,
-                                      const std::vector<float>& groupDelaySamples)
+                                       const std::vector<float>& phaseRad,
+                                       const std::vector<float>& groupDelaySamples)
 {
     std::lock_guard<std::mutex> lock(pointsMutex);
-    phaseFreqs = freqsHz;
-    phaseDataRad = phaseRad;
+    phaseFreqs            = freqsHz;
+    phaseDataRad          = phaseRad;
     groupDelayDataSamples = groupDelaySamples;
     juce::MessageManager::callAsync([this] { repaint(); });
 }
@@ -196,8 +226,7 @@ void SoundIdCurvePlotter::reset3DCamera() noexcept
 
 void SoundIdCurvePlotter::updateLegendToggleStyles()
 {
-    auto applyPillStyle = [](juce::TextButton& btn, bool active, juce::Colour activeColour)
-    {
+    auto applyPillStyle = [](juce::TextButton& btn, bool active, juce::Colour activeColour) {
         if (active)
         {
             btn.setColour(juce::TextButton::buttonColourId, activeColour.withAlpha(0.18f));
@@ -213,7 +242,7 @@ void SoundIdCurvePlotter::updateLegendToggleStyles()
     applyPillStyle(toggleMean, showMeanCurve, SoundIdTheme::accentGreen);
     applyPillStyle(toggleSigma, showSigmaBand, SoundIdTheme::accentPurple);
     applyPillStyle(toggleThd, showThdPoints, SoundIdTheme::accentAmber);
-    applyPillStyle(togglePhase, showPhaseCurve, juce::Colour(0xff06b6d4)); // Cyan
+    applyPillStyle(togglePhase, showPhaseCurve, juce::Colour(0xff06b6d4));           // Cyan
     applyPillStyle(toggleGroupDelay, showGroupDelayCurve, juce::Colour(0xfff97316)); // Orange
 }
 
@@ -228,10 +257,7 @@ void SoundIdCurvePlotter::setCollapsed(bool collapsed)
     toggleSigma.setVisible(!isCollapsed && currentView == ViewMode::FrequencyCurve);
     toggleThd.setVisible(!isCollapsed && currentView == ViewMode::FrequencyCurve);
 
-    if (isCollapsed && spectrumAnalyzer.isVisible())
-        spectrumAnalyzer.setVisible(false);
-    else if (!isCollapsed && currentView == ViewMode::SpectrumFFT)
-        spectrumAnalyzer.setVisible(true);
+    syncSpectrumTabVisibility();
     repaint();
     resized();
 }
@@ -250,7 +276,7 @@ void SoundIdCurvePlotter::clear()
         frequencyCurveView->clear();
     if (heatmapView != nullptr)
         heatmapView->clear();
-    spectrumAnalyzer.clearFrozenSpectrum();
+    clearCapturedSpectrum();
     repaint();
 }
 
@@ -270,7 +296,7 @@ void SoundIdCurvePlotter::addMeasuredPoint(const exporting::MeasuredPoint& point
 void SoundIdCurvePlotter::setPoints(const std::vector<exporting::MeasuredPoint>& newPoints)
 {
     std::lock_guard<std::mutex> lock(pointsMutex);
-    points = newPoints;
+    points                = newPoints;
     highlightedPointIndex = -1;
     if (frequencyCurveView != nullptr)
         frequencyCurveView->setPoints(points);
@@ -348,7 +374,6 @@ void SoundIdCurvePlotter::setViewMode(ViewMode mode)
     togglePhase.setVisible(showPhaseToggles);
     toggleGroupDelay.setVisible(showPhaseToggles);
 
-    spectrumAnalyzer.setVisible(mode == ViewMode::SpectrumFFT);
     if (waterfall3DView != nullptr)
         waterfall3DView->setVisible(mode == ViewMode::Waterfall3D);
     if (modulationTableView != nullptr)
@@ -358,8 +383,134 @@ void SoundIdCurvePlotter::setViewMode(ViewMode mode)
     if (frequencyCurveView != nullptr)
         frequencyCurveView->setVisible(mode == ViewMode::FrequencyCurve);
 
+    syncSpectrumTabVisibility();
+
     repaint();
     resized();
+}
+
+void SoundIdCurvePlotter::attachScopeSource(abd::scope::ScopeDataCollector& collector, double sampleRate, const juce::String& theme)
+{
+    attachedScopeCollector = &collector;
+    scopeTheme             = theme;
+
+    auto scopeComp    = std::make_unique<abd::scope::JuceWebScopeComponent>(collector, sampleRate, 30, theme);
+    embeddedScopeComp = scopeComp.get();
+    embeddedScopeComp->setTheme(theme.toStdString());
+    addChildComponent(*scopeComp);
+
+    // Request Spectrum mode and DUT tap for the embedded Spectrum tab (best-effort; WebUI honors URL params).
+    {
+        auto rootUrl = juce::WebBrowserComponent::getResourceProviderRoot();
+        auto url     = rootUrl + (rootUrl.containsChar('?') ? "&" : "?") + "theme=" + theme + "&mode=spectrum&tap=hardware_in";
+        embeddedScopeComp->getWebBrowser().goToURL(url);
+    }
+
+    embeddedScopeView = std::move(scopeComp);
+
+    syncSpectrumTabVisibility();
+    resized();
+}
+
+void SoundIdCurvePlotter::setScopeSampleRate(double sampleRate)
+{
+    if (embeddedScopeComp != nullptr)
+        embeddedScopeComp->setSampleRate(sampleRate);
+}
+
+void SoundIdCurvePlotter::setScopeTheme(const juce::String& theme)
+{
+    scopeTheme = theme;
+    if (embeddedScopeComp != nullptr)
+        embeddedScopeComp->setTheme(theme.toStdString());
+}
+
+void SoundIdCurvePlotter::syncSpectrumTabVisibility()
+{
+    const bool spectrumTab = (currentView == ViewMode::SpectrumFFT);
+    const bool showScope   = spectrumTab && !isCollapsed && (embeddedScopeView != nullptr);
+
+    if (embeddedScopeView != nullptr)
+        embeddedScopeView->setVisible(showScope);
+
+    if (showScope && attachedScopeCollector != nullptr && !hasCapturedScopeFrame)
+    {
+        for (size_t i = 0; i < attachedScopeCollector->getTapCount(); ++i)
+        {
+            if (auto* tap = attachedScopeCollector->getTap(i))
+                tap->setActive(true);
+        }
+    }
+}
+
+void SoundIdCurvePlotter::setCapturedSpectrum(const std::vector<float>& samples, double sampleRate, const juce::String& label)
+{
+    juce::ignoreUnused(label);
+    if (embeddedScopeComp == nullptr || samples.empty())
+        return;
+
+    constexpr int fftOrder = 11;
+    constexpr int fftSize  = 1 << fftOrder; // 2048
+    constexpr int bins     = fftSize / 2;   // 1024 (matches LabAudioEngine::kSpectrumBins)
+
+    juce::dsp::FFT fft(fftOrder);
+    juce::dsp::WindowingFunction<float> window(fftSize, juce::dsp::WindowingFunction<float>::hann);
+    std::array<float, fftSize * 2> fftBuffer{};
+
+    const size_t copyLen = std::min(static_cast<size_t>(fftSize), samples.size());
+    std::copy(samples.begin(), samples.begin() + static_cast<std::ptrdiff_t>(copyLen), fftBuffer.begin());
+    window.multiplyWithWindowingTable(fftBuffer.data(), fftSize);
+    fft.performRealOnlyForwardTransform(fftBuffer.data());
+
+    juce::String spectrumJson = "[";
+    for (int bin = 0; bin < bins; ++bin)
+    {
+        const float real = fftBuffer[static_cast<size_t>(bin * 2)];
+        const float imag = fftBuffer[static_cast<size_t>(bin * 2 + 1)];
+        const float mag  = std::sqrt(real * real + imag * imag) / static_cast<float>(fftSize);
+        const float db   = juce::Decibels::gainToDecibels(mag, -120.0f);
+        if (bin > 0) spectrumJson << ",";
+        spectrumJson << juce::String(db, 2);
+    }
+    spectrumJson << "]";
+
+    // Minimal time-domain block so the frame is valid; spectrumDb drives the spectrum view.
+    juce::String timeJson = "[";
+    for (int i = 0; i < 512; ++i)
+    {
+        if (i > 0) timeJson << ",";
+        timeJson << "0";
+    }
+    timeJson << "]";
+
+    const double sr        = sampleRate > 0.0 ? sampleRate : 48000.0;
+    juce::String frameJson = juce::String("{\"tapId\":\"hardware_in\",\"signalType\":\"audio\",\"numSamples\":512,\"sampleRate\":") + juce::String(sr, 1) + ",\"spectrumDb\":" + spectrumJson + ",\"timeDataL\":" + timeJson + "}";
+
+    hasCapturedScopeFrame = true;
+
+    // Ensure spectrum mode and pause live pump, then render the captured frame.
+    auto& browser = embeddedScopeComp->getWebBrowser();
+    browser.evaluateJavascript("if(window.__abdScope){try{window.__abdScope.setMode('spectrum');}catch(e){}}");
+    embeddedScopeComp->showCapturedFrame(frameJson);
+
+    syncSpectrumTabVisibility();
+    if (currentView == ViewMode::SpectrumFFT)
+        resized();
+}
+
+void SoundIdCurvePlotter::clearCapturedSpectrum()
+{
+    if (!hasCapturedScopeFrame)
+        return;
+
+    hasCapturedScopeFrame = false;
+    if (embeddedScopeComp != nullptr)
+    {
+        embeddedScopeComp->resumeLive();
+        auto& browser = embeddedScopeComp->getWebBrowser();
+        browser.evaluateJavascript("if(window.__abdScope){try{window.__abdScope.setMode('spectrum');window.__abdScope.setActiveTap('hardware_in');}catch(e){}}");
+    }
+    syncSpectrumTabVisibility();
 }
 
 void SoundIdCurvePlotter::setModulationProfile(const math::ModulationMatrixProfile& profile)
@@ -381,9 +532,9 @@ void SoundIdCurvePlotter::updateModulationNode(const math::ModulationNode& node)
 void SoundIdCurvePlotter::setPreScanTrajectory(const math::PreScanResult& preScan)
 {
     std::lock_guard<std::mutex> lock(pointsMutex);
-    preScanTrajectory = preScan.trajectory;
+    preScanTrajectory   = preScan.trajectory;
     preScanRoadmapSteps = preScan.recommendedSteps;
-    hasPreScanData = !preScanTrajectory.empty();
+    hasPreScanData      = !preScanTrajectory.empty();
     if (waterfall3DView != nullptr)
         waterfall3DView->updateTrajectoryData(preScanTrajectory);
     if (frequencyCurveView != nullptr)
@@ -409,13 +560,13 @@ void SoundIdCurvePlotter::updateTheme()
     setViewMode(currentView);
     btnToggleCollapse.setColour(juce::TextButton::textColourOffId, SoundIdTheme::textSecondary);
     updateLegendToggleStyles();
-    spectrumAnalyzer.repaint();
+    setScopeTheme(scopeTheme);
     repaint();
 }
 
 void SoundIdCurvePlotter::resized()
 {
-    auto area = getLocalBounds();
+    auto area   = getLocalBounds();
     auto topBar = area.removeFromTop(32).reduced(4, 2);
 
     btnToggleCollapse.setBounds(topBar.removeFromRight(26).withSizeKeepingCentre(22, 22));
@@ -460,7 +611,9 @@ void SoundIdCurvePlotter::resized()
 
         if (currentView == ViewMode::SpectrumFFT)
         {
-            spectrumAnalyzer.setBounds(area.reduced(4, 0));
+            const auto spectrumBounds = area.reduced(4, 0);
+            if (embeddedScopeView != nullptr)
+                embeddedScopeView->setBounds(spectrumBounds);
         }
         else if (currentView == ViewMode::Waterfall3D)
         {
@@ -503,7 +656,7 @@ void SoundIdCurvePlotter::paint(juce::Graphics& g)
         reservedRight = 880.0f;
     }
 
-    auto headerArea = bounds.removeFromTop(32.0f).reduced(10.0f, 0.0f);
+    auto headerArea       = bounds.removeFromTop(32.0f).reduced(10.0f, 0.0f);
     float availTitleWidth = headerArea.getWidth() - reservedRight;
     if (availTitleWidth >= 120.0f)
     {
@@ -593,17 +746,17 @@ void SoundIdCurvePlotter::drawLegend(juce::Graphics& g, juce::Rectangle<float> l
 void SoundIdCurvePlotter::drawPhaseGroupDelayPlot(juce::Graphics& g, juce::Rectangle<float> plotArea)
 {
     auto gridBounds = plotArea.withTrimmedRight(48.0f).withTrimmedBottom(18.0f).withTrimmedLeft(40.0f);
-    lastGridBounds = gridBounds;
+    lastGridBounds  = gridBounds;
 
     // Background grid lines (Phase axis on left: -pi to +pi)
-    float phaseVals[] = { 3.14159f, 1.57079f, 0.0f, -1.57079f, -3.14159f };
-    const char* phaseLabels[] = { "+pi", "+pi/2", "0", "-pi/2", "-pi" };
+    float phaseVals[]         = {3.14159f, 1.57079f, 0.0f, -1.57079f, -3.14159f};
+    const char* phaseLabels[] = {"+pi", "+pi/2", "0", "-pi/2", "-pi"};
 
     g.setFont(juce::FontOptions(10.0f));
     for (int i = 0; i < 5; ++i)
     {
         float normY = static_cast<float>(i) / 4.0f;
-        float y = gridBounds.getY() + normY * gridBounds.getHeight();
+        float y     = gridBounds.getY() + normY * gridBounds.getHeight();
 
         if (i == 2)
         {
@@ -622,21 +775,20 @@ void SoundIdCurvePlotter::drawPhaseGroupDelayPlot(juce::Graphics& g, juce::Recta
     }
 
     // Right labels (Group Delay ms: 0ms to 20ms)
-    float gdVals[] = { 20.0f, 15.0f, 10.0f, 5.0f, 0.0f };
+    float gdVals[] = {20.0f, 15.0f, 10.0f, 5.0f, 0.0f};
     for (int i = 0; i < 5; ++i)
     {
         float normY = static_cast<float>(i) / 4.0f;
-        float y = gridBounds.getY() + normY * gridBounds.getHeight();
+        float y     = gridBounds.getY() + normY * gridBounds.getHeight();
         g.setColour(juce::Colour(0xfff97316)); // Orange
         g.drawText(juce::String(gdVals[i], 0) + "ms", static_cast<int>(gridBounds.getRight() + 6.0f), static_cast<int>(y - 6.0f), 38, 12, juce::Justification::centredLeft, false);
     }
 
     // Vertical frequency grid lines
-    auto drawFreqLine = [&](float freqHz, const juce::String& label)
-    {
+    auto drawFreqLine = [&](float freqHz, const juce::String& label) {
         float minF = 20.0f, maxF = 20000.0f;
         float normX = (std::log10(freqHz) - std::log10(minF)) / (std::log10(maxF) - std::log10(minF));
-        float x = gridBounds.getX() + normX * gridBounds.getWidth();
+        float x     = gridBounds.getX() + normX * gridBounds.getWidth();
 
         g.setColour(SoundIdTheme::borderSubtle);
         g.drawVerticalLine(static_cast<int>(x), gridBounds.getY(), gridBounds.getBottom());
@@ -678,15 +830,15 @@ void SoundIdCurvePlotter::drawPhaseGroupDelayPlot(juce::Graphics& g, juce::Recta
                 continue;
 
             float normX = (std::log10(f) - logMinF) / (logMaxF - logMinF);
-            float px = gridBounds.getX() + normX * gridBounds.getWidth();
+            float px    = gridBounds.getX() + normX * gridBounds.getWidth();
 
             // Wrap phase to [-pi, pi] for display
-            constexpr float kPi = 3.14159265f;
+            constexpr float kPi    = 3.14159265f;
             constexpr float kTwoPi = 6.2831853f;
-            float wrappedPhase = std::remainder(phaseDataRad[i], kTwoPi);
-            float normY = (kPi - wrappedPhase) / kTwoPi;
-            normY = std::clamp(normY, 0.0f, 1.0f);
-            float py = gridBounds.getY() + normY * gridBounds.getHeight();
+            float wrappedPhase     = std::remainder(phaseDataRad[i], kTwoPi);
+            float normY            = (kPi - wrappedPhase) / kTwoPi;
+            normY                  = std::clamp(normY, 0.0f, 1.0f);
+            float py               = gridBounds.getY() + normY * gridBounds.getHeight();
 
             if (!started)
             {
@@ -707,7 +859,7 @@ void SoundIdCurvePlotter::drawPhaseGroupDelayPlot(juce::Graphics& g, juce::Recta
     if (showGroupDelayCurve && !groupDelayDataSamples.empty())
     {
         juce::Path gdPath;
-        bool started = false;
+        bool started      = false;
         double sampleRate = 96000.0; // Standard reference
 
         for (size_t i = 0; i < phaseFreqs.size() && i < groupDelayDataSamples.size(); ++i)
@@ -717,11 +869,11 @@ void SoundIdCurvePlotter::drawPhaseGroupDelayPlot(juce::Graphics& g, juce::Recta
                 continue;
 
             float normX = (std::log10(f) - logMinF) / (logMaxF - logMinF);
-            float px = gridBounds.getX() + normX * gridBounds.getWidth();
+            float px    = gridBounds.getX() + normX * gridBounds.getWidth();
 
-            float gdMs = (groupDelayDataSamples[i] / static_cast<float>(sampleRate)) * 1000.0f;
+            float gdMs  = (groupDelayDataSamples[i] / static_cast<float>(sampleRate)) * 1000.0f;
             float normY = std::clamp((20.0f - gdMs) / 20.0f, 0.0f, 1.0f);
-            float py = gridBounds.getY() + normY * gridBounds.getHeight();
+            float py    = gridBounds.getY() + normY * gridBounds.getHeight();
 
             if (!started)
             {

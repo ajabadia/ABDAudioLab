@@ -32,8 +32,8 @@
   object-fit: cover;
   object-position: center;
   display: block;
-  mask-image: linear-gradient(to right, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 1) 52%, rgba(0, 0, 0, 0) 100%);
-  -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 1) 52%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(to right, black 0%, black 52%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, black 0%, black 52%, transparent 100%);
 }
 
 .stage4-card-art-fade {
@@ -242,7 +242,7 @@
   justify-content: space-between;
   margin-top: auto;
   padding-top: 14px;
-  border-top: 1px solid var(--color-panel-border-dim, rgba(255, 255, 255, 0.08));
+  border-top: 1px solid var(--color-panel-border-dim, rgba(var(--color-text-main-rgb), 0.08));
   gap: 16px;
 }
 

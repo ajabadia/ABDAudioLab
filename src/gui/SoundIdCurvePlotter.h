@@ -1,13 +1,18 @@
 #pragma once
 
-#include <juce_gui_basics/juce_gui_basics.h>
-#include <vector>
-#include <mutex>
-#include <memory>
 #include "../export/LutExporter.h"
 #include "../math/ModulationMatrixProfile.h"
 #include "SoundIdTheme.h"
-#include "LiveSpectrumAnalyzer.h"
+#include <juce_gui_basics/juce_gui_basics.h>
+#include <memory>
+#include <mutex>
+#include <vector>
+
+namespace abd::scope
+{
+class ScopeDataCollector;
+class JuceWebScopeComponent;
+} // namespace abd::scope
 
 namespace abdaudiolab::gui
 {
@@ -56,6 +61,15 @@ public:
     void updateModulationNode(const math::ModulationNode& node);
     [[nodiscard]] const math::ModulationMatrixProfile& getModulationProfile() const noexcept { return currentModProfile; }
 
+    /** Attach ABDScope collector for the embedded Spectrum tab. */
+    void attachScopeSource(abd::scope::ScopeDataCollector& collector, double sampleRate, const juce::String& theme = "audiolab");
+    void setScopeSampleRate(double sampleRate);
+    void setScopeTheme(const juce::String& theme);
+
+    /** Captured/frozen IR spectrum pushed to ABDScope (live pump paused while shown). */
+    void setCapturedSpectrum(const std::vector<float>& samples, double sampleRate, const juce::String& label);
+    void clearCapturedSpectrum();
+
     void set3DIsometricOffsets(float xOffset, float yOffset) noexcept;
     [[nodiscard]] float get3DXOffset() const noexcept;
     [[nodiscard]] float get3DYOffset() const noexcept;
@@ -72,8 +86,7 @@ public:
 
     std::function<void()> onToggleCollapse;
 
-    /** @brief Access the spectrum analyzer for external data feeding. */
-    LiveSpectrumAnalyzer& getSpectrumAnalyzer() noexcept { return spectrumAnalyzer; }
+    /** Live spectrum is fed via ABDScope taps/collector; kept for source-compat no-op. */
 
     void setMeasuringState(bool measuring, float progress = 0.0f);
 
@@ -102,13 +115,13 @@ public:
     void mouseDoubleClick(const juce::MouseEvent& e) override;
 
 private:
-    ViewMode currentView { ViewMode::FrequencyCurve };
+    ViewMode currentView{ViewMode::FrequencyCurve};
     std::vector<exporting::MeasuredPoint> points;
-    int highlightedPointIndex { -1 };
+    int highlightedPointIndex{-1};
     std::mutex pointsMutex;
 
     math::ModulationMatrixProfile currentModProfile;
-    bool useThermalPalette { false };
+    bool useThermalPalette{false};
 
     // 3D Mountains view component (Frente 8.5-D)
     std::unique_ptr<Waterfall3DComponent> waterfall3DView;
@@ -122,25 +135,25 @@ private:
     // 2D Frequency Curve view component (Frente 8.5-F)
     std::unique_ptr<PlotterFrequencyCurveRenderer> frequencyCurveView;
 
-    bool isCollapsed { false };
-    bool isMeasuring { false };
-    float measuringProgress { 0.0f };
+    bool isCollapsed{false};
+    bool isMeasuring{false};
+    float measuringProgress{0.0f};
     juce::TextButton btnToggleCollapse;
 
     // Conmutable layer toggles (1.7.10)
-    bool showMeanCurve { true };
-    bool showSigmaBand { true };
-    bool showThdPoints { true };
+    bool showMeanCurve{true};
+    bool showSigmaBand{true};
+    bool showThdPoints{true};
     juce::TextButton toggleMean;
     juce::TextButton toggleSigma;
     juce::TextButton toggleThd;
 
     // Phase & Group Delay controls
-    bool showPhaseCurve { true };
-    bool showGroupDelayCurve { true };
+    bool showPhaseCurve{true};
+    bool showGroupDelayCurve{true};
     juce::TextButton togglePhase;
     juce::TextButton toggleGroupDelay;
-    juce::TextButton btnPhaseDelay { "Phase / GD" };
+    juce::TextButton btnPhaseDelay{"Phase / GD"};
 
     std::vector<float> phaseFreqs;
     std::vector<float> phaseDataRad;
@@ -148,31 +161,37 @@ private:
 
     void updateLegendToggleStyles();
 
-    juce::Point<float> hoverMousePos { -1.0f, -1.0f };
-    bool isHoveringPlot { false };
-    int hoverPointIndex { -1 };
+    juce::Point<float> hoverMousePos{-1.0f, -1.0f};
+    bool isHoveringPlot{false};
+    int hoverPointIndex{-1};
     juce::Rectangle<float> lastGridBounds;
 
-    juce::TextButton btnCurve { "Curve" };
-    juce::TextButton btnHeatmap { "2D Heatmap" };
-    juce::TextButton btnSpectrum { "Spectrum" };
+    juce::TextButton btnCurve{"Curve"};
+    juce::TextButton btnHeatmap{"2D Heatmap"};
+    juce::TextButton btnSpectrum{"Spectrum"};
 
-    LiveSpectrumAnalyzer spectrumAnalyzer;
+    std::unique_ptr<juce::Component> embeddedScopeView;
+    abd::scope::JuceWebScopeComponent* embeddedScopeComp{nullptr};
+    abd::scope::ScopeDataCollector* attachedScopeCollector{nullptr};
+    juce::String scopeTheme{"audiolab"};
+    bool hasCapturedScopeFrame{false};
 
     // PreScan Ghost Curve and 3D Waterfall data
     std::vector<math::PreScanPoint> preScanTrajectory;
     std::vector<int> preScanRoadmapSteps;
-    bool hasPreScanData { false };
-    bool showPreScanGhost { true };
-    juce::TextButton btnWaterfall3D { "3D Mountains" };
+    bool hasPreScanData{false};
+    bool showPreScanGhost{true};
+    juce::TextButton btnWaterfall3D{"3D Mountains"};
 
     // Modulation Matrix Inspector tab & controls
-    juce::TextButton btnModMatrix { "Mod Matrix" };
-    juce::TextButton btnPaletteToggle { "Retro Emerald" };
+    juce::TextButton btnModMatrix{"Mod Matrix"};
+    juce::TextButton btnPaletteToggle{"Retro Emerald"};
+
+    [[nodiscard]] bool hasEmbeddedScope() const noexcept { return embeddedScopeView != nullptr; }
+    void syncSpectrumTabVisibility();
 
     void drawPhaseGroupDelayPlot(juce::Graphics& g, juce::Rectangle<float> plotArea);
     void drawLegend(juce::Graphics& g, juce::Rectangle<float> legendArea);
 };
 
 } // namespace abdaudiolab::gui
-

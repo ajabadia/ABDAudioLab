@@ -24,10 +24,10 @@
  */
 
 #include "MainContentComponent.h"
-#include "hardware/AudioMidiInterfaceDetector.h"
-#include "gui/MeasurementFloatingWindow.h"
 #include "core/LabDataDirectories.h"
 #include "core/LabResourcePaths.h"
+#include "gui/MeasurementFloatingWindow.h"
+#include "hardware/AudioMidiInterfaceDetector.h"
 #include <cmath>
 
 namespace abdaudiolab
@@ -54,9 +54,9 @@ namespace abdaudiolab
 hardware::AiraModel mapHardwareIdToAiraModel(const juce::String& hwId)
 {
     if (hwId == "roland_aira_bitrazer") return hardware::AiraModel::Bitrazer;
-    if (hwId == "roland_aira_demora")   return hardware::AiraModel::Demora;
-    if (hwId == "roland_aira_torcido")  return hardware::AiraModel::Torcido;
-    if (hwId == "roland_aira_scooper")  return hardware::AiraModel::Scooper;
+    if (hwId == "roland_aira_demora") return hardware::AiraModel::Demora;
+    if (hwId == "roland_aira_torcido") return hardware::AiraModel::Torcido;
+    if (hwId == "roland_aira_scooper") return hardware::AiraModel::Scooper;
     return hardware::AiraModel::GenericModular;
 }
 
@@ -66,8 +66,8 @@ hardware::AiraModel mapHardwareIdToAiraModel(const juce::String& hwId)
 // Individual component internals delegated to their respective GUI classes (MainHeader, SoundIdSuiteList, SetupDrawer).
 // ==============================================================================
 MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
-: sequencer(audioEngine, *hardwareManager.getMockController()),
-  mainHeader(audioEngine)
+    : sequencer(audioEngine, *hardwareManager.getMockController()),
+      mainHeader(audioEngine)
 {
     juce::Logger::writeToLog("[MainComponent] Constructor entry point reached.");
     auto report = [&](const juce::String& msg, float prog) {
@@ -83,15 +83,21 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
 
     // 1. Initialize Audio Engine & Restore State
     juce::File appData = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("ABDAudioLab");
-    settingsFile = appData.getChildFile("AudioSettings.xml");
+    settingsFile       = appData.getChildFile("AudioSettings.xml");
     juce::Logger::writeToLog("[MainComponent] Initializing audio devices from: " + settingsFile.getFullPathName());
     audioEngine.initializeAudioDevices(settingsFile);
     audioEngine.setMockHardware(hardwareManager.getMockController());
 
-    auto* dev = audioEngine.getDeviceManager().getCurrentAudioDevice();
+    auto* dev            = audioEngine.getDeviceManager().getCurrentAudioDevice();
     juce::String devName = (dev != nullptr) ? dev->getName() : "Drivers de Audio WASAPI/ASIO OK";
     juce::Logger::writeToLog("[MainComponent] Audio verified: " + devName);
     report("Audio verificado: " + devName, 0.32f);
+
+    {
+        const auto scopeThemeStr = (gui::AppTheme::currentMode == gui::AppTheme::ThemeMode::Dark) ? juce::String("audiolab") : juce::String("audiolab-light");
+        const double scopeSr     = audioEngine.getCurrentSampleRate() > 0.0 ? audioEngine.getCurrentSampleRate() : 44100.0;
+        curvePlotter.attachScopeSource(audioEngine.getScopeCollector(), scopeSr, scopeThemeStr);
+    }
 
     hardwareManager.getContractRegistry().onProfileWarning = [this](const juce::String& warning) {
         juce::MessageManager::callAsync([this, warning]() {
@@ -153,7 +159,7 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
     report("Configurando Motores DSP (Farina, Wiener-Hammerstein & RTNeural)...", 0.76f);
 
     // Default export directory via deterministic LabDataDirectories
-    auto labDirs = core::resolveLabDataDirectories();
+    auto labDirs    = core::resolveLabDataDirectories();
     exportDirectory = labDirs.exports;
     exportDirectory.createDirectory();
     loopbackProfileStore.setStorageDirectory(labDirs.loopbackProfiles);
@@ -180,8 +186,8 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
     // 2. Setup Manual Controller Callback (Only active in Manual Analogue mode)
     hardwareManager.setManualPromptCallback([this](const juce::String& paramName, float norm, int raw) {
         juce::MessageManager::callAsync([this, paramName, norm, raw]() {
-            manualPromptLabel.setText("MANUAL ACTION: Adjust [" + paramName + "] to " + 
-                                      juce::String(norm, 2) + " (Raw: " + juce::String(raw) + ") and press SPACEBAR", 
+            manualPromptLabel.setText("MANUAL ACTION: Adjust [" + paramName + "] to " +
+                                          juce::String(norm, 2) + " (Raw: " + juce::String(raw) + ") and press SPACEBAR",
                                       juce::dontSendNotification);
             confirmManualButton.setEnabled(true);
             confirmManualButton.setVisible(true);
@@ -192,20 +198,19 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
 
     volcarCatalogoEnLaInterfaz(false);
 
-
     // Wire SessionIoController Callbacks
     sessionIoController.setExportDirectory(exportDirectory);
     sessionIoController.setSessionContextProvider([this]() -> gui::SessionSaveContext {
         gui::SessionSaveContext ctx;
-        ctx.manifest = buildCurrentSessionManifest();
-        ctx.metadata.hardwareName = drawer.getActiveHardwareDisplayName().toStdString();
-        ctx.metadata.targetModule = drawer.getSelectedFunctionId().toStdString();
-        ctx.metadata.sampleRate = audioEngine.getCurrentSampleRate();
-        ctx.metadata.timestamp = juce::Time::getCurrentTime().toISO8601(true).toStdString();
-        ctx.metadata.operatorNotes = drawer.getOperatorNotes().toStdString();
+        ctx.manifest                     = buildCurrentSessionManifest();
+        ctx.metadata.hardwareName        = drawer.getActiveHardwareDisplayName().toStdString();
+        ctx.metadata.targetModule        = drawer.getSelectedFunctionId().toStdString();
+        ctx.metadata.sampleRate          = audioEngine.getCurrentSampleRate();
+        ctx.metadata.timestamp           = juce::Time::getCurrentTime().toISO8601(true).toStdString();
+        ctx.metadata.operatorNotes       = drawer.getOperatorNotes().toStdString();
         ctx.metadata.ambientTemperatureC = drawer.getAmbientTemperature();
-        ctx.metadata.warmupTimeMinutes = drawer.getWarmupTimeMinutes();
-        ctx.suggestedFileName = drawer.getActiveHardwareDisplayName().replaceCharacter(' ', '_') + ".abdlabtest";
+        ctx.metadata.warmupTimeMinutes   = drawer.getWarmupTimeMinutes();
+        ctx.suggestedFileName            = drawer.getActiveHardwareDisplayName().replaceCharacter(' ', '_') + ".abdlabtest";
         return ctx;
     });
     sessionIoController.onSessionLoaded = [this](const core::SessionManifest& manifest, const std::vector<exporting::MeasuredPoint>& points) {
@@ -225,12 +230,24 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
     };
 
     // Main Header Controller Integration (Barra Superior Modular)
-    mainHeader.onNewSession = [this] { promptNewSession(); };
-    mainHeader.onOpenSession = [this] { handleOpenSession(); };
-    mainHeader.onSaveSession = [this] { handleSaveSession(); };
-    mainHeader.onSaveSessionAs = [this] { handleSaveSessionAs(); };
-    mainHeader.onReanalyzeOffline = [this] { performOfflineReanalysis(); };
-    mainHeader.onExportCertificationReport = [this] { reportExportController.requestExportCertificationReport(); };
+    mainHeader.onNewSession = [this] {
+        promptNewSession();
+    };
+    mainHeader.onOpenSession = [this] {
+        handleOpenSession();
+    };
+    mainHeader.onSaveSession = [this] {
+        handleSaveSession();
+    };
+    mainHeader.onSaveSessionAs = [this] {
+        handleSaveSessionAs();
+    };
+    mainHeader.onReanalyzeOffline = [this] {
+        performOfflineReanalysis();
+    };
+    mainHeader.onExportCertificationReport = [this] {
+        reportExportController.requestExportCertificationReport();
+    };
     mainHeader.onOpenExportFolder = [this] {
         reportExportController.openExportFolderInExplorer();
     };
@@ -240,7 +257,9 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
             dirs.experiments.createDirectory();
         dirs.experiments.revealToUser();
     };
-    mainHeader.onOpenReportsFolder = [this] { openReportsFolderInExplorer(); };
+    mainHeader.onOpenReportsFolder = [this] {
+        openReportsFolderInExplorer();
+    };
     mainHeader.onOpenPresetsFolder = [this] {
         auto dirs = core::resolveLabDataDirectories();
         if (!dirs.presets.exists())
@@ -253,11 +272,21 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
             dirs.loopbackProfiles.createDirectory();
         dirs.loopbackProfiles.revealToUser();
     };
-    mainHeader.onSetWorkingDirectory = [this] { promptSelectWorkingDirectory(); };
-    mainHeader.onOpenWorkingDirectoryFolder = [this] { openWorkingDirectoryInExplorer(); };
-    mainHeader.onExitApp = [this] { confirmAndExit(); };
-    mainHeader.onOpenMeasurementViewer = [this] { openMeasurementViewerWindow(); };
-    mainHeader.onOpenMeasurementComparison = [this] { openMeasurementComparisonWindow(); };
+    mainHeader.onSetWorkingDirectory = [this] {
+        promptSelectWorkingDirectory();
+    };
+    mainHeader.onOpenWorkingDirectoryFolder = [this] {
+        openWorkingDirectoryInExplorer();
+    };
+    mainHeader.onExitApp = [this] {
+        confirmAndExit();
+    };
+    mainHeader.onOpenMeasurementViewer = [this] {
+        openMeasurementViewerWindow();
+    };
+    mainHeader.onOpenMeasurementComparison = [this] {
+        openMeasurementComparisonWindow();
+    };
 
     // Plugin Scan Directories modal wiring
     mainHeader.onScanPluginDirectories = [this] {
@@ -265,10 +294,10 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
         pluginScanModal.showModal(this);
     };
     pluginScanModal.onScanRequested = [this](const juce::FileSearchPath& paths,
-                                              std::function<void(const juce::String&, float)> progressCb) {
+                                             std::function<void(const juce::String&, float)> progressCb) {
         juce::Logger::writeToLog("[MainComponent] Plugin scan requested. Search paths: " + paths.toString());
         // Run scan in background thread
-        auto safePaths = paths;
+        auto safePaths      = paths;
         auto safeProgressCb = std::move(progressCb);
         juce::Thread::launch([this, safePaths, safeProgressCb]() {
             juce::Logger::writeToLog("[MainComponent] Background scan thread started.");
@@ -278,15 +307,13 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
 
             juce::MessageManager::callAsync([this]() {
                 auto plugins = pluginHostManager.getAvailablePlugins();
-                juce::Logger::writeToLog("[MainComponent] Updating catalogSelector with "
-                    + juce::String(static_cast<int>(plugins.size())) + " plugins.");
+                juce::Logger::writeToLog("[MainComponent] Updating catalogSelector with " + juce::String(static_cast<int>(plugins.size())) + " plugins.");
                 catalogSelector.setAvailablePlugins(plugins);
 
                 if (pluginScanModal.onScanComplete)
                     pluginScanModal.onScanComplete(static_cast<int>(plugins.size()));
 
-                juce::Logger::writeToLog("[PluginHost] Scan complete: "
-                    + juce::String(static_cast<int>(plugins.size())) + " plugins found");
+                juce::Logger::writeToLog("[PluginHost] Scan complete: " + juce::String(static_cast<int>(plugins.size())) + " plugins found");
             });
         });
     };
@@ -321,18 +348,22 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
                     juce::MessageManager::callAsync([this]() {
                         auto plugins = pluginHostManager.getAvailablePlugins();
                         catalogSelector.setAvailablePlugins(plugins);
-                        juce::Logger::writeToLog("[PluginHost] Startup scan complete: "
-                            + juce::String(static_cast<int>(plugins.size()))
-                            + " plugins loaded into catalog.");
+                        juce::Logger::writeToLog("[PluginHost] Startup scan complete: " + juce::String(static_cast<int>(plugins.size())) + " plugins loaded into catalog.");
                     });
                 });
             }
         }
     }
 
-    mainHeader.onScopeToggle = [this] { toggleScopeWebWindow(); };
-    mainHeader.onVirtualKeyboardToggle = [this] { toggleVirtualKeyboardWindow(); };
-    mainHeader.onConfigureAudioMidi = [this] { openAudioMidiSettings(); };
+    mainHeader.onScopeToggle = [this] {
+        toggleScopeWebWindow();
+    };
+    mainHeader.onVirtualKeyboardToggle = [this] {
+        toggleVirtualKeyboardWindow();
+    };
+    mainHeader.onConfigureAudioMidi = [this] {
+        openAudioMidiSettings();
+    };
     mainHeader.onCalibrateClicked = [this] {
         workflowNavController.setStep(gui::WorkflowNavigationController::Step::CalibrateLoopback);
     };
@@ -362,10 +393,11 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
             virtualKeyboardWindow->setTheme(kbdTheme, gui::AppTheme::BackgroundApp);
             virtualKeyboardWindow->repaint();
         }
-        
+
         pluginWindowController.updateTheme();
 
-        auto themeStr = (gui::AppTheme::currentMode == gui::AppTheme::ThemeMode::Dark) ? "audiolab" : "audiolab-light";
+        auto themeStr = (gui::AppTheme::currentMode == gui::AppTheme::ThemeMode::Dark) ? juce::String("audiolab") : juce::String("audiolab-light");
+        curvePlotter.setScopeTheme(themeStr);
         topologyController.updateTheme(themeStr, gui::AppTheme::BackgroundApp);
 
         // Sin `dynamic_cast`: los dos punteros ya son de tipo `MeasurementFloatingWindow`.
@@ -400,9 +432,8 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
     };
 
     addAndMakeVisible(mainHeader);
-    addChildComponent(startupWarningsPanel);  // starts hidden, shown by bell click
+    addChildComponent(startupWarningsPanel); // starts hidden, shown by bell click
     startupWarningsPanel.setVisible(false);
-
 
     // Step 0: Setup & Telemetry Info Tab (Paso 0: Información)
     setupInfoTab.onOpenAudioSettingsClicked = [this] {
@@ -465,7 +496,6 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
         openAudioABVerificationModal();
     };
 
-
     sequencer.setActiveCalibrationContext(activeCalibrationContext);
 
     nativeCalibrationPanel.onCalibrationApplied = [this](const math::LoopbackCalibrationData& cal) {
@@ -479,25 +509,25 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
             activeCalibrationContext->activate(*snapOpt, curConfig);
         }
 
-        float gainDb = 20.0f * std::log10(std::max(cal.recommendedTrimGain, 1e-4f));
+        float gainDb      = 20.0f * std::log10(std::max(cal.recommendedTrimGain, 1e-4f));
         juce::String sign = (gainDb >= 0.0f) ? "+" : "";
-        juce::String msg = "Calibration completed. Auto-trim applied: " + sign + juce::String(gainDb, 1) + " dB";
+        juce::String msg  = "Calibration completed. Auto-trim applied: " + sign + juce::String(gainDb, 1) + " dB";
         manualPromptLabel.setText(msg, juce::dontSendNotification);
         manualPromptLabel.setVisible(true);
         hidePromptAfterDelay(4000);
 
         canonicalCalibrationState.isCalibrated = true;
-        canonicalCalibrationState.sampleRate = cal.sampleRate;
-        canonicalCalibrationState.isSkipped = false;
+        canonicalCalibrationState.sampleRate   = cal.sampleRate;
+        canonicalCalibrationState.isSkipped    = false;
         mainHeader.updateCalibrationStatus(true, cal.sampleRate, false);
 
         sidebarStepper.setStepStatus(gui::SoundIdSidebarStepper::Step::CalibrateLoopback, gui::SoundIdSidebarStepper::StepStatus::Completed);
         workflowNavController.setStepStatus(gui::WorkflowNavigationController::Step::CalibrateLoopback,
                                             gui::SoundIdSidebarStepper::StepStatus::Completed);
 
-        auto summary = sidebarStepper.getSessionSummary();
+        auto summary               = sidebarStepper.getSessionSummary();
         summary.loopbackCalibrated = true;
-        summary.loopbackSnrDb = cal.snrDb > 0.0f ? cal.snrDb : 90.0f;
+        summary.loopbackSnrDb      = cal.snrDb > 0.0f ? cal.snrDb : 90.0f;
         sidebarStepper.setSessionSummary(summary);
 
         // Guardado inteligente: auto-guardado si no existe previo, o confirmación si ya existe
@@ -516,8 +546,8 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
             if (loopProfile.has_value())
             {
                 const std::string devName = currentDev->getName().toStdString();
-                const double sRate = currentDev->getCurrentSampleRate();
-                auto existingProfiles = loopbackProfileStore.findProfilesForDevice(devName, sRate);
+                const double sRate        = currentDev->getCurrentSampleRate();
+                auto existingProfiles     = loopbackProfileStore.findProfilesForDevice(devName, sRate);
 
                 if (existingProfiles.empty())
                 {
@@ -536,9 +566,7 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
                     confirmationModal.show(
                         this,
                         "Guardar Medición de Calibración",
-                        "Ya existe un perfil guardado para \"" + currentDev->getName() + "\" ("
-                            + juce::String(sRate / 1000.0, 1) + " kHz).\n\n"
-                            + "¿Deseas guardar esta nueva medición como el perfil activo?",
+                        "Ya existe un perfil guardado para \"" + currentDev->getName() + "\" (" + juce::String(sRate / 1000.0, 1) + " kHz).\n\n" + "¿Deseas guardar esta nueva medición como el perfil activo?",
                         "Guardar nuevo perfil",
                         "Conservar anterior",
                         "",
@@ -605,8 +633,8 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
     nativeCalibrationPanel.onCalibrationResetRequested = [this] {
         activeCalibrationContext->deactivate();
         canonicalCalibrationState.isCalibrated = false;
-        canonicalCalibrationState.sampleRate = 0.0;
-        canonicalCalibrationState.isSkipped = false;
+        canonicalCalibrationState.sampleRate   = 0.0;
+        canonicalCalibrationState.isSkipped    = false;
         audioEngine.setInputAutoTrim(1.0f);
 
         sidebarStepper.setStepStatus(gui::SoundIdSidebarStepper::Step::CalibrateLoopback,
@@ -635,15 +663,15 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
         juce::PopupMenu menu;
         menu.addSectionHeader("Perfiles de Infraestructura (.abdloop) Guardados");
 
-        auto* dev = audioEngine.getDeviceManager().getCurrentAudioDevice();
+        auto* dev                = audioEngine.getDeviceManager().getCurrentAudioDevice();
         const std::string curDev = dev != nullptr ? dev->getName().toStdString() : "";
-        const double curSr = dev != nullptr ? dev->getCurrentSampleRate() : 0.0;
+        const double curSr       = dev != nullptr ? dev->getCurrentSampleRate() : 0.0;
 
         int id = 1;
         for (const auto& p : profiles)
         {
             const bool isCurrentMatch = (!curDev.empty() && p.deviceName == curDev && std::abs(p.sampleRate - curSr) <= 1.0);
-            juce::String cleanDate = juce::String(p.createdAt).replace("T", " ").upToFirstOccurrenceOf(".", false, false);
+            juce::String cleanDate    = juce::String(p.createdAt).replace("T", " ").upToFirstOccurrenceOf(".", false, false);
             if (cleanDate.endsWith("Z")) cleanDate = cleanDate.dropLastCharacters(1);
 
             juce::String label;
@@ -660,18 +688,18 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
         menu.addItem(9999, "Explorar carpeta de perfiles (.abdloop)...", true, false);
 
         menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&nativeCalibrationPanel),
-            [this, profiles](int chosenId) {
-                if (chosenId == 9999)
-                {
-                    auto labDirs = core::resolveLabDataDirectories();
-                    labDirs.loopbackProfiles.startAsProcess();
-                }
-                else if (chosenId > 0 && chosenId <= static_cast<int>(profiles.size()))
-                {
-                    const auto& chosenProfile = profiles[static_cast<size_t>(chosenId - 1)];
-                    loadAndApplyLoopbackProfile(chosenProfile);
-                }
-            });
+                           [this, profiles](int chosenId) {
+                               if (chosenId == 9999)
+                               {
+                                   auto labDirs = core::resolveLabDataDirectories();
+                                   labDirs.loopbackProfiles.startAsProcess();
+                               }
+                               else if (chosenId > 0 && chosenId <= static_cast<int>(profiles.size()))
+                               {
+                                   const auto& chosenProfile = profiles[static_cast<size_t>(chosenId - 1)];
+                                   loadAndApplyLoopbackProfile(chosenProfile);
+                               }
+                           });
     };
 
     nativeCalibrationPanel.onRequestShowProfileDetails = [this](const calibration::CalibrationRecord& record) {
@@ -711,16 +739,15 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
                     manualPromptLabel.setVisible(true);
                     hidePromptAfterDelay(4000);
                 }
-            }
-        );
+            });
     };
 
     nativeCalibrationPanel.onCalibrationSkipped = [this] {
         activeCalibrationContext->deactivate();
 
         canonicalCalibrationState.isCalibrated = false;
-        canonicalCalibrationState.sampleRate = 0.0;
-        canonicalCalibrationState.isSkipped = true;
+        canonicalCalibrationState.sampleRate   = 0.0;
+        canonicalCalibrationState.isSkipped    = true;
         sidebarStepper.setStepStatus(gui::SoundIdSidebarStepper::Step::CalibrateLoopback, gui::SoundIdSidebarStepper::StepStatus::Skipped);
         workflowNavController.setStepStatus(gui::WorkflowNavigationController::Step::CalibrateLoopback,
                                             gui::SoundIdSidebarStepper::StepStatus::Skipped);
@@ -801,17 +828,17 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
 
             // Actualizar ProfilingSessionController como única autoridad (HITO-03.1)
             gui::session::TargetSelectionState target;
-            target.targetId = "plugin_" + juce::File::createLegalFileName(desc.fileOrIdentifier).toStdString();
-            target.targetName = desc.name.isNotEmpty() ? desc.name.toStdString() : "Plugin Virtual";
-            target.manufacturer = desc.manufacturerName.toStdString();
-            target.version = desc.version.toStdString();
-            target.kind = gui::session::TargetKind::PluginVST3;
-            target.isConnected = pluginUiCoordinator.hasActivePlugin();
-            target.isDeterministic = true;
-            target.supportsMidiInput = desc.isInstrument;
+            target.targetId                    = "plugin_" + juce::File::createLegalFileName(desc.fileOrIdentifier).toStdString();
+            target.targetName                  = desc.name.isNotEmpty() ? desc.name.toStdString() : "Plugin Virtual";
+            target.manufacturer                = desc.manufacturerName.toStdString();
+            target.version                     = desc.version.toStdString();
+            target.kind                        = gui::session::TargetKind::PluginVST3;
+            target.isConnected                 = pluginUiCoordinator.hasActivePlugin();
+            target.isDeterministic             = true;
+            target.supportsMidiInput           = desc.isInstrument;
             target.supportsParameterAutomation = true;
-            target.availableDomainDescription = desc.isInstrument ? "Notas MIDI C1-C6, Vel 1-127, Parámetros VST3" : "Procesamiento de Audio, Parámetros VST3";
-            target.parameterCount = 0;
+            target.availableDomainDescription  = desc.isInstrument ? "Notas MIDI C1-C6, Vel 1-127, Parámetros VST3" : "Procesamiento de Audio, Parámetros VST3";
+            target.parameterCount              = 0;
             profilingSessionController.selectTarget(target);
             return;
         }
@@ -821,11 +848,11 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
 
         drawer.setSelectedHardwareId(hwId);
         onHardwareSelected(hwId, funcId);
-        const auto* c = hardwareManager.findContractById(hwId.toStdString());
+        const auto* c                                          = hardwareManager.findContractById(hwId.toStdString());
         gui::SoundIdSidebarStepper::SessionSummaryInfo summary = sidebarStepper.getSessionSummary();
         if (c != nullptr)
         {
-            summary.hardwareName = juce::String(c->displayName);
+            summary.hardwareName     = juce::String(c->displayName);
             summary.hardwareCategory = juce::String(c->deviceType);
         }
         else
@@ -838,20 +865,20 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
 
         // Actualizar ProfilingSessionController para target hardware físico (HITO-03.1)
         gui::session::TargetSelectionState targetState;
-        targetState.targetId = hwId.toStdString();
-        targetState.targetName = (c != nullptr) ? c->displayName : hwId.toStdString();
-        targetState.manufacturer = (c != nullptr) ? c->manufacturer : "";
-        targetState.version = (c != nullptr) ? c->schemaVersion : "1.0";
-        bool isAnalogue = (c != nullptr && (c->deviceType == "MANUAL_EURORACK" || c->deviceType == "ANALOGUE_PEDAL"));
-        targetState.kind = isAnalogue ? gui::session::TargetKind::HardwareAnalogue : gui::session::TargetKind::HardwareDigital;
-        targetState.isConnected = true;
-        targetState.isDeterministic = !isAnalogue;
-        targetState.supportsMidiInput = (c != nullptr && (c->deviceType == "AUTOMATED_MIDI_CC" || c->deviceType == "AUTOMATED_SYSEX"));
-        targetState.supportsMidiCc = (c != nullptr && c->deviceType == "AUTOMATED_MIDI_CC");
-        targetState.supportsSysEx = (c != nullptr && c->deviceType == "AUTOMATED_SYSEX");
+        targetState.targetId                    = hwId.toStdString();
+        targetState.targetName                  = (c != nullptr) ? c->displayName : hwId.toStdString();
+        targetState.manufacturer                = (c != nullptr) ? c->manufacturer : "";
+        targetState.version                     = (c != nullptr) ? c->schemaVersion : "1.0";
+        bool isAnalogue                         = (c != nullptr && (c->deviceType == "MANUAL_EURORACK" || c->deviceType == "ANALOGUE_PEDAL"));
+        targetState.kind                        = isAnalogue ? gui::session::TargetKind::HardwareAnalogue : gui::session::TargetKind::HardwareDigital;
+        targetState.isConnected                 = true;
+        targetState.isDeterministic             = !isAnalogue;
+        targetState.supportsMidiInput           = (c != nullptr && (c->deviceType == "AUTOMATED_MIDI_CC" || c->deviceType == "AUTOMATED_SYSEX"));
+        targetState.supportsMidiCc              = (c != nullptr && c->deviceType == "AUTOMATED_MIDI_CC");
+        targetState.supportsSysEx               = (c != nullptr && c->deviceType == "AUTOMATED_SYSEX");
         targetState.supportsParameterAutomation = false;
-        targetState.availableDomainDescription = isAnalogue ? "Controles analógicos manuales" : "Canal MIDI, Notas y CC";
-        targetState.parameterCount = (c != nullptr) ? static_cast<int>(c->functions.size()) : 0;
+        targetState.availableDomainDescription  = isAnalogue ? "Controles analógicos manuales" : "Canal MIDI, Notas y CC";
+        targetState.parameterCount              = (c != nullptr) ? static_cast<int>(c->functions.size()) : 0;
         profilingSessionController.selectTarget(targetState);
     };
     catalogSelector.onContinueRequested = [this] {
@@ -862,17 +889,17 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
 
             if (pluginUiCoordinator.hasActivePlugin())
             {
-                auto desc = pluginUiCoordinator.getActivePluginDescription();
+                auto desc              = pluginUiCoordinator.getActivePluginDescription();
                 std::string contractId = "plugin_" + juce::File::createLegalFileName(desc.fileOrIdentifier).toStdString();
-                const auto* contract = hardwareManager.findContractById(contractId);
-                std::string funcId = (contract != nullptr && !contract->functions.empty()) ? contract->functions[0].id : "";
+                const auto* contract   = hardwareManager.findContractById(contractId);
+                std::string funcId     = (contract != nullptr && !contract->functions.empty()) ? contract->functions[0].id : "";
                 onHardwareSelected(juce::String(contractId), juce::String(funcId));
                 drawer.setSelectedHardwareId(juce::String(contractId));
             }
         }
         else
         {
-            juce::String hwId = catalogSelector.getSelectedHardwareId();
+            juce::String hwId   = catalogSelector.getSelectedHardwareId();
             juce::String funcId = catalogSelector.getSelectedFunctionId();
             if (hwId.isNotEmpty())
             {
@@ -902,16 +929,16 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
             "*.vst3;*.component;*.lv2");
 
         chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-            [this, chooser](const juce::FileChooser& fc) {
-                auto result = fc.getResult();
-                if (result == juce::File{})
-                    return;
+                             [this, chooser](const juce::FileChooser& fc) {
+                                 auto result = fc.getResult();
+                                 if (result == juce::File{})
+                                     return;
 
-                pluginUiCoordinator.loadPluginFromFile(result, [this](bool ok) {
-                    if (ok)
-                        catalogSelector.setAvailablePlugins(pluginHostManager.getAvailablePlugins());
-                });
-            });
+                                 pluginUiCoordinator.loadPluginFromFile(result, [this](bool ok) {
+                                     if (ok)
+                                         catalogSelector.setAvailablePlugins(pluginHostManager.getAvailablePlugins());
+                                 });
+                             });
     };
     catalogSelector.onPluginSelected = [this](const juce::PluginDescription& desc) {
         juce::Logger::writeToLog("[MainComponent] onPluginSelected: '" + desc.name + "' [" + desc.pluginFormatName + "]");
@@ -948,7 +975,9 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
     recipeEditorComponent.setController(&recipeExecutionController);
     addChildComponent(recipeEditorComponent);
     workflowNavController.setRecipeEditorComponent(&recipeEditorComponent);
-    profilingSessionController.onOperatorStepConfirmed = [this] { confirmManualStep(); };
+    profilingSessionController.onOperatorStepConfirmed = [this] {
+        confirmManualStep();
+    };
     nativeCalibrationPanel.onVerifyDigitalRequested = [this] {
         profilingSessionController.verifyDigitalCalibration();
     };
@@ -992,12 +1021,12 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
     centerSplitterBar.onDragged = [this](int deltaY) {
         if (centerSplitMode == CenterSplitMode::Balanced)
         {
-            auto bounds = getLocalBounds().reduced(20);
+            auto bounds       = getLocalBounds().reduced(20);
             int minGraphAreaH = 180 + 32 + 12; // 180px curvePlotter + 32px healthPanel + 12px splitter
-            int maxBottomH = bounds.getHeight() - minGraphAreaH;
-            balancedBottomH = juce::jlimit(50.0f, static_cast<float>(std::max(50, maxBottomH)), balancedBottomH - static_cast<float>(deltaY));
-            targetBottomH = balancedBottomH;
-            currentBottomH = balancedBottomH;
+            int maxBottomH    = bounds.getHeight() - minGraphAreaH;
+            balancedBottomH   = juce::jlimit(50.0f, static_cast<float>(std::max(50, maxBottomH)), balancedBottomH - static_cast<float>(deltaY));
+            targetBottomH     = balancedBottomH;
+            currentBottomH    = balancedBottomH;
             resized();
         }
     };
@@ -1005,7 +1034,7 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
         if (centerSplitMode == CenterSplitMode::Balanced)
         {
             balancedBottomH = 220.0f;
-            targetBottomH = balancedBottomH;
+            targetBottomH   = balancedBottomH;
         }
     };
     addChildComponent(centerSplitterBar);
@@ -1017,7 +1046,7 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
         if (catalogSelector.isPluginVirtualMode() || pluginUiCoordinator.hasActivePlugin())
         {
             // Use the dynamic contract registered for this plugin
-            auto desc = pluginUiCoordinator.getActivePluginDescription();
+            auto desc  = pluginUiCoordinator.getActivePluginDescription();
             targetHwId = juce::String("plugin_") + juce::File::createLegalFileName(desc.fileOrIdentifier);
             // Fallback: search by name if not found
             if (hardwareManager.findContractById(targetHwId.toStdString()) == nullptr)
@@ -1041,7 +1070,7 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
         }
 
         juce::String selectedFuncId = drawer.getSelectedFunctionId();
-        const auto* contract = hardwareManager.findContractById(targetHwId.toStdString());
+        const auto* contract        = hardwareManager.findContractById(targetHwId.toStdString());
         if (contract == nullptr || contract->functions.empty()) return;
 
         const auto* targetFunc = &contract->functions[0];
@@ -1057,20 +1086,24 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
         const auto& f = *targetFunc;
         gui::TestConfiguration stdConf;
         stdConf.testName = juce::String(contract->displayName) + " (" + juce::String(f.name) + ")";
-        if (f.blockType == "TimeDynamic") stdConf.stimulusType = audio::StimulusType::SyncPulses3;
-        else if (f.blockType == "WaveShaper") stdConf.stimulusType = audio::StimulusType::AmplitudeRamp;
-        else if (f.blockType == "CyclicModulator") stdConf.stimulusType = audio::StimulusType::SineWave1kHz;
-        else stdConf.stimulusType = audio::StimulusType::LogFarinaSweep;
+        if (f.blockType == "TimeDynamic")
+            stdConf.stimulusType = audio::StimulusType::SyncPulses3;
+        else if (f.blockType == "WaveShaper")
+            stdConf.stimulusType = audio::StimulusType::AmplitudeRamp;
+        else if (f.blockType == "CyclicModulator")
+            stdConf.stimulusType = audio::StimulusType::SineWave1kHz;
+        else
+            stdConf.stimulusType = audio::StimulusType::LogFarinaSweep;
 
         stdConf.burstDurationSec = f.defaultBurstDurationSec > 0.05f ? f.defaultBurstDurationSec : 1.0f;
-        stdConf.captureMode = f.captureMode;
+        stdConf.captureMode      = f.captureMode;
 
         stdConf.controls.clear();
         for (size_t k = 0; k < f.controls.size(); ++k)
         {
             gui::ControlStepConfig cs;
-            cs.name = f.controls[k].name;
-            cs.type = f.controls[k].type;
+            cs.name  = f.controls[k].name;
+            cs.type  = f.controls[k].type;
             cs.steps = (k == 0) ? 8 : ((k == 1) ? 4 : 1);
             stdConf.controls.push_back(cs);
         }
@@ -1081,15 +1114,15 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
 
     suiteList.onAddCustomClicked = [this] {
         gui::TestConfiguration customConf;
-        customConf.testName = "Custom Profile";
-        customConf.stimulusType = audio::StimulusType::LogFarinaSweep;
+        customConf.testName         = "Custom Profile";
+        customConf.stimulusType     = audio::StimulusType::LogFarinaSweep;
         customConf.burstDurationSec = 1.0f;
-        customConf.captureMode = "FIXED_TIME";
+        customConf.captureMode      = "FIXED_TIME";
 
         // Plugin Virtual mode: expose all plugin parameters for the user to pick
         if (pluginUiCoordinator.hasActivePlugin())
         {
-            auto desc = pluginUiCoordinator.getActivePluginDescription();
+            auto desc           = pluginUiCoordinator.getActivePluginDescription();
             customConf.testName = juce::String(desc.name) + " \u2013 Custom Profile";
             std::vector<gui::ControlStepConfig> availableParams;
             if (auto* instance = pluginUiCoordinator.getActivePluginInstance())
@@ -1100,12 +1133,12 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
                     auto* p = params[i];
                     if (p == nullptr) continue;
                     gui::ControlStepConfig cs;
-                    cs.id = juce::String(i);
-                    cs.name = p->getName(64);
-                    cs.type = "Normalized";
-                    cs.steps = 1;
-                    cs.minPct = 0.0f;
-                    cs.maxPct = 100.0f;
+                    cs.id        = juce::String(i);
+                    cs.name      = p->getName(64);
+                    cs.type      = "Normalized";
+                    cs.steps     = 1;
+                    cs.minPct    = 0.0f;
+                    cs.maxPct    = 100.0f;
                     cs.sortOrder = i;
                     availableParams.push_back(cs);
                 }
@@ -1117,14 +1150,14 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
         }
 
         // Hardware mode: pre-fill controls from contract (existing behaviour)
-        juce::String selectedHwId = drawer.getSelectedHardwareId();
+        juce::String selectedHwId   = drawer.getSelectedHardwareId();
         juce::String selectedFuncId = drawer.getSelectedFunctionId();
-        const auto* contract = hardwareManager.findContractById(selectedHwId.toStdString());
+        const auto* contract        = hardwareManager.findContractById(selectedHwId.toStdString());
         drawer.clearAvailablePluginParams();
         bool isManual = false;
         if (contract != nullptr && !contract->functions.empty())
         {
-            isManual = (contract->deviceType == "MANUAL_EURORACK" || contract->deviceType == "ANALOGUE_PEDAL");
+            isManual               = (contract->deviceType == "MANUAL_EURORACK" || contract->deviceType == "ANALOGUE_PEDAL");
             const auto* targetFunc = &contract->functions[0];
             for (const auto& func : contract->functions)
             {
@@ -1138,8 +1171,8 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
             for (const auto& c : f.controls)
             {
                 gui::ControlStepConfig cs;
-                cs.name = c.name;
-                cs.type = c.type;
+                cs.name  = c.name;
+                cs.type  = c.type;
                 cs.steps = 4;
                 customConf.controls.push_back(cs);
             }
@@ -1149,7 +1182,7 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
 
     suiteList.onEditTestClicked = [this](int index, const gui::QueueItem& item) {
         const auto* contract = item.hwId.isNotEmpty() ? hardwareManager.findContractById(item.hwId.toStdString()) : nullptr;
-        bool isManual = (contract != nullptr) && (contract->deviceType == "MANUAL_EURORACK" || contract->deviceType == "ANALOGUE_PEDAL");
+        bool isManual        = (contract != nullptr) && (contract->deviceType == "MANUAL_EURORACK" || contract->deviceType == "ANALOGUE_PEDAL");
 
         if (item.status == gui::QueueItemStatus::Completed || item.status == gui::QueueItemStatus::Incomplete)
         {
@@ -1164,24 +1197,23 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
                     if (result == gui::ConfirmationModalDialog::Result::Primary)
                     {
                         gui::TestConfiguration conf;
-                        conf.testName = item.title;
-                        conf.stimulusType = item.stimulusType;
+                        conf.testName         = item.title;
+                        conf.stimulusType     = item.stimulusType;
                         conf.burstDurationSec = item.burstDurationSec;
-                        conf.captureMode = item.captureMode;
-                        conf.controls = item.controls;
+                        conf.captureMode      = item.captureMode;
+                        conf.controls         = item.controls;
                         drawer.openTestEditorDrawer(conf, index, isManual);
                     }
-                }
-            );
+                });
         }
         else
         {
             gui::TestConfiguration conf;
-            conf.testName = item.title;
-            conf.stimulusType = item.stimulusType;
+            conf.testName         = item.title;
+            conf.stimulusType     = item.stimulusType;
             conf.burstDurationSec = item.burstDurationSec;
-            conf.captureMode = item.captureMode;
-            conf.controls = item.controls;
+            conf.captureMode      = item.captureMode;
+            conf.controls         = item.controls;
             drawer.openTestEditorDrawer(conf, index, isManual);
         }
     };
@@ -1192,29 +1224,31 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
 
     drawer.onTestConfigConfirmed = [this](const gui::TestConfiguration& conf, int editingIndex) {
         gui::QueueItem item;
-        item.title = conf.testName;
-        item.stimulusType = conf.stimulusType;
+        item.title            = conf.testName;
+        item.stimulusType     = conf.stimulusType;
         item.burstDurationSec = conf.burstDurationSec;
-        item.captureMode = conf.captureMode;
-        item.controls = conf.controls;
-        item.totalPoints = conf.getTotalMeasurementPoints();
+        item.captureMode      = conf.captureMode;
+        item.controls         = conf.controls;
+        item.totalPoints      = conf.getTotalMeasurementPoints();
 
         applyBadgeForStimulus(item, conf.stimulusType);
 
         juce::String formulaStr;
-        for (const auto& c : item.controls) {
-            if (c.steps > 1) {
+        for (const auto& c : item.controls)
+        {
+            if (c.steps > 1)
+            {
                 if (formulaStr.isNotEmpty()) formulaStr += " x ";
                 formulaStr += juce::String(c.steps);
             }
         }
         item.description = juce::String::fromUTF8(u8"Sweep \u2022 ") + formulaStr + " = " + juce::String(item.totalPoints) + " points";
-        item.status = gui::QueueItemStatus::Queued;
+        item.status      = gui::QueueItemStatus::Queued;
 
         if (editingIndex >= 0 && editingIndex < suiteList.getQueueSize())
         {
-            item.id = suiteList.getQueue()[static_cast<size_t>(editingIndex)].id;
-            item.hwId = suiteList.getQueue()[static_cast<size_t>(editingIndex)].hwId;
+            item.id     = suiteList.getQueue()[static_cast<size_t>(editingIndex)].id;
+            item.hwId   = suiteList.getQueue()[static_cast<size_t>(editingIndex)].hwId;
             item.funcId = suiteList.getQueue()[static_cast<size_t>(editingIndex)].funcId;
             suiteList.updateTestInQueue(editingIndex, item);
         }
@@ -1241,11 +1275,10 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
         if (queueIdx >= 0 && queueIdx < static_cast<int>(suiteList.getQueue().size()))
         {
             const auto& item = suiteList.getQueue()[static_cast<size_t>(queueIdx)];
-            float stepPct = (item.totalPoints > 1) ? (static_cast<float>(pointIdx) / static_cast<float>(item.totalPoints - 1) * 100.0f) : 0.0f;
-            
+            float stepPct    = (item.totalPoints > 1) ? (static_cast<float>(pointIdx) / static_cast<float>(item.totalPoints - 1) * 100.0f) : 0.0f;
+
             juce::String statusStr = (item.status == gui::QueueItemStatus::Completed) ? "Measured" : "Queued";
-            juce::String prompt = "Current State: Point #" + juce::String(pointIdx + 1) + "/" + juce::String(item.totalPoints) 
-                                + " (" + juce::String(stepPct, 1) + "% Position) \u2014 " + item.title;
+            juce::String prompt    = "Current State: Point #" + juce::String(pointIdx + 1) + "/" + juce::String(item.totalPoints) + " (" + juce::String(stepPct, 1) + "% Position) \u2014 " + item.title;
 
             std::vector<core::ParameterStep> pSteps;
 
@@ -1265,9 +1298,9 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
 
                 if (!pt.irSamples.empty())
                 {
-                    double sRate = audioEngine.getCurrentSampleRate();
+                    double sRate       = audioEngine.getCurrentSampleRate();
                     juce::String label = "Point #" + juce::String(pointIdx + 1) + " (" + juce::String(stepPct, 1) + "%)";
-                    curvePlotter.getSpectrumAnalyzer().setCapturedSignal(pt.irSamples, sRate, label);
+                    curvePlotter.setCapturedSpectrum(pt.irSamples, sRate, label);
                 }
             }
 
@@ -1291,24 +1324,24 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
                     for (size_t k = 0; k < numControls; ++k)
                     {
                         const auto& c = item.controls[k];
-                        int stepIdx = stepIndices[k];
-                        int sCount = stepsPerControl[k];
-                        float minN = std::clamp(c.minPct / 100.0f, 0.0f, 1.0f);
-                        float maxN = std::clamp(c.maxPct / 100.0f, minN, 1.0f);
+                        int stepIdx   = stepIndices[k];
+                        int sCount    = stepsPerControl[k];
+                        float minN    = std::clamp(c.minPct / 100.0f, 0.0f, 1.0f);
+                        float maxN    = std::clamp(c.maxPct / 100.0f, minN, 1.0f);
                         float normVal = (sCount > 1)
-                            ? (minN + (static_cast<float>(stepIdx) / static_cast<float>(sCount - 1)) * (maxN - minN))
-                            : (minN + maxN) * 0.5f;
+                                            ? (minN + (static_cast<float>(stepIdx) / static_cast<float>(sCount - 1)) * (maxN - minN))
+                                            : (minN + maxN) * 0.5f;
 
                         core::ParameterStep ps;
-                        ps.paramIndex = static_cast<int>(k) + 1;
-                        ps.paramName = c.name.toStdString();
-                        ps.controlType = c.type.isEmpty() ? "Knob" : c.type.toStdString();
-                        ps.minNormalized = minN;
-                        ps.maxNormalized = maxN;
+                        ps.paramIndex      = static_cast<int>(k) + 1;
+                        ps.paramName       = c.name.toStdString();
+                        ps.controlType     = c.type.isEmpty() ? "Knob" : c.type.toStdString();
+                        ps.minNormalized   = minN;
+                        ps.maxNormalized   = maxN;
                         ps.normalizedValue = normVal;
-                        ps.rawValue = static_cast<int>(std::round(normVal * 127.0f));
-                        ps.id = c.id.isNotEmpty() ? c.id.toStdString() : ("ctrl_" + std::to_string(k + 1));
-                        ps.sortOrder = c.sortOrder;
+                        ps.rawValue        = static_cast<int>(std::round(normVal * 127.0f));
+                        ps.id              = c.id.isNotEmpty() ? c.id.toStdString() : ("ctrl_" + std::to_string(k + 1));
+                        ps.sortOrder       = c.sortOrder;
                         pSteps.push_back(ps);
                     }
                 }
@@ -1316,9 +1349,9 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
                 {
                     float norm = (item.totalPoints > 1) ? (static_cast<float>(pointIdx) / static_cast<float>(item.totalPoints - 1)) : 0.0f;
                     core::ParameterStep ps;
-                    ps.paramName = "Parameter 1";
+                    ps.paramName       = "Parameter 1";
                     ps.normalizedValue = norm;
-                    ps.controlType = "Knob";
+                    ps.controlType     = "Knob";
                     pSteps.push_back(ps);
                 }
             }
@@ -1355,7 +1388,8 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
             }
             startProfilingSession(false);
         }
-        else stopProfilingSession();
+        else
+            stopProfilingSession();
     };
 
     suiteList.onDuplicateWarning = [this](const juce::String& msg) {
@@ -1381,7 +1415,8 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
             }
             startProfilingSession();
         }
-        else stopProfilingSession();
+        else
+            stopProfilingSession();
     };
     meterStrip.onAutoTrimClicked = [this] {
         audioEngine.performAutoGainTrim();
@@ -1398,14 +1433,18 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
 
     btnStepBack.setButtonText("<- STEP BACK");
     btnStepBack.setTooltip("Return to previous measurement step to redo or adjust physical knob");
-    btnStepBack.onClick = [this] { sessionCoordinator.stepBack(); };
+    btnStepBack.onClick = [this] {
+        sessionCoordinator.stepBack();
+    };
     btnStepBack.setEnabled(false);
     btnStepBack.setVisible(false);
     addChildComponent(btnStepBack);
 
     btnRepeatStep.setButtonText("REPEAT STEP");
     btnRepeatStep.setTooltip("Re-measure current knob position in case of audio glitch or misadjustment");
-    btnRepeatStep.onClick = [this] { sessionCoordinator.repeatCurrentStep(); };
+    btnRepeatStep.onClick = [this] {
+        sessionCoordinator.repeatCurrentStep();
+    };
     btnRepeatStep.setEnabled(false);
     btnRepeatStep.setVisible(false);
     addChildComponent(btnRepeatStep);
@@ -1416,7 +1455,9 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
     confirmManualButton.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
     confirmManualButton.setEnabled(false);
     confirmManualButton.setVisible(false);
-    confirmManualButton.onClick = [this] { confirmManualStep(); };
+    confirmManualButton.onClick = [this] {
+        confirmManualStep();
+    };
     addChildComponent(confirmManualButton);
 
     // Measurement Workspace Governance & Dual Mode UI
@@ -1426,9 +1467,9 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
     btnModeToggle.setColour(juce::TextButton::textColourOffId, gui::SoundIdTheme::accentBlue);
     btnModeToggle.onClick = [this] {
         auto currentMode = sessionCoordinator.getWorkspaceInteractionMode();
-        auto targetMode = (currentMode == measurement::WorkspaceInteractionMode::Guided)
-                              ? measurement::WorkspaceInteractionMode::Free
-                              : measurement::WorkspaceInteractionMode::Guided;
+        auto targetMode  = (currentMode == measurement::WorkspaceInteractionMode::Guided)
+                               ? measurement::WorkspaceInteractionMode::Free
+                               : measurement::WorkspaceInteractionMode::Guided;
         if (!sessionCoordinator.switchWorkspaceInteractionMode(targetMode))
         {
             lblActionReasonBanner.setText(sessionCoordinator.getRejectionReasonForAction("change_mode"), juce::dontSendNotification);
@@ -1497,23 +1538,23 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
         if (activeSession != nullptr)
         {
             ctx.explorationSessionId = activeSession->sessionId;
-            ctx.targetId = activeSession->profileId;
-            ctx.targetName = activeSession->targetFunction;
-            ctx.targetDeviceType = activeSession->deviceType;
-            ctx.controlSnapshots = activeSession->controlStates;
+            ctx.targetId             = activeSession->profileId;
+            ctx.targetName           = activeSession->targetFunction;
+            ctx.targetDeviceType     = activeSession->deviceType;
+            ctx.controlSnapshots     = activeSession->controlStates;
         }
         else
         {
             auto optTarget = resolveCanonicalTarget();
             if (optTarget.has_value())
             {
-                ctx.targetId = optTarget->targetId;
-                ctx.targetName = optTarget->targetName;
+                ctx.targetId         = optTarget->targetId;
+                ctx.targetName       = optTarget->targetName;
                 ctx.targetDeviceType = (optTarget->kind == gui::session::TargetKind::SyntheticFixture) ? "SyntheticFixture" : "VST3_Instrument";
             }
         }
         ctx.sampleRate = audioEngine.getSampleRate() > 0.0 ? audioEngine.getSampleRate() : 48000.0;
-        ctx.channels = 2;
+        ctx.channels   = 2;
 
         profiling::RecipePromotionService promoService;
         auto result = promoService.promoteExploration(ctx);
@@ -1540,7 +1581,7 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
     btnPrimaryAction.setColour(juce::TextButton::buttonColourId, gui::SoundIdTheme::accentGreen);
     btnPrimaryAction.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
     btnPrimaryAction.onClick = [this] {
-        auto state = sessionCoordinator.getCoordinatorState();
+        auto state     = sessionCoordinator.getCoordinatorState();
         bool isRunning = sessionCoordinator.isRunningSession();
 
         if (state == measurement::CoordinatorState::SessionCompleted)
@@ -1640,8 +1681,7 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
                     {
                         performNewSessionReset();
                     }
-                }
-            );
+                });
         }
         else
         {
@@ -1657,10 +1697,18 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
     addChildComponent(confirmationModal);
     addChildComponent(abVerificationModal);
 
-    operatorStepModal.onAccept = [this] { confirmManualStep(); };
-    operatorStepModal.onRepeat = [this] { sessionCoordinator.repeatCurrentStep(); };
-    operatorStepModal.onStepBack = [this] { sessionCoordinator.stepBack(); };
-    operatorStepModal.onCancel = [this] { stopProfilingSession(); };
+    operatorStepModal.onAccept = [this] {
+        confirmManualStep();
+    };
+    operatorStepModal.onRepeat = [this] {
+        sessionCoordinator.repeatCurrentStep();
+    };
+    operatorStepModal.onStepBack = [this] {
+        sessionCoordinator.stepBack();
+    };
+    operatorStepModal.onCancel = [this] {
+        stopProfilingSession();
+    };
     operatorStepModal.onCollapseToggled = [this](bool isCollapsed) {
         juce::ignoreUnused(isCollapsed);
         resized();
@@ -1715,8 +1763,8 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
     };
 
     sessionCoordinator.onCoordinatorStateChanged = [this](measurement::CoordinatorState /*oldSt*/,
-                                                         measurement::CoordinatorState /*newSt*/,
-                                                         const juce::String& /*reason*/) {
+                                                          measurement::CoordinatorState /*newSt*/,
+                                                          const juce::String& /*reason*/) {
         juce::MessageManager::callAsync([this]() {
             updateGovernanceUi();
         });
@@ -1735,7 +1783,7 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
     suiteList.onRerunPointRequested = [this](int queueIndex, int pointIndex) {
         if (!sessionCoordinator.isRunningSession()) return;
         // Compute the flat globalPointIndex by walking the queue up to (queueIndex, pointIndex)
-        int globalIdx = 0;
+        int globalIdx     = 0;
         const auto& queue = suiteList.getQueue();
         for (int qi = 0; qi < static_cast<int>(queue.size()); ++qi)
         {
@@ -1785,7 +1833,7 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
         juce::Logger::writeToLog("[MainComponent] WebView2 pre-warm callAsync completed.");
     });
 
-    profilingRunView = std::make_unique<gui::soundid::SoundIdProfilingRunView>(profilingSessionController);
+    profilingRunView                 = std::make_unique<gui::soundid::SoundIdProfilingRunView>(profilingSessionController);
     profilingRunView->onStartClicked = [this] {
         if (!gui::session::hasRealTargetInSnapshot(profilingSessionController.getCurrentSnapshot()))
             return;
@@ -1802,7 +1850,7 @@ MainContentComponent::MainContentComponent(StartupProgressCallback onProgress)
     };
     addChildComponent(profilingRunView.get());
 
-    resultsSummaryView = std::make_unique<gui::soundid::SoundIdResultsSummaryView>(profilingSessionController);
+    resultsSummaryView                    = std::make_unique<gui::soundid::SoundIdResultsSummaryView>(profilingSessionController);
     resultsSummaryView->onExportCompleted = [this] {
         workflowNavController.setStepStatus(gui::WorkflowNavigationController::Step::ExportReport,
                                             gui::SoundIdSidebarStepper::StepStatus::Completed);
@@ -1866,7 +1914,6 @@ MainContentComponent::~MainContentComponent()
     audioEngine.saveAudioSettings(settingsFile);
 }
 
-
 void MainContentComponent::changeListenerCallback(juce::ChangeBroadcaster* source)
 {
     if (source == &audioEngine.getDeviceManager())
@@ -1874,6 +1921,7 @@ void MainContentComponent::changeListenerCallback(juce::ChangeBroadcaster* sourc
         mainHeader.updateAudioMidiStatus();
         updateSetupDrawerInfo();
         catalogSelector.refreshTopology();
+        curvePlotter.setScopeSampleRate(audioEngine.getCurrentSampleRate() > 0.0 ? audioEngine.getCurrentSampleRate() : 44100.0);
 
         if (topologyController.isWindowVisible())
         {
@@ -1888,7 +1936,7 @@ void MainContentComponent::changeListenerCallback(juce::ChangeBroadcaster* sourc
 bool MainContentComponent::keyPressed(const juce::KeyPress& key, juce::Component*)
 {
     bool isCmdOrCtrl = key.getModifiers().isCommandDown() || key.getModifiers().isCtrlDown();
-    bool isShift = key.getModifiers().isShiftDown();
+    bool isShift     = key.getModifiers().isShiftDown();
 
     if (isCmdOrCtrl && isShift && key.getKeyCode() == 'S')
     {
@@ -1937,8 +1985,8 @@ void MainContentComponent::triggerAsyncLoopbackProfileDetection()
         return;
 
     const std::string devName = dev->getName().toStdString();
-    const double sRate = dev->getCurrentSampleRate();
-    const int bufSize = dev->getCurrentBufferSizeSamples();
+    const double sRate        = dev->getCurrentSampleRate();
+    const int bufSize         = dev->getCurrentBufferSizeSamples();
 
     calibration::AsyncLoopbackProfileLoader::dispatch(
         backgroundThreadPool,
@@ -1971,18 +2019,17 @@ void MainContentComponent::loadAndApplyLoopbackProfile(const calibration::Loopba
                                         gui::SoundIdSidebarStepper::StepStatus::LoadedFromHistory);
 
     canonicalCalibrationState.isCalibrated = true;
-    canonicalCalibrationState.sampleRate = calData.sampleRate;
-    canonicalCalibrationState.isSkipped = false;
+    canonicalCalibrationState.sampleRate   = calData.sampleRate;
+    canonicalCalibrationState.isSkipped    = false;
     mainHeader.updateCalibrationStatus(true, calData.sampleRate, false);
 
-    auto summary = sidebarStepper.getSessionSummary();
+    auto summary               = sidebarStepper.getSessionSummary();
     summary.loopbackCalibrated = true;
-    summary.loopbackSnrDb = calData.snrDb > 0.0f ? calData.snrDb : 90.0f;
+    summary.loopbackSnrDb      = calData.snrDb > 0.0f ? calData.snrDb : 90.0f;
     sidebarStepper.setSessionSummary(summary);
 
     manualPromptLabel.setText(
-        "Perfil .abdloop cargado: " + juce::String(p.deviceName) + " ("
-        + juce::String(p.sampleRate / 1000.0, 1) + " kHz)",
+        "Perfil .abdloop cargado: " + juce::String(p.deviceName) + " (" + juce::String(p.sampleRate / 1000.0, 1) + " kHz)",
         juce::dontSendNotification);
     manualPromptLabel.setVisible(true);
     hidePromptAfterDelay(4000);

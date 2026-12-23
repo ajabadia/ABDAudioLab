@@ -2,7 +2,7 @@
 
 **Proyecto:** ABDAudioLab  
 **Versión:** 1.2.0  
-**Estado:** ACEPTADO — Decisión de producto y arquitectura aceptada; implementación técnica condicionada a la secuencia HITO-CONVERGENCIA-01 e INTEGRATION-01  
+**Estado:** IMPLEMENTADO Y CERTIFICADO (`2026-11-16`): paridad C++ verificada (`test_Parity01GuidedVsClassic`, `test_Integration01GuidedVsClassicAudio`, `test_UnifiedWorkbenchRecipeAdapter`, `test_AssistanceLevelsRecipeViews`; suite `[assistance_levels],[workbench]` `153 assertions in 17 test cases`), retiro de GUI C++ dual en `HITO-UX-AI-01`, 7 presets declarativos en `presets/profiling/` y conmutador de 3 niveles de asistencia (`Rapido | Configurable | Avanzado`) en `stage3_classic.js`.  
 **Fecha:** 2026-09-23  
 **Autores:** Usuario (decisión de producto) + Antigravity (formalización arquitectónica)  
 **Hito asociado:** PARITY-01 (PARITY-01A / PARITY-01B) / HITO-CONVERGENCIA-01 / INTEGRATION-01 / HITO-09  
