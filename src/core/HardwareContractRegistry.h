@@ -1,40 +1,40 @@
 #pragma once
 
-#include <string>
-#include <utility>
-#include <vector>
+#include "HardwareContractQuarantine.h"
+#include <juce_core/juce_core.h>
 #include <memory>
+#include <nlohmann/json.hpp>
 #include <optional>
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
-#include <juce_core/juce_core.h>
-#include <nlohmann/json.hpp>
-#include "HardwareContractQuarantine.h"
+#include <utility>
+#include <vector>
 
 namespace abdaudiolab::core
 {
 
 struct HardwareControl
 {
-    int index { 1 };
+    int index{1};
     std::string name;
-    std::string type; // "Slider", "Knob", "Switch", "RotarySwitch", "Button", "MidiCC", "Normalized"
-    std::string controlMethod { "MANUAL" }; // "MANUAL", "MIDI_CC", "NRPN", "SYSEX"
-    int ccNumber { -1 };
-    int nrpnNumber { -1 };
+    std::string type;                    // "Slider", "Knob", "Switch", "RotarySwitch", "Button", "MidiCC", "Normalized"
+    std::string controlMethod{"MANUAL"}; // "MANUAL", "MIDI_CC", "NRPN", "SYSEX"
+    int ccNumber{-1};
+    int nrpnNumber{-1};
     std::string sysexAddress; // e.g. "10 00 00 01"
-    float minVal { 0.0f };
-    float maxVal { 1.0f };
-    float defaultVal { 0.5f };
+    float minVal{0.0f};
+    float maxVal{1.0f};
+    float defaultVal{0.5f};
     std::string unit;
     std::vector<std::string> options; // For switches / selectors
 };
 
 struct HardwareRoutingGuide
 {
-    std::string stimulusOutput; // e.g. "Audio Out 1 (L) -> GATE IN (+5V pulse)"
-    std::string responseInput;  // e.g. "ENV 1 OUT -> Audio In 1 (L)"
-    std::string notes;          // e.g. "Manual gate button can also be used"
+    std::string stimulusOutput;     // e.g. "Audio Out 1 (L) -> GATE IN (+5V pulse)"
+    std::string responseInput;      // e.g. "ENV 1 OUT -> Audio In 1 (L)"
+    std::string notes;              // e.g. "Manual gate button can also be used"
     std::vector<std::string> steps; // Step-by-step physical cabling and checklist steps
 };
 
@@ -49,12 +49,12 @@ enum class HardwareMethod
 struct HardwareSetupAction
 {
     std::string description;
-    HardwareMethod method { HardwareMethod::MIDI_CC };
-    int channel { 1 };          // MIDI channel [1..16]
-    int controlNumber { -1 };   // CC or NRPN Parameter number
-    float normalizedValue { 0.0f };
+    HardwareMethod method{HardwareMethod::MIDI_CC};
+    int channel{1};        // MIDI channel [1..16]
+    int controlNumber{-1}; // CC or NRPN Parameter number
+    float normalizedValue{0.0f};
     std::string sysexHexPayload; // Hex string format: "F0 01 2F ... F7"
-    int settlingDelayMs { 50 };  // Physical settling delay for circuits
+    int settlingDelayMs{50};     // Physical settling delay for circuits
 };
 
 /**
@@ -80,40 +80,40 @@ struct HardwareSetupAction
  * tiene que llegar a quien carga el contrato, que es donde si hay donde avisar;
  * aqui un aviso seria una segunda voz diciendo lo mismo con otra redaccion.
  */
-void parseSetupActions (const nlohmann::json& arrJson,
-                        std::vector<HardwareSetupAction>& actions);
+void parseSetupActions(const nlohmann::json& arrJson,
+                       std::vector<HardwareSetupAction>& actions);
 
 /**
  * @brief Lee una estructura JSON de `routingGuide` (o `wiringGuide`) en un HardwareRoutingGuide.
  */
-void parseRoutingGuide (const nlohmann::json& rgJson,
-                        HardwareRoutingGuide& guide);
+void parseRoutingGuide(const nlohmann::json& rgJson,
+                       HardwareRoutingGuide& guide);
 
 struct NoteSequenceEvent
 {
-    int noteNumber { 60 };
-    int velocity { 100 };
-    int startDelayMs { 0 };
-    int durationMs { 1000 };
-    bool isLegato { false };
+    int noteNumber{60};
+    int velocity{100};
+    int startDelayMs{0};
+    int durationMs{1000};
+    bool isLegato{false};
 };
 
 enum class ExcitationMode
 {
-    MidiNotes,      // Instrument plugins, hardware synths triggered by MIDI note-on/off
-    AudioSweep,     // Audio effects, loopback, pedals, filter inputs
-    ManualCapture,  // Manual hardware, Eurorack without auto-stimulus
-    ExternalSignal  // Passive line-in recording
+    MidiNotes,     // Instrument plugins, hardware synths triggered by MIDI note-on/off
+    AudioSweep,    // Audio effects, loopback, pedals, filter inputs
+    ManualCapture, // Manual hardware, Eurorack without auto-stimulus
+    ExternalSignal // Passive line-in recording
 };
 
 struct MeasurementPresetRecipe
 {
     std::string recipeType; // e.g. "INTERNAL_NOISE_EXCITATION", "LEGATO_PITCH_SWEEP", "DIRECT_AUDIO_IN", "BULK_SYSEX_DUMP", "MANUAL_PATCH"
     std::string description;
-    ExcitationMode excitationMode { ExcitationMode::AudioSweep };
+    ExcitationMode excitationMode{ExcitationMode::AudioSweep};
     std::vector<HardwareSetupAction> setupActions;
     std::vector<NoteSequenceEvent> excitationNotes;
-    int postSettlingDelayMs { 100 };
+    int postSettlingDelayMs{100};
 };
 
 struct HardwareLifecycleContract
@@ -127,13 +127,13 @@ struct HardwareFunction
 {
     std::string id;
     std::string name;
-    std::string blockType; // "TimeDynamic", "SpectrumFilter", "WaveShaper", "CyclicModulator", "AmplitudeGain"
+    std::string blockType;         // "TimeDynamic", "SpectrumFilter", "WaveShaper", "CyclicModulator", "AmplitudeGain"
     std::string suggestedStimulus; // "GATE_PULSE", "LOG_SINE_SWEEP", "MULTILEVEL_RAMP", "SILENT_CAPTURE", "MULTI_CYCLE_MODULATION"
-    ExcitationMode excitationMode { ExcitationMode::AudioSweep };
-    std::string captureMode { "FIXED_TIME" }; // "FIXED_TIME", "ADAPTIVE_ENVELOPE", "INTEGRATED_TAIL"
-    float defaultBurstDurationSec { 1.0f };
-    float maxTimeoutSec { 60.0f };
-    float silenceThresholdDb { -60.0f };
+    ExcitationMode excitationMode{ExcitationMode::AudioSweep};
+    std::string captureMode{"FIXED_TIME"}; // "FIXED_TIME", "ADAPTIVE_ENVELOPE", "INTEGRATED_TAIL"
+    float defaultBurstDurationSec{1.0f};
+    float maxTimeoutSec{60.0f};
+    float silenceThresholdDb{-60.0f};
     HardwareRoutingGuide routingGuide;
     std::vector<HardwareControl> controls;
     MeasurementPresetRecipe measurementRecipe;
@@ -142,22 +142,23 @@ struct HardwareFunction
 struct MidiIdentityContract
 {
     std::string manufacturer;
-    std::string manufacturerIdHex;         // e.g. "41", "42", "43", "44", "00 20 32"
+    std::string manufacturerIdHex; // e.g. "41", "42", "43", "44", "00 20 32"
     std::string model;
-    std::string modelIdHex;                // e.g. "15", "58", "5A", "20", "2C", "09", "01"
-    std::string familyIdHex;               // e.g. "00 00", "32 00"
-    std::string sysexHeaderHex;            // e.g. "41 10 00 00 00 15" or "00 20 32 20"
+    std::string modelIdHex;                   // e.g. "15", "58", "5A", "20", "2C", "09", "01"
+    std::string familyIdHex;                  // e.g. "00 00", "32 00"
+    std::string sysexHeaderHex;               // e.g. "41 10 00 00 00 15" or "00 20 32 20"
     std::vector<std::string> portNameMatches; // Port substring keywords
 };
 
 struct HardwareContract
 {
-    std::string schemaVersion { "2.0" };
+    std::string schemaVersion{"2.0"};
     std::string id;
     std::vector<std::string> aliases;
     std::string displayName;
     std::string description;
     std::string deviceType; // "MANUAL_EURORACK", "ANALOGUE_PEDAL", "AUTOMATED_SYSEX", "AUTOMATED_MIDI_CC", "VIRTUAL_LOOPBACK_ASIO", "MOCK_DSP", "SOFTWARE_PLUGIN"
+    std::string category;
     std::string brand;
     std::string brandLogo;
     std::string modelImage;
@@ -165,7 +166,7 @@ struct HardwareContract
     std::string model;
     std::string modelIdHex;
     std::string autoDetectSysEx;
-    std::string theme { "audiolab-light" };
+    std::string theme{"audiolab-light"};
 
     /**
      * Estado editorial del contrato, leido del propio JSON.
@@ -199,9 +200,9 @@ enum class CanonicalTargetProfileLoadOutcome
 
 struct CanonicalTargetProfileLoadResult
 {
-    CanonicalTargetProfileLoadOutcome outcome { CanonicalTargetProfileLoadOutcome::RegistryUnchanged };
-    std::size_t profilesDiscovered { 0 };
-    std::size_t profilesLoaded { 0 };
+    CanonicalTargetProfileLoadOutcome outcome{CanonicalTargetProfileLoadOutcome::RegistryUnchanged};
+    std::size_t profilesDiscovered{0};
+    std::size_t profilesLoaded{0};
     std::vector<std::string> diagnosticCodes;
     std::vector<std::string> diagnosticMessages;
 };
@@ -219,7 +220,7 @@ enum class HardwareContractResolutionSource
 struct HardwareContractResolution
 {
     std::optional<HardwareContract> contract;
-    HardwareContractResolutionSource source { HardwareContractResolutionSource::NotFound };
+    HardwareContractResolutionSource source{HardwareContractResolutionSource::NotFound};
     std::string diagnosticCode;
     std::string diagnosticMessage;
 };
@@ -227,7 +228,7 @@ struct HardwareContractResolution
 class HardwareContractRegistry
 {
 public:
-    HardwareContractRegistry() = default;
+    HardwareContractRegistry()  = default;
     ~HardwareContractRegistry() = default;
 
     bool loadContractsFromDirectory(const juce::File& contractsDir);
@@ -283,7 +284,7 @@ public:
     bool unregisterContract(const std::string& id)
     {
         auto it = std::remove_if(contracts.begin(), contracts.end(),
-            [&](const HardwareContract& c) { return c.id == id; });
+                                 [&](const HardwareContract& c) { return c.id == id; });
         if (it != contracts.end())
         {
             contracts.erase(it, contracts.end());

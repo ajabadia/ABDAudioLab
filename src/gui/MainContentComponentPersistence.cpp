@@ -84,16 +84,11 @@ void MainContentComponent::performOpenSessionFileChooser()
 
 void MainContentComponent::promptDeleteTest(int index, const gui::QueueItem& item)
 {
-    sessionIoController.promptDeleteTest(this, index, item,
-        [this](int idx) {
+    sessionIoController.promptDeleteTest(this, index, item, [this](int idx) {
             suiteList.removeTestDirectly(idx);
-            sessionManager.setDirty(true);
-        },
-        [this](int idx) {
+            sessionManager.setDirty(true); }, [this](int idx) {
             suiteList.invalidateTest(idx);
-            sessionManager.setDirty(true);
-        }
-    );
+            sessionManager.setDirty(true); });
 }
 
 void MainContentComponent::confirmAndExit()
@@ -105,23 +100,34 @@ void MainContentComponent::confirmAndExit()
 
 void MainContentComponent::initializeAutoUpdater()
 {
-    autoUpdater = std::make_unique<ABDShared::AutoUpdater>(config::getAutoUpdaterConfig());
+    auto cfg         = config::getAutoUpdaterConfig();
+    cfg.dispatchToUi = [](std::function<void()> fn) {
+        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr)
+            juce::MessageManager::callAsync(std::move(fn));
+        else
+            fn();
+    };
+    autoUpdater = std::make_unique<ABDShared::AutoUpdater>(cfg);
     autoUpdater->setUpdateCallback([this](const ABDShared::AutoUpdater::UpdateInfo& info, bool isManualCheck) {
         juce::MessageManager::callAsync([this, info, isManualCheck]() {
+            const juce::String curVer(autoUpdater->getCurrentVersion());
+            const juce::String remoteVer(info.version);
             if (aboutSplashWindow != nullptr)
             {
                 if (autoUpdater->isUpdateAvailable())
-                    aboutSplashWindow->setStatus("New update available: v" + info.version);
+                    aboutSplashWindow->setStatus("New update available: v" + remoteVer);
                 else
-                    aboutSplashWindow->setStatus("Up to date: v" + autoUpdater->getCurrentVersion());
+                    aboutSplashWindow->setStatus("Up to date: v" + curVer);
             }
 
             if (autoUpdater->isUpdateAvailable())
             {
                 juce::String msg = "A new version of ABDAudioLab is available!\n\n"
-                                   "Latest Version: " + info.version + "\n"
-                                   "Current Version: " + autoUpdater->getCurrentVersion() + "\n\n"
-                                   "Would you like to open the GitHub releases download page?";
+                                   "Latest Version: " +
+                                   remoteVer + "\n"
+                                               "Current Version: " +
+                                   curVer + "\n\n"
+                                            "Would you like to open the GitHub releases download page?";
 
                 confirmationModal.show(
                     this,
@@ -133,19 +139,18 @@ void MainContentComponent::initializeAutoUpdater()
                     [info](gui::ConfirmationModalDialog::Result result) {
                         if (result == gui::ConfirmationModalDialog::Result::Primary)
                         {
-                            if (info.downloadUrl.isNotEmpty())
-                                juce::URL(info.downloadUrl).launchInDefaultBrowser();
+                            if (!info.downloadUrl.empty())
+                                juce::URL(juce::String(info.downloadUrl)).launchInDefaultBrowser();
                             else
                                 juce::URL("https://github.com/ajabadia/ABDAudioLab/releases").launchInDefaultBrowser();
                         }
-                    }
-                );
+                    });
             }
             else
             {
                 // Si ya está actualizado, no se pregunta ni interrumpe al usuario con un diálogo modal.
                 if (aboutSplashWindow != nullptr)
-                    aboutSplashWindow->setStatus("Up to date: v" + autoUpdater->getCurrentVersion());
+                    aboutSplashWindow->setStatus("Up to date: v" + curVer);
             }
         });
     });

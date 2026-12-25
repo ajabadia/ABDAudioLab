@@ -1,0 +1,67 @@
+/* 6. Visualizer Container & Modal Footer */
+.ab-visualizer-card {
+  background: var(--color-panel-surface);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-lg, 10px);
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow-card);
+}
+
+.ab-vis-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ab-vis-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.ab-vis-tab-btn {
+  background: var(--color-panel-surface-elevated);
+  border: 1px solid var(--color-panel-border);
+  color: var(--color-text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm, 6px);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+}
+
+.ab-vis-tab-btn:hover {
+  color: var(--color-text-main);
+  border-color: var(--color-panel-border-strong);
+}
+
+.ab-vis-tab-btn.active {
+  background: var(--color-accent);
+  color: var(--color-bg-base);
+  border-color: var(--color-accent);
+  font-weight: 700;
+}
+
+.ab-svg-canvas {
+  width: 100%;
+  height: 180px;
+  background: var(--color-panel-surface-elevated);
+  border-radius: var(--radius-md, 6px);
+  border: 1px solid var(--color-panel-border);
+  display: block;
+}
+
+/* 7. Modal Footer */
+.ab-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 22px;
+  background: var(--color-panel-surface);
+  border-top: 1px solid var(--color-panel-border);
+  flex-shrink: 0;
+}

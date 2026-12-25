@@ -1,0 +1,159 @@
+/* 4. Instant Audition Monitor Bar */
+.ab-audition-bar {
+  background: var(--color-panel-surface);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-lg, 10px);
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: var(--shadow-card);
+}
+
+.ab-audition-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ab-buttons-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+}
+
+.ab-audition-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 11px 14px;
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-panel-surface-elevated);
+  border: 1.5px solid var(--color-panel-border);
+  color: var(--color-text-dim);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.ab-audition-btn:hover {
+  border-color: var(--color-panel-border-strong);
+  color: var(--color-text-main);
+}
+
+.ab-audition-btn.active.btn-a {
+  background: var(--color-accent-dim);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  box-shadow: 0 0 16px var(--color-accent-dim);
+}
+
+.ab-audition-btn.active.btn-b {
+  background: rgba(var(--color-info-rgb), 0.12);
+  border-color: var(--color-info);
+  color: var(--color-info);
+  box-shadow: 0 0 16px rgba(var(--color-info-rgb), 0.2);
+}
+
+.ab-audition-btn.active.btn-delta {
+  background: rgba(var(--color-warning-rgb), 0.12);
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+  box-shadow: 0 0 16px rgba(var(--color-warning-rgb), 0.2);
+}
+
+.ab-btn-main {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+
+.ab-btn-sub {
+  font-size: 10px;
+  opacity: 0.85;
+  font-weight: 500;
+}
+
+.ab-audition-sub-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-panel-border);
+  font-size: 11px;
+}
+
+.ab-boost-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 5. Metrics Grid */
+.ab-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.ab-metric-card {
+  background: var(--color-panel-surface-elevated);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-md, 6px);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  box-sizing: border-box;
+}
+
+.ab-metric-title {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--color-text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ab-metric-title .rho-symbol {
+  text-transform: none;
+  font-style: normal;
+}
+
+.ab-metric-val {
+  font-size: 16px;
+  font-weight: 700;
+  font-family: var(--font-mono, monospace);
+  color: var(--color-text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ab-metric-val.grade-green {
+  color: var(--color-accent);
+}
+
+.ab-metric-val.grade-yellow,
+.ab-metric-val.grade-warn {
+  color: var(--color-warning);
+}
+
+.ab-metric-val.grade-red,
+.ab-metric-val.grade-fail {
+  color: var(--color-danger);
+}
+
+.ab-metric-desc {
+  font-size: 10px;
+  color: var(--color-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

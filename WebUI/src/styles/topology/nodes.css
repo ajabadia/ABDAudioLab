@@ -1,0 +1,156 @@
+/* Studio Topology Device Nodes, Badges & Jacks */
+.device-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: var(--color-panel-bg);
+  border: 1px solid var(--color-panel-border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: var(--shadow-elevation-3);
+  cursor: grab;
+  pointer-events: auto;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+  will-change: transform, left, top;
+}
+
+.device-node:hover {
+  box-shadow: var(--shadow-elevation-3);
+  border-color: var(--color-panel-border-strong);
+}
+
+.device-node.dragging {
+  cursor: grabbing;
+  box-shadow: 0 16px 40px rgba(var(--color-scrim-rgb), 0.65);
+  border-color: var(--color-accent-active);
+  z-index: 40;
+}
+
+.device-node.target-hero {
+  width: 210px;
+  background: var(--color-panel-surface-elevated);
+  border: 2px solid var(--color-accent-active);
+  box-shadow: 0 12px 36px var(--color-accent-dim), var(--shadow-elevation-2);
+  z-index: 30;
+}
+
+.device-node.target-hero .node-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-accent-active);
+}
+
+.device-node.target-hero .node-image-container {
+  width: 150px;
+  height: 100px;
+}
+
+.device-node.interface-node {
+  width: 170px;
+}
+
+.device-node.interface-node .node-image-container {
+  width: 130px;
+  height: 70px;
+}
+
+.device-node.unassigned {
+  opacity: 0.92;
+  transition: opacity 0.25s ease;
+}
+
+.device-node.unassigned .node-title,
+.device-node.unassigned .node-subtitle {
+  opacity: 0.75;
+}
+
+.device-node.interface-node.unassigned {
+  opacity: 0.95;
+}
+
+.device-node.unassigned:hover,
+.device-node.interface-node.unassigned:hover {
+  opacity: 1;
+}
+
+.node-badge {
+  align-self: flex-end;
+  font-size: 8px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 5px;
+}
+
+.node-badge.connected        { background: var(--color-accent-dim); color: var(--color-accent); border: 1px solid var(--color-accent); }
+.node-badge.unassigned-badge { background: var(--color-panel-surface-elevated); color: var(--color-text-dim); }
+.node-badge.target-badge     { background: rgba(var(--color-warning-rgb), 0.18); color: var(--color-warning); border: 1px solid var(--color-warning); }
+
+.node-image-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+  overflow: hidden;
+  background: transparent;
+  border-radius: 6px;
+  padding: 4px;
+}
+
+.node-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.node-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--color-text-main);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.node-subtitle {
+  font-size: 9.5px;
+  color: var(--color-text-muted);
+  text-align: center;
+  margin-top: 1px;
+}
+
+.node-jacks {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid var(--color-panel-border-dim);
+  width: 100%;
+}
+
+.jack-point {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--color-panel-border);
+  background: var(--color-bg-base);
+  position: relative;
+  cursor: default;
+}
+
+.jack-point.audio-out { border-color: var(--color-cable-audio-out); }
+.jack-point.audio-in  { border-color: var(--color-cable-audio-in); }
+.jack-point.midi-out  { border-color: var(--color-cable-midi-out); }
+.jack-point.midi-in   { border-color: var(--color-cable-midi-in); }
+
+.jack-point.active {
+  box-shadow: 0 0 6px currentColor;
+}

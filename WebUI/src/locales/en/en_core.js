@@ -1,0 +1,161 @@
+export const AUDIOLAB_EN_CORE = {
+  appTitle: "ABDAudioLab",
+  appSubtitle: "Acoustic Metrology Lab & DSP Profiler",
+  steps: {
+    step1: "1. Device & Routing",
+    step1Sub: "Select gear to measure and review wiring",
+    step2: "2. Interface Calibration",
+    step2Sub: "Compensate sound card latency and color",
+    step3: "3. Connection & Preflight",
+    step3Sub: "Verify audio and MIDI signals before profiling",
+    step4: "4. Run Acquisition",
+    step4Sub: "Trigger acoustic sweeps and capture impulse takes",
+    step5: "5. Export & Report",
+    step5Sub: "Inspect fidelity metrics and export model artifacts"
+  },
+  stepper: {
+    workflow: "WORKFLOW",
+    progress: "Progress: {stage} / 5 steps",
+    collapse: "Collapse Workflow",
+    expand: "Expand Workflow",
+    lockedBadge: "Device Locked",
+    changeTarget: "Change Target..."
+  },
+  navBar: {
+    menus: {
+      file: "File",
+      tools: "Tools",
+      help: "Help"
+    },
+    file: {
+      newSession: "New Profiling Session",
+      loadSession: "Load Session / JSON...",
+      recalculateOffline: "Recalculate Model (Offline / No Retake)",
+      saveSession: "Save Session Snapshot",
+      saveSessionAs: "Save Session As...",
+      setWorkingDir: "Set Working Directory...",
+      scanVst: "Scan VST Directories...",
+      openFolder: "Open Folder...",
+      folders: {
+        working: "Working",
+        presets: "Presets",
+        exports: "Exports",
+        reports: "Reports",
+        sessions: "Sessions",
+        loopback: "Loopback / Profiles"
+      },
+      exportPackage: "Export Production Package (1-Click)",
+      exit: "Exit Application"
+    },
+    tools: {
+      audioSettings: "Audio & MIDI Settings...",
+      aiSettings: "AI Engine & Settings...",
+      loopbackWizard: "Run Loopback Calibration Wizard",
+      toggleKeyboard: "Toggle Virtual MIDI Keyboard",
+      toggleScope: "Toggle Floating Scope (ABDScope)...",
+      openFairViewer: "Open FAIR / LNL Viewer...",
+      openAbComparator: "Universal A/B Diff & Null-Test Comparator...",
+      language: "Language / Idioma",
+      languages: {
+        es: "Español (ES)",
+        en: "English (EN)"
+      },
+      openHtmlReport: "Open Publication-Grade HTML Report"
+    },
+    help: {
+      wiki: "Metrological Documentation / Wiki",
+      updates: "Check for Updates...",
+      about: "About ABDAudioLab..."
+    },
+    summary: {
+      audioInterfaceTitle: "AUDIO INTERFACE",
+      sessionSummaryTitle: "SESSION SUMMARY",
+      noneSelected: "None Selected",
+      loopbackCalibrated: "• Loopback: Calibrated",
+      loopbackUncalibrated: "• Loopback: Uncalibrated",
+      progressSteps: "Progress: {stage} / 5 steps",
+      progressPoints: "Progress: {points} / {total} pts",
+      configureAudioMidi: "Configure Audio & MIDI..."
+    }
+  },
+  readiness: {
+    title: "PREFLIGHT READINESS STATUS",
+    targetLocked: "Target Selected & Locked",
+    audioReady: "Audio Interface Active",
+    midiReady: "Bidirectional MIDI Route",
+    calibrated: "Loopback Calibrated",
+    readyToProfile: "All requirements met. Ready to perform measurement sweeps.",
+    notReady: "Please complete previous steps before starting acquisition."
+  },
+  toasts: {
+    step2Locked: "Step 2 locked: Please confirm and lock your target in Step 1 before continuing.",
+    step3Locked: "Step 3 locked: Please complete sound card calibration (Step 2) before continuing.",
+    step4Locked: "Step 4 locked: Please verify signal routing in Step 3 before initiating acquisition.",
+    step5Locked: "Step 5 locked: Please run test acquisition sweeps in Step 4 to generate evaluation.",
+    genericStepLocked: "Step {step} locked: Please complete previous required steps.",
+    pluginLoaded: "VST3 Plugin loaded: {name}",
+    pluginUnloaded: "VST3 Plugin unloaded",
+    pluginCoverSuccess: "Plugin cover image captured successfully",
+    sessionSaved: "Session saved successfully: {file}",
+    sessionLoaded: "Session / Evaluation loaded: {file}",
+    newSessionInit: "New profiling session initialized",
+    packageExported: "C++20 package exported successfully",
+    scopeOpened: "ABDScope oscilloscope window opened",
+    scopeClosed: "ABDScope oscilloscope window closed",
+    workingDirChanged: "Working directory set to: {path}",
+    scanCompleted: "Scan completed: {count} plugins available",
+    hardwareDetected: "Hardware device detected: {name}",
+    contractDownloaded: "Contract downloaded: {file}",
+    profileImported: "Profile imported: {name}"
+  },
+  dialogs: {
+    exitTitle: "Exit ABDAudioLab",
+    exitMessage: "Are you sure you want to exit the application? Make sure your current session is saved.",
+    exitConfirm: "Exit Application",
+    exitCancel: "Cancel",
+    openFolderTitle: "Open Data Folder",
+    openFolderNativeNotice: "Folder: {folder}\nThis feature requires the native ABDAudioLab desktop app to open explorer directories.",
+    setWorkingDirTitle: "Set Working Directory",
+    setWorkingDirNotice: "Please run inside the native ABDAudioLab desktop app to choose the system working directory.",
+    openWorkingDirTitle: "Open Working Directory",
+    openWorkingDirNotice: "Please run inside the native app to open the working folder in File Explorer.",
+    scanVstTitle: "Scan VST3 Plugins",
+    scanVstNotice: "Please run inside the native app to scan and discover installed VST3 instruments and effects.",
+    fairViewerTitle: "FAIR / LNL Measurement Viewer",
+    fairViewerNotice: "Native measurement container viewer requires the running ABDAudioLab desktop session.",
+    audioConfigTitle: "Audio & MIDI Configuration",
+    audioConfigNotice: "Opens native sound card and buffer configuration dialog in desktop application.",
+    autoDetectTitle: "Hardware Auto-Detection",
+    autoDetectNotice: "Queries connected physical MIDI interfaces via SysEx identity inquiry.",
+    bypassProbeTitle: "Bypass Preflight Acoustic Probe?",
+    bypassProbeMessage: "Bypassing the preflight probe skips signal continuity, headroom, and ground-loop validation. Inaccurate cabling or clipping may compromise measurement fidelity.",
+    bypassProbeConfirm: "Bypass Preflight",
+    understoodBtn: "Understood",
+    confirmBtn: "Confirm",
+    cancelBtn: "Cancel"
+  },
+  common: {
+    targetDevice: "Target Device",
+    audioInterface: "Audio Interface",
+    sessionSummary: "SESSION SUMMARY",
+    noneSelected: "None Selected",
+    close: "CLOSE",
+    confirm: "CONFIRM & LOCK",
+    cancel: "CANCEL",
+    start: "START",
+    stop: "STOP",
+    pause: "PAUSE",
+    resume: "RESUME",
+    inspect: "INSPECT",
+    export: "EXPORT",
+    save: "SAVE",
+    status: "Status",
+    latency: "Latency",
+    noiseFloor: "Noise Floor",
+    snr: "Signal-to-Noise Ratio (SNR)",
+    dynamicRange: "Dynamic Range",
+    enob: "Effective Bits (ENOB)",
+    esr: "Error-to-Signal Ratio (ESR)",
+    correlation: "Spectral Correlation"
+  }
+};

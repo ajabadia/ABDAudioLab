@@ -28,6 +28,8 @@
 #include "math/IntermodulationAnalyzer.h"
 #include "math/LabEnvelopeCurveAnalyzer.h"
 #include "math/PreflightPingProbe.h"
+#include "math/PureFft.h"
+#include "math/SplineInterpolator2D.h"
 #include "math/WienerHammersteinFitter.h"
 #include "math/analytics/DynamicsAnalytics.h"
 #include "math/analytics/EnvelopeAnalytics.h"
@@ -36,12 +38,14 @@
 #include "math/analytics/ModulationAnalytics.h"
 #include "math/analytics/SpectralEnvelopeAnalyzer.h"
 #include "math/analytics/StereoBandAnalyzer.h"
+#include "measurement/ComplexEnvelopeAnalyzer.h"
 #include "measurement/MeasurementContracts.h"
 #include "synth/SynthEnvelopeAnalyzer.h"
 #include "synth/SynthObservation.h"
 #include "synth/SynthPitchEstimator.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cerrno>
 #include <cmath>
 #include <cstdint>
@@ -53,6 +57,8 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <mutex>
+#include <set>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -125,6 +131,27 @@ static constexpr CliModeDescriptor kModeDescriptors[] = {
      "wav, channel, startSec, durSec, hopMs, nominalHz, midiNote, includeCurves",
      "detectedOnsetSec, hopMs, voicedFrames, referenceHz, startFreqHz, endFreqHz, totalShiftSemitones, totalShiftCents, glideDetected, glideTime10to90Ms, curveShape, linearHzR2, expCentsR2, vibratoDetected, vibratoRateHz, vibratoDepthPeakToPeakCents, pitchStdDevCents, frames, stereoMetrics",
      "ABDAudioLab_Cli --mode glide_tracking --wav portamento.wav --hop-ms 10"},
+    {"complex_envelope",
+     "Lockstep multi-domain Pitch (cents), Timbre (spectral centroid Hz), and Amplitude (dBFS) trajectory analyzer with autonomous onset/decay detection.",
+     "--wav <audio.wav>",
+     "--channel <mono|left|right|mid|side> --note-on-sec S --note-off-sec S --hop-ms MS --nominal-hz HZ --midi-note N --include-curves",
+     "wav, channel, noteOnSec, noteOffSec, hopMs, nominalHz, midiNote, includeCurves",
+     "detectedNoteOnMs, detectedNoteOffMs, hopMs, frameCount, pitchInitialCents, pitchPeakCents, pitchMinCents, pitchSustainCents, timbreInitialHz, timbrePeakHz, timbreSustainHz, ampPeakDbfs, ampSustainDbfs, frames, stereoMetrics",
+     "ABDAudioLab_Cli --mode complex_envelope --wav note.wav --midi-note 60 --hop-ms 10 --include-curves"},
+    {"osc_character",
+     "High-resolution oscillator & shaper analyzer: H1..H32 harmonics, PWM duty, harmonic centroid, FM/Cross-Mod sideband ratio, SuperSaw detune cluster, formants, and Crusher aliasing.",
+     "--wav <audio.wav>",
+     "--channel <mono|left|right|mid|side> --start-sec S --dur-sec D --nominal-hz HZ --midi-note N --mod-hz HZ --include-curves",
+     "wav, channel, startSec, durSec, nominalHz, midiNote, modHz, includeCurves",
+     "fundamentalHz, dutyCyclePercent, harmonicCentroidHz, fmSidebandToCarrierRatio, highestHarmonicAboveMinus60Db, harmonicsRelDb, subVoiceCount, detuneSpreadCents, subPeaks, formants, dominantInharmonicHz, inharmonicRelH1Db, sumClockCandidateHz, stereoMetrics",
+     "ABDAudioLab_Cli --mode osc_character --wav supersaw_c3.wav --midi-note 60 --start-sec 0.08 --dur-sec 0.7"},
+    {"lut_2d",
+     "Evaluate 2D parameter grid (e.g. Cutoff x Resonance) with Bicubic Catmull-Rom or Bilinear SplineInterpolator2D and export 128x128 surface / C++ LUT header.",
+     "--points-json <grid.json>",
+     "--include-curves --export-cpp-lut <header.h> --table-name <ident>",
+     "xValues, yValues, matrix, interp, includeCurves, exportCppLut, tableName",
+     "valid, interp, rows, cols, minValue, maxValue, grid128x128, exportedCppLut",
+     "ABDAudioLab_Cli --mode lut_2d --points-json grid.json --include-curves"},
     {"delay",
      "Detect multi-tap echo delays (ms), per-tap decay and centroid damping, echo-to-direct level ratio (dB), and stereo metrics.",
      "--wav <audio.wav>",
@@ -2216,15 +2243,76 @@ json runStageDiff(const WavBuffer& wetOutWav,
     return result;
 }
 
-json runKnobLaw(const json& pointsArr)
+std::string sanitizeCppIdent(const std::string& raw)
+{
+    std::string safe;
+    for (char c : raw)
+        safe.push_back((std::isalnum(static_cast<unsigned char>(c)) || c == '_') ? c : '_');
+    if (safe.empty() || std::isdigit(static_cast<unsigned char>(safe[0])))
+        safe = "lut_" + safe;
+    return safe;
+}
+
+bool exportKnobLawCppHeader(const std::string& path,
+                            const std::string& tableName,
+                            const std::vector<std::pair<double, double>>& sortedPts,
+                            const abd::analytics::KnobLawFitResult& fit,
+                            std::string& outErr)
+{
+    const std::filesystem::path p(path);
+    if (p.has_parent_path())
+    {
+        std::error_code ec;
+        std::filesystem::create_directories(p.parent_path(), ec);
+    }
+    std::ofstream out(path, std::ios::out | std::ios::trunc);
+    if (!out.is_open())
+    {
+        outErr = "Failed to open --export-cpp-lut for writing: " + path;
+        return false;
+    }
+    const std::string safeName = sanitizeCppIdent(tableName.empty() ? p.stem().string() : tableName);
+    const double span          = std::max(1e-12, fit.xMax - fit.xMin);
+    out << "// ==============================================================================\n"
+        << "// ABDAudioLab_Cli - Auto-Generated Hardware Look-Up Table\n"
+        << "// Best Fit Family : " << fit.bestFamily << " (R^2 = " << std::fixed << std::setprecision(6) << fit.bestR2 << ")\n"
+        << "// C++ Expression  : " << fit.bestCppExpression << "\n"
+        << "// ==============================================================================\n\n"
+        << "#pragma once\n#include <cstddef>\n\n"
+        << "namespace abd::lutdsp::models\n{\n"
+        << "#ifndef ABD_BATCHED_POINT_DEFINED\n"
+        << "#define ABD_BATCHED_POINT_DEFINED\n"
+        << "struct alignas(16) AbdBatchedPoint\n{\n"
+        << "    float p1; float p2; float mu; float sigma;\n"
+        << "    float sec_mu; float sec_sigma; float thd_percent; float reserved;\n"
+        << "};\n"
+        << "#endif\n\n"
+        << "inline constexpr size_t " << safeName << "_SIZE = " << sortedPts.size() << ";\n"
+        << "inline const alignas(16) AbdBatchedPoint " << safeName << "[" << safeName << "_SIZE] = {\n";
+    for (size_t i = 0; i < sortedPts.size(); ++i)
+    {
+        const float norm = static_cast<float>((sortedPts[i].first - fit.xMin) / span);
+        out << "    { " << std::fixed << std::setprecision(6) << norm << "f, 0.0f, "
+            << static_cast<float>(sortedPts[i].second) << "f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }"
+            << ((i + 1 < sortedPts.size()) ? "," : "") << " // x=" << sortedPts[i].first << "\n";
+    }
+    out << "};\n} // namespace abd::lutdsp::models\n";
+    return out.good();
+}
+
+json runKnobLaw(const json& pointsArr,
+                const std::string& exportCppPath = {},
+                const std::string& tableName     = {})
 {
     if (!pointsArr.is_array() || pointsArr.size() < 2)
         return json{{"error", "knob_law requires at least 2 points in points[] / --points-json"}};
 
     std::vector<double> xs;
     std::vector<double> ys;
+    std::vector<std::pair<double, double>> sortedPts;
     xs.reserve(pointsArr.size());
     ys.reserve(pointsArr.size());
+    sortedPts.reserve(pointsArr.size());
 
     json knotsJson = json::array();
     for (const auto& pt : pointsArr)
@@ -2238,8 +2326,10 @@ json runKnobLaw(const json& pointsArr)
         const double v = pt.at("value").get<double>();
         xs.push_back(k);
         ys.push_back(v);
+        sortedPts.emplace_back(k, v);
         knotsJson.push_back(json{{"knob", k}, {"value", v}});
     }
+    std::sort(sortedPts.begin(), sortedPts.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
 
     const auto fit = abd::analytics::fitKnobLaw(xs, ys);
     if (!fit.valid)
@@ -2257,7 +2347,54 @@ json runKnobLaw(const json& pointsArr)
             {"cppExpression", fam.cppExpression}});
     }
 
-    return json{
+    // Adaptive roadmap & breakpoint detection (LabAnalyticEngine + LabEnvelopeCurveAnalyzer)
+    abdaudiolab::math::PreScanResult preScan;
+    std::vector<abdaudiolab::math::EnvelopePoint> envPts;
+    const double span = std::max(1e-12, fit.xMax - fit.xMin);
+    for (size_t i = 0; i < sortedPts.size(); ++i)
+    {
+        abdaudiolab::math::PreScanPoint p;
+        p.controlValue  = static_cast<float>(sortedPts[i].first);
+        p.timeSec       = static_cast<float>((sortedPts[i].first - fit.xMin) / span);
+        p.primaryMetric = static_cast<float>(sortedPts[i].second);
+        preScan.trajectory.push_back(p);
+        envPts.emplace_back(p.timeSec, p.primaryMetric);
+    }
+    abdaudiolab::math::analytics::DynamicsAnalytics::computeAdaptiveRoadmap(preScan, 0.05f);
+    const auto envReg = abdaudiolab::math::LabEnvelopeCurveAnalyzer::analyzeTrajectory(envPts);
+    const auto envBp  = abdaudiolab::math::LabEnvelopeCurveAnalyzer::detectBreakpoint(envPts, envReg);
+
+    json recKnobs = json::array();
+    for (int step : preScan.recommendedSteps)
+        recKnobs.push_back(step);
+
+    // Piecewise-linear 128-point LUT across [xMin..xMax]
+    json lut128 = json::array();
+    for (int i = 0; i < 128; ++i)
+    {
+        const double x = fit.xMin + (static_cast<double>(i) / 127.0) * span;
+        double val     = sortedPts.back().second;
+        if (x <= sortedPts.front().first)
+        {
+            val = sortedPts.front().second;
+        }
+        else
+        {
+            for (size_t k = 1; k < sortedPts.size(); ++k)
+            {
+                if (x <= sortedPts[k].first)
+                {
+                    const double dx = std::max(1e-12, sortedPts[k].first - sortedPts[k - 1].first);
+                    const double u  = (x - sortedPts[k - 1].first) / dx;
+                    val             = sortedPts[k - 1].second + u * (sortedPts[k].second - sortedPts[k - 1].second);
+                    break;
+                }
+            }
+        }
+        lut128.push_back(val);
+    }
+
+    json result = {
         {"valid", fit.valid},
         {"pointCount", fit.pointCount},
         {"xMin", fit.xMin},
@@ -2267,7 +2404,468 @@ json runKnobLaw(const json& pointsArr)
         {"bestMaxAbsError", fit.bestMaxAbsError},
         {"bestCppExpression", fit.bestCppExpression},
         {"families", std::move(famsJson)},
-        {"piecewiseKnots", std::move(knotsJson)}};
+        {"piecewiseKnots", std::move(knotsJson)},
+        {"recommendedAdaptiveKnobs", std::move(recKnobs)},
+        {"breakpoint", json{
+                           {"detected", envBp.detected},
+                           {"normalizedPos", envBp.breakpointTimeSec},
+                           {"localSlope", envBp.localSlopeHzPerSec},
+                           {"reason", envBp.reason}}},
+        {"lut128", std::move(lut128)}};
+
+    if (!exportCppPath.empty())
+    {
+        std::string cppErr;
+        if (!exportKnobLawCppHeader(exportCppPath, tableName, sortedPts, fit, cppErr))
+            return json{{"error", cppErr}};
+        result["exportedCppLut"] = exportCppPath;
+    }
+
+    return result;
+}
+
+json runLut2D(const json& gridObj,
+              bool includeCurves,
+              const std::string& exportCppPath = {},
+              const std::string& tableName     = {})
+{
+    if (!gridObj.is_object() || !gridObj.contains("xValues") || !gridObj.contains("yValues") || !gridObj.contains("matrix"))
+        return json{{"error", "lut_2d requires --points-json object with xValues[], yValues[], matrix[][]"}};
+
+    const auto& xv  = gridObj.at("xValues");
+    const auto& yv  = gridObj.at("yValues");
+    const auto& mat = gridObj.at("matrix");
+    if (!xv.is_array() || !yv.is_array() || !mat.is_array() || xv.size() < 2 || yv.size() < 2 || mat.size() != yv.size())
+        return json{{"error", "lut_2d invalid grid dimensions (need >=2 xValues, >=2 yValues, matrix.size == yValues.size)"}};
+
+    const int rows = static_cast<int>(yv.size());
+    const int cols = static_cast<int>(xv.size());
+    std::vector<float> flat;
+    flat.reserve(static_cast<size_t>(rows * cols));
+    float minV = std::numeric_limits<float>::max();
+    float maxV = std::numeric_limits<float>::lowest();
+    for (int r = 0; r < rows; ++r)
+    {
+        if (!mat[static_cast<size_t>(r)].is_array() || static_cast<int>(mat[static_cast<size_t>(r)].size()) != cols)
+            return json{{"error", "lut_2d matrix row length mismatch"}};
+        for (int c = 0; c < cols; ++c)
+        {
+            const float v = mat[static_cast<size_t>(r)][static_cast<size_t>(c)].get<float>();
+            flat.push_back(v);
+            minV = std::min(minV, v);
+            maxV = std::max(maxV, v);
+        }
+    }
+
+    const std::string interp = gridObj.value("interp", std::string("bicubic"));
+    const auto expanded      = (interp == "bilinear")
+                                   ? abdaudiolab::math::SplineInterpolator2D::expandGridTo128x128(flat, rows, cols)
+                                   : abdaudiolab::math::SplineInterpolator2D::expandGridTo128x128Bicubic(flat, rows, cols);
+
+    json out = {
+        {"valid", true},
+        {"interp", interp},
+        {"rows", rows},
+        {"cols", cols},
+        {"minValue", minV},
+        {"maxValue", maxV},
+        {"grid128Count", expanded.size()}};
+
+    if (includeCurves)
+        out["grid128x128"] = expanded;
+
+    if (!exportCppPath.empty())
+    {
+        const std::filesystem::path p(exportCppPath);
+        if (p.has_parent_path())
+        {
+            std::error_code ec;
+            std::filesystem::create_directories(p.parent_path(), ec);
+        }
+        std::ofstream ofs(exportCppPath, std::ios::out | std::ios::trunc);
+        if (!ofs.is_open())
+            return json{{"error", "Failed to write 2D C++ LUT: " + exportCppPath}};
+        const std::string safeName = sanitizeCppIdent(tableName.empty() ? p.stem().string() : tableName);
+        ofs << "// ABDAudioLab_Cli 2D Spline LUT (" << interp << ", " << rows << "x" << cols << " -> 128x128)\n"
+            << "#pragma once\n#include <array>\n\nnamespace abd::lutdsp::models\n{\n"
+            << "inline constexpr int " << safeName << "_ROWS = 128;\n"
+            << "inline constexpr int " << safeName << "_COLS = 128;\n"
+            << "inline constexpr std::array<float, 16384> " << safeName << " = {\n";
+        for (size_t i = 0; i < expanded.size(); ++i)
+        {
+            ofs << std::fixed << std::setprecision(6) << expanded[i] << "f" << ((i + 1 < expanded.size()) ? ", " : "");
+            if ((i + 1) % 8 == 0)
+                ofs << "\n";
+        }
+        ofs << "};\n} // namespace abd::lutdsp::models\n";
+        out["exportedCppLut"] = exportCppPath;
+    }
+
+    return out;
+}
+
+json runOscCharacter(const WavBuffer& wav,
+                     const std::vector<float>& signal,
+                     const std::string& channelName,
+                     double startSec,
+                     double durSec,
+                     double nominalHz,
+                     int midiNote,
+                     double modHz,
+                     bool includeCurves)
+{
+    const double sr            = wav.sampleRate;
+    const std::vector<float> s = sliceSignal(signal, sr, startSec, durSec);
+    if (s.size() < 256)
+        return json{{"error", "Signal slice too short for osc_character (< 256 samples)"}};
+
+    const auto sL  = sliceSignal(wav.left, sr, startSec, durSec);
+    const auto sR  = sliceSignal(wav.right, sr, startSec, durSec);
+    const size_t n = std::min({s.size(), sL.size(), sR.size()});
+
+    bool isOscTmp = false;
+    double pkTmp = 0.0, rmsTmp = 0.0, thdTmp = 0.0, zcTmp = 0.0, nsdfTmp = 0.0, confTmp = 0.0;
+    std::string statusTmp;
+    double f0 = estimateSignalFundamentalFromSlice(s, sr, nominalHz, isOscTmp, pkTmp, rmsTmp, thdTmp, zcTmp, nsdfTmp, confTmp, statusTmp);
+    if (f0 <= 15.0)
+        f0 = abd::analytics::measureFundamentalFreqHz(s.data(), static_cast<int>(n), sr, 64);
+    if (f0 <= 15.0 && nominalHz > 15.0)
+        f0 = nominalHz;
+    if (f0 <= 15.0 && midiNote >= 0)
+        f0 = abdaudiolab::synth::SynthPitchEstimator::midiNoteToFrequencyHz(midiNote);
+
+    const double rmsDbfs    = computeRmsDbfs(s.data(), n);
+    const double peakDbfs   = computePeakDbfs(s.data(), n);
+    const double dutyPct    = 100.0 * abd::analytics::OscillatorShapingAnalytics::estimatePulseDutyCycle(s.data(), static_cast<int>(n), 0);
+    const double harmCentHz = (f0 > 15.0) ? abd::analytics::OscillatorShapingAnalytics::computeHarmonicCentroidHz(s.data(), static_cast<int>(n), f0, sr, 24) : 0.0;
+    const double fmRatio    = (f0 > 15.0 && modHz > 1.0) ? abd::analytics::OscillatorShapingAnalytics::estimateFmSidebandToCarrierRatio(s.data(), static_cast<int>(n), f0, modHz, sr) : 0.0;
+    const auto parity       = (f0 > 15.0) ? abd::analytics::analyzeHarmonicParity(s.data(), static_cast<int>(n), f0, sr, 0) : abd::analytics::HarmonicParityResult{};
+
+    // High-resolution FFT (up to 65536 pts) on Mid, Side, Left, Right
+    const int fftOrder  = 16;
+    const int fftSize   = 1 << fftOrder;
+    const size_t winLen = std::min(n, static_cast<size_t>(fftSize));
+    auto computeMagSpec = [&](const std::vector<float>& buf) {
+        std::vector<float> fftBuf(static_cast<size_t>(fftSize) * 2, 0.0f);
+        for (size_t i = 0; i < winLen; ++i)
+        {
+            const double w = 0.5 * (1.0 - std::cos(2.0 * 3.14159265358979323846 * static_cast<double>(i) / static_cast<double>(std::max<size_t>(1, winLen - 1))));
+            fftBuf[i]      = static_cast<float>(buf[i] * w);
+        }
+        abdaudiolab::math::PureFFT fft(fftOrder);
+        fft.performFrequencyOnlyForwardTransform(fftBuf.data(), true);
+        const double norm = 2.0 / std::max(1.0, static_cast<double>(winLen) * 0.5);
+        std::vector<double> mag(static_cast<size_t>(fftSize / 2), 0.0);
+        for (size_t k = 0; k < mag.size(); ++k)
+            mag[k] = static_cast<double>(fftBuf[k]) * norm;
+        return mag;
+    };
+
+    std::vector<float> sMid(n), sSide(n);
+    for (size_t i = 0; i < n; ++i)
+    {
+        sMid[i]  = 0.5f * (sL[i] + sR[i]);
+        sSide[i] = 0.5f * (sL[i] - sR[i]);
+    }
+    const auto magSpec = computeMagSpec(s);
+    const auto magMid  = computeMagSpec(sMid);
+    const auto magSide = computeMagSpec(sSide);
+    const double binHz = sr / static_cast<double>(fftSize);
+
+    // Extended harmonics H1..H32
+    json harmonicsRelDb = json::array();
+    int highestHarm     = 0;
+    double h1Mag        = 1e-9;
+    if (f0 > 15.0)
+    {
+        const int h1Center = std::clamp(static_cast<int>(std::llround(f0 / binHz)), 1, fftSize / 2 - 2);
+        for (int dk = -2; dk <= 2; ++dk)
+            h1Mag = std::max(h1Mag, magSpec[static_cast<size_t>(std::clamp(h1Center + dk, 1, fftSize / 2 - 1))]);
+        for (int h = 1; h <= 32; ++h)
+        {
+            const double fh = f0 * static_cast<double>(h);
+            if (fh >= sr * 0.485)
+            {
+                harmonicsRelDb.push_back(-120.0);
+                continue;
+            }
+            const int kc = std::clamp(static_cast<int>(std::llround(fh / binHz)), 1, fftSize / 2 - 2);
+            double pk    = 1e-12;
+            for (int dk = -2; dk <= 2; ++dk)
+                pk = std::max(pk, magSpec[static_cast<size_t>(std::clamp(kc + dk, 1, fftSize / 2 - 1))]);
+            const double relDb = std::clamp(20.0 * std::log10(pk / h1Mag), -120.0, 40.0);
+            harmonicsRelDb.push_back(relDb);
+            if (relDb > -60.0)
+                highestHarm = h;
+        }
+    }
+
+    // SuperSaw / Unison sub-voice cluster detection within +-150 cents of f0
+    json subPeaksJson        = json::array();
+    double detuneSpreadCents = 0.0;
+    if (f0 > 15.0)
+    {
+        const double fLo = f0 * std::pow(2.0, -150.0 / 1200.0);
+        const double fHi = f0 * std::pow(2.0, 150.0 / 1200.0);
+        const int kLo    = std::max(2, static_cast<int>(std::floor(fLo / binHz)));
+        const int kHi    = std::min(fftSize / 2 - 3, static_cast<int>(std::ceil(fHi / binHz)));
+        double maxSubMag = 1e-12;
+        for (int k = kLo; k <= kHi; ++k)
+            maxSubMag = std::max(maxSubMag, magSpec[static_cast<size_t>(k)]);
+
+        struct SubPk
+        {
+            double freqHz;
+            double cents;
+            double relDb;
+            double sideToMidDb;
+        };
+        std::vector<SubPk> subPks;
+        for (int k = kLo + 1; k < kHi; ++k)
+        {
+            const double m = magSpec[static_cast<size_t>(k)];
+            if (m > magSpec[static_cast<size_t>(k - 1)] && m >= magSpec[static_cast<size_t>(k + 1)])
+            {
+                const double relDb = 20.0 * std::log10(std::max(1e-12, m) / std::max(1e-12, maxSubMag));
+                if (relDb >= -36.0)
+                {
+                    const double y1    = magSpec[static_cast<size_t>(k - 1)];
+                    const double y2    = m;
+                    const double y3    = magSpec[static_cast<size_t>(k + 1)];
+                    const double denom = y1 - 2.0 * y2 + y3;
+                    const double delta = (std::abs(denom) > 1e-15) ? std::clamp(0.5 * (y1 - y3) / denom, -0.5, 0.5) : 0.0;
+                    const double fk    = (static_cast<double>(k) + delta) * binHz;
+                    const double cts   = 1200.0 * std::log2(fk / f0);
+                    const double s2m   = 20.0 * std::log10(std::max(1e-9, magSide[static_cast<size_t>(k)]) / std::max(1e-9, magMid[static_cast<size_t>(k)]));
+                    subPks.push_back({fk, cts, relDb, s2m});
+                }
+            }
+        }
+        if (subPks.size() >= 2)
+        {
+            double minC = subPks.front().cents, maxC = subPks.front().cents;
+            for (const auto& p : subPks)
+            {
+                minC = std::min(minC, p.cents);
+                maxC = std::max(maxC, p.cents);
+            }
+            detuneSpreadCents = maxC - minC;
+        }
+        for (const auto& p : subPks)
+        {
+            subPeaksJson.push_back(json{
+                {"freqHz", p.freqHz},
+                {"offsetCents", p.cents},
+                {"relToMainDb", p.relDb},
+                {"sideToMidDb", p.sideToMidDb}});
+        }
+    }
+
+    // Formant peaks (150..6000 Hz smoothed log spectrum)
+    json formantsJson = json::array();
+    {
+        const int fStart = std::max(2, static_cast<int>(std::floor(150.0 / binHz)));
+        const int fEnd   = std::min(fftSize / 2 - 2, static_cast<int>(std::ceil(6000.0 / binHz)));
+        if (fEnd > fStart + 20)
+        {
+            std::vector<double> envDb(static_cast<size_t>(fEnd + 1), -120.0);
+            for (int k = fStart; k <= fEnd; ++k)
+            {
+                const int hw = std::max(4, static_cast<int>(std::llround(0.12 * k)));
+                const int lo = std::max(1, k - hw);
+                const int hi = std::min(fftSize / 2 - 1, k + hw);
+                double sumSq = 0.0;
+                for (int j = lo; j <= hi; ++j)
+                    sumSq += magSpec[static_cast<size_t>(j)] * magSpec[static_cast<size_t>(j)];
+                envDb[static_cast<size_t>(k)] = 10.0 * std::log10(std::max(1e-18, sumSq / static_cast<double>(hi - lo + 1)));
+            }
+            std::vector<std::pair<double, double>> fPeaks;
+            for (int k = fStart + 2; k < fEnd - 2; ++k)
+            {
+                if (envDb[static_cast<size_t>(k)] > envDb[static_cast<size_t>(k - 1)] &&
+                    envDb[static_cast<size_t>(k)] >= envDb[static_cast<size_t>(k + 1)] &&
+                    envDb[static_cast<size_t>(k)] > -70.0)
+                {
+                    if (fPeaks.empty() || (static_cast<double>(k) * binHz - fPeaks.back().first) > 120.0)
+                        fPeaks.emplace_back(static_cast<double>(k) * binHz, envDb[static_cast<size_t>(k)]);
+                }
+            }
+            std::sort(fPeaks.begin(), fPeaks.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+            for (size_t i = 0; i < std::min<size_t>(4, fPeaks.size()); ++i)
+                formantsJson.push_back(json{{"freqHz", fPeaks[i].first}, {"levelDb", fPeaks[i].second}});
+        }
+    }
+
+    // Inharmonic / Crusher decimation alias detector
+    double domInharmHz    = 0.0;
+    double domInharmRelDb = -120.0;
+    if (f0 > 15.0)
+    {
+        const int maxK = std::min(fftSize / 2 - 2, static_cast<int>(std::floor((sr * 0.46) / f0 * f0 / binHz)));
+        double bestMag = 0.0;
+        int bestK      = 0;
+        for (int k = 4; k < maxK; ++k)
+        {
+            const double fk      = static_cast<double>(k) * binHz;
+            const double nearest = std::round(fk / f0) * f0;
+            if (std::abs(fk - nearest) <= std::max(3.5 * binHz, 0.03 * f0))
+                continue;
+            if (magSpec[static_cast<size_t>(k)] > bestMag)
+            {
+                bestMag = magSpec[static_cast<size_t>(k)];
+                bestK   = k;
+            }
+        }
+        if (bestK > 0 && bestMag > 1e-6)
+        {
+            domInharmHz    = static_cast<double>(bestK) * binHz;
+            domInharmRelDb = 20.0 * std::log10(bestMag / h1Mag);
+        }
+    }
+
+    json res = {
+        {"sampleRate", sr},
+        {"channel", channelName},
+        {"fundamentalHz", f0},
+        {"rmsDbfs", rmsDbfs},
+        {"peakDbfs", peakDbfs},
+        {"dcOffset", parity.dcOffset},
+        {"dutyCyclePercent", parity.valid ? parity.dutyCyclePercent : dutyPct},
+        {"harmonicCentroidHz", harmCentHz},
+        {"fmSidebandToCarrierRatio", fmRatio},
+        {"thdPercent", parity.thdPercent},
+        {"evenThdPercent", parity.evenThdPercent},
+        {"oddThdPercent", parity.oddThdPercent},
+        {"evenToOddDb", parity.evenToOddDb},
+        {"highestHarmonicAboveMinus60Db", highestHarm},
+        {"subVoiceCount", subPeaksJson.size()},
+        {"detuneSpreadCents", detuneSpreadCents},
+        {"subPeaks", std::move(subPeaksJson)},
+        {"formants", std::move(formantsJson)},
+        {"dominantInharmonicHz", domInharmHz},
+        {"inharmonicRelH1Db", domInharmRelDb},
+        {"sumClockCandidateHz", (domInharmHz > 0.0) ? (f0 + domInharmHz) : 0.0},
+        {"diffClockCandidateHz", (domInharmHz > 0.0) ? std::abs(domInharmHz - f0) : 0.0}};
+
+    if (includeCurves)
+        res["harmonicsRelDb"] = std::move(harmonicsRelDb);
+
+    return res;
+}
+
+json runComplexEnvelope(const WavBuffer& wav,
+                        const std::vector<float>& signal,
+                        const std::string& channelName,
+                        double startSec,
+                        double durSec,
+                        double hopMs,
+                        double noteOnSec,
+                        double noteOffSec,
+                        double nominalHz,
+                        int midiNote,
+                        bool includeCurves)
+{
+    const double sr            = wav.sampleRate;
+    const std::vector<float> s = sliceSignal(signal, sr, startSec, durSec);
+    if (s.size() < 512)
+        return json{{"error", "Signal slice too short for complex_envelope (< 512 samples)"}};
+
+    double effNom = nominalHz;
+    if (effNom <= 0.0 && midiNote >= 0)
+        effNom = abdaudiolab::synth::SynthPitchEstimator::midiNoteToFrequencyHz(midiNote);
+    if (effNom <= 0.0)
+        effNom = 261.6256;
+
+    abdaudiolab::measurement::ComplexEnvelopeAnalysisInput inp;
+    inp.audioBuffer        = s;
+    inp.numChannels        = 1;
+    inp.sampleRate         = sr;
+    inp.nominalFrequencyHz = effNom;
+    if (noteOnSec > startSec)
+        inp.noteOnSample = static_cast<size_t>(std::llround((noteOnSec - startSec) * sr));
+    if (noteOffSec > noteOnSec)
+        inp.noteOffSample = static_cast<size_t>(std::llround((noteOffSec - startSec) * sr));
+
+    abdaudiolab::measurement::ComplexEnvelopeAnalyzerConfig cfg;
+    cfg.sampleRateHz   = sr;
+    cfg.hopSizeSamples = std::max(64, static_cast<int>(std::llround((hopMs > 0.0 ? hopMs : 10.0) * 0.001 * sr)));
+    const auto rec     = abdaudiolab::measurement::ComplexEnvelopeAnalyzer::analyze(inp, cfg);
+
+    const size_t nFrames = rec.amplitudeTrajectory.points.size();
+    double pitchInit = 0.0, pitchPeak = -1e9, pitchMin = 1e9, pitchSust = 0.0;
+    double timbInit = 0.0, timbPeak = 0.0, timbSust = 0.0;
+    double ampPeak = -120.0, ampSust = -120.0;
+    int voicedCount = 0, sustCount = 0;
+
+    json framesJson = json::array();
+    for (size_t i = 0; i < nFrames; ++i)
+    {
+        const double tMs  = rec.amplitudeTrajectory.points[i].timeMs;
+        const auto& pOpt  = (i < rec.pitchTrajectory.points.size()) ? rec.pitchTrajectory.points[i].value : std::optional<double>{};
+        const auto& tOpt  = (i < rec.timbreTrajectory.points.size()) ? rec.timbreTrajectory.points[i].value : std::optional<double>{};
+        const auto& aOpt  = rec.amplitudeTrajectory.points[i].value;
+        const double ampV = aOpt.has_value() ? *aOpt : -120.0;
+        ampPeak           = std::max(ampPeak, ampV);
+
+        if (pOpt.has_value())
+        {
+            if (voicedCount == 0)
+                pitchInit = *pOpt;
+            pitchPeak = std::max(pitchPeak, *pOpt);
+            pitchMin  = std::min(pitchMin, *pOpt);
+            ++voicedCount;
+        }
+        if (tOpt.has_value())
+        {
+            if (timbInit <= 0.0)
+                timbInit = *tOpt;
+            timbPeak = std::max(timbPeak, *tOpt);
+        }
+        if (i >= nFrames / 3 && i <= (2 * nFrames) / 3)
+        {
+            if (pOpt.has_value())
+                pitchSust += *pOpt;
+            if (tOpt.has_value())
+                timbSust += *tOpt;
+            ampSust = (sustCount == 0) ? ampV : ((ampSust * sustCount + ampV) / (sustCount + 1));
+            ++sustCount;
+        }
+        if (includeCurves)
+        {
+            framesJson.push_back(json{
+                {"timeMs", tMs},
+                {"pitchCents", pOpt.has_value() ? json(*pOpt) : json(nullptr)},
+                {"timbreHz", tOpt.has_value() ? json(*tOpt) : json(nullptr)},
+                {"amplitudeDbfs", aOpt.has_value() ? json(*aOpt) : json(nullptr)}});
+        }
+    }
+    if (sustCount > 0)
+    {
+        pitchSust /= static_cast<double>(sustCount);
+        timbSust /= static_cast<double>(sustCount);
+    }
+
+    json res = {
+        {"valid", nFrames > 0},
+        {"sampleRate", sr},
+        {"channel", channelName},
+        {"originMs", rec.temporalGrid.originMs},
+        {"noteDurationMs", rec.noteDurationMs},
+        {"hopMs", rec.temporalGrid.hopMs},
+        {"frameCount", nFrames},
+        {"voicedFrameCount", voicedCount},
+        {"pitchInitialCents", pitchInit},
+        {"pitchPeakCents", (voicedCount > 0) ? pitchPeak : 0.0},
+        {"pitchMinCents", (voicedCount > 0) ? pitchMin : 0.0},
+        {"pitchSustainCents", pitchSust},
+        {"timbreInitialHz", timbInit},
+        {"timbrePeakHz", timbPeak},
+        {"timbreSustainHz", timbSust},
+        {"ampPeakDbfs", ampPeak},
+        {"ampSustainDbfs", ampSust}};
+    if (includeCurves)
+        res["frames"] = std::move(framesJson);
+    return res;
 }
 
 json runWaveshaper(const WavBuffer& wav,
@@ -2666,7 +3264,50 @@ json runContractValidate(const std::string& contractPath)
 }
 
 #if !defined(ABDAUDIOLAB_NO_JUCE)
-json runDevicesList()
+namespace
+{
+struct MidiIdentityCollector final : public juce::MidiInputCallback
+{
+    struct Packet
+    {
+        std::string portName;
+        std::vector<uint8_t> bytes;
+    };
+
+    std::mutex mutex;
+    std::vector<Packet> packets;
+
+    void handleIncomingMidiMessage(juce::MidiInput* source, const juce::MidiMessage& message) override
+    {
+        if (!message.isSysEx())
+            return;
+        const uint8_t* raw = message.getRawData();
+        const int sz       = message.getRawDataSize();
+        if (raw == nullptr || sz < 6)
+            return;
+        std::lock_guard<std::mutex> lock(mutex);
+        packets.push_back({source != nullptr ? source->getName().toStdString() : std::string(),
+                           std::vector<uint8_t>(raw, raw + sz)});
+    }
+};
+
+std::string bytesToHexSpaced(const std::vector<uint8_t>& bytes, size_t start, size_t len)
+{
+    static constexpr char kHex[] = "0123456789ABCDEF";
+    std::string out;
+    const size_t end = std::min(bytes.size(), start + len);
+    for (size_t i = start; i < end; ++i)
+    {
+        if (!out.empty())
+            out.push_back(' ');
+        out.push_back(kHex[(bytes[i] >> 4) & 0x0F]);
+        out.push_back(kHex[bytes[i] & 0x0F]);
+    }
+    return out;
+}
+} // namespace
+
+json runDevicesList(bool probeMidiIdentity = false)
 {
     juce::AudioDeviceManager deviceManager;
 
@@ -2735,12 +3376,81 @@ json runDevicesList()
             {"ports", std::move(ports)}});
     }
 
-    return json{
+    json result = {
         {"valid", true},
         {"audioDeviceTypes", std::move(audioDeviceTypes)},
         {"midiInputs", std::move(midiInputs)},
         {"midiOutputs", std::move(midiOutputs)},
         {"pairedInterfaces", std::move(pairedInterfaces)}};
+
+    if (probeMidiIdentity)
+    {
+        MidiIdentityCollector collector;
+        std::vector<std::unique_ptr<juce::MidiInput>> openInputs;
+        for (const auto& dev : juce::MidiInput::getAvailableDevices())
+        {
+            if (auto in = juce::MidiInput::openDevice(dev.identifier, &collector))
+            {
+                in->start();
+                openInputs.push_back(std::move(in));
+            }
+        }
+
+        const uint8_t reqBroadcast[] = {0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7};
+        const uint8_t reqDev10[]     = {0xF0, 0x7E, 0x10, 0x06, 0x01, 0xF7};
+        for (const auto& dev : juce::MidiOutput::getAvailableDevices())
+        {
+            if (dev.name.containsIgnoreCase("Microsoft GS Wavetable"))
+                continue;
+            if (auto out = juce::MidiOutput::openDevice(dev.identifier))
+            {
+                out->sendMessageNow(juce::MidiMessage(reqBroadcast, static_cast<int>(sizeof(reqBroadcast))));
+                out->sendMessageNow(juce::MidiMessage(reqDev10, static_cast<int>(sizeof(reqDev10))));
+            }
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        for (auto& in : openInputs)
+            in->stop();
+        openInputs.clear();
+
+        json identities = json::array();
+        std::set<std::string> seenHex;
+        std::lock_guard<std::mutex> lock(collector.mutex);
+        for (const auto& pkt : collector.packets)
+        {
+            const auto& b = pkt.bytes;
+            if (b.size() < 12 || b[0] != 0xF0 || b[1] != 0x7E || b[3] != 0x06 || b[4] != 0x02 || b.back() != 0xF7)
+                continue;
+            const std::string rawHex = bytesToHexSpaced(b, 0, b.size());
+            if (!seenHex.insert(pkt.portName + "|" + rawHex).second)
+                continue;
+
+            const size_t mfgLen = (b[5] == 0x00 && b.size() >= 14) ? 3u : 1u;
+            const size_t famOff = 5u + mfgLen;
+            const size_t modOff = famOff + 2u;
+            const size_t revOff = modOff + 2u;
+            json entry          = {
+                {"midiInName", pkt.portName},
+                {"rawSysExHex", rawHex},
+                {"deviceIdHex", bytesToHexSpaced(b, 2, 1)},
+                {"manufacturerIdHex", bytesToHexSpaced(b, 5, mfgLen)},
+                {"familyIdHex", (famOff + 2u <= b.size() - 1u) ? bytesToHexSpaced(b, famOff, 2) : std::string()},
+                {"modelIdHex", (modOff + 2u <= b.size() - 1u) ? bytesToHexSpaced(b, modOff, 2) : std::string()},
+                {"softwareRevisionHex", (revOff < b.size() - 1u) ? bytesToHexSpaced(b, revOff, (b.size() - 1u) - revOff) : std::string()}};
+            if (mfgLen == 1u && b[5] == 0x41 && b.size() >= revOff + 4u)
+            {
+                const int v0             = b[revOff];
+                const int v1             = b[revOff + 1];
+                const int v2             = b[revOff + 2];
+                entry["firmwareVersion"] = std::to_string(v2) + "." + std::to_string(v1) + std::to_string(v0);
+            }
+            identities.push_back(std::move(entry));
+        }
+        result["midiIdentities"] = std::move(identities);
+    }
+
+    return result;
 }
 
 json runVst3Inspect(const std::string& pluginPath, const std::string& targetUid)
@@ -3499,16 +4209,20 @@ public:
                         int inChannelIndex,
                         bool waitForSignal           = false,
                         float triggerLinearThreshold = 0.0f,
-                        int preRollSamples           = 0)
+                        int preRollSamples           = 0,
+                        int captureChannels          = 1)
         : playback_(playback),
           outChannelIndex_(std::max(0, outChannelIndex)),
           targetCaptureSamples_(std::max(1, targetCaptureSamples)),
           inChannelIndex_(std::max(0, inChannelIndex)),
+          captureChannels_(std::clamp(captureChannels, 1, 2)),
           waitForSignal_(waitForSignal),
           triggerLinearThreshold_(std::max(1e-6f, triggerLinearThreshold)),
           preRollCapacity_(waitForSignal ? std::max(1, preRollSamples) : 1),
           captured_(static_cast<size_t>(std::max(1, targetCaptureSamples)), 0.0f),
+          capturedRight_(captureChannels_ == 2 ? static_cast<size_t>(std::max(1, targetCaptureSamples)) : 0u, 0.0f),
           preRollRing_(static_cast<size_t>(preRollCapacity_), 0.0f),
+          preRollRingRight_(captureChannels_ == 2 ? static_cast<size_t>(preRollCapacity_) : 0u, 0.0f),
           triggered_(!waitForSignal)
     {
     }
@@ -3526,9 +4240,12 @@ public:
                 std::fill_n(outputChannelData[oc], numSamples, 0.0f);
         }
 
-        const float* inPtr = (inputChannelData != nullptr && inChannelIndex_ < numInputChannels)
-                                 ? inputChannelData[inChannelIndex_]
-                                 : nullptr;
+        const float* inPtr      = (inputChannelData != nullptr && inChannelIndex_ < numInputChannels)
+                                      ? inputChannelData[inChannelIndex_]
+                                      : nullptr;
+        const float* inRightPtr = (captureChannels_ == 2 && inputChannelData != nullptr)
+                                      ? ((inChannelIndex_ + 1 < numInputChannels) ? inputChannelData[inChannelIndex_ + 1] : inPtr)
+                                      : nullptr;
 
         if (!triggered_.load(std::memory_order_acquire))
         {
@@ -3537,21 +4254,26 @@ public:
 
             for (int s = 0; s < numSamples; ++s)
             {
-                const float sample = inPtr[s];
-                if (std::abs(sample) >= triggerLinearThreshold_)
+                const float sample  = inPtr[s];
+                const float sampleR = (inRightPtr != nullptr) ? inRightPtr[s] : sample;
+                if (std::max(std::abs(sample), (captureChannels_ == 2) ? std::abs(sampleR) : 0.0f) >= triggerLinearThreshold_)
                 {
                     int writePos    = 0;
                     const int toPre = std::min(preRollCapacity_, ringFilled_);
                     const int start = (ringWriteIdx_ - toPre + preRollCapacity_) % preRollCapacity_;
                     for (int p = 0; p < toPre && writePos < targetCaptureSamples_; ++p)
                     {
-                        captured_[static_cast<size_t>(writePos++)] =
-                            preRollRing_[static_cast<size_t>((start + p) % preRollCapacity_)];
+                        const size_t ringIdx = static_cast<size_t>((start + p) % preRollCapacity_);
+                        if (captureChannels_ == 2)
+                            capturedRight_[static_cast<size_t>(writePos)] = preRollRingRight_[ringIdx];
+                        captured_[static_cast<size_t>(writePos++)] = preRollRing_[ringIdx];
                     }
                     preRollCopied_.store(writePos, std::memory_order_release);
 
                     for (int k = s; k < numSamples && writePos < targetCaptureSamples_; ++k)
                     {
+                        if (captureChannels_ == 2)
+                            capturedRight_[static_cast<size_t>(writePos)] = (inRightPtr != nullptr) ? inRightPtr[k] : inPtr[k];
                         captured_[static_cast<size_t>(writePos++)] = inPtr[k];
                     }
                     pos_.store(writePos, std::memory_order_release);
@@ -3562,7 +4284,9 @@ public:
                 }
 
                 preRollRing_[static_cast<size_t>(ringWriteIdx_)] = sample;
-                ringWriteIdx_                                    = (ringWriteIdx_ + 1) % preRollCapacity_;
+                if (captureChannels_ == 2)
+                    preRollRingRight_[static_cast<size_t>(ringWriteIdx_)] = sampleR;
+                ringWriteIdx_ = (ringWriteIdx_ + 1) % preRollCapacity_;
                 if (ringFilled_ < preRollCapacity_)
                     ++ringFilled_;
             }
@@ -3583,6 +4307,8 @@ public:
             if (inPtr != nullptr)
             {
                 std::copy_n(inPtr, toRec, captured_.data() + pos);
+                if (captureChannels_ == 2 && inRightPtr != nullptr)
+                    std::copy_n(inRightPtr, toRec, capturedRight_.data() + pos);
             }
             const int nextPos = pos + toRec;
             pos_.store(nextPos, std::memory_order_release);
@@ -3603,19 +4329,23 @@ public:
     int getPreRollCopied() const noexcept { return preRollCopied_.load(std::memory_order_acquire); }
     int getCapturedCount() const noexcept { return std::min(pos_.load(std::memory_order_acquire), targetCaptureSamples_); }
     const std::vector<float>& getCaptured() const noexcept { return captured_; }
+    const std::vector<float>& getCapturedRight() const noexcept { return capturedRight_; }
 
 private:
     std::vector<float> playback_;
     int outChannelIndex_;
     int targetCaptureSamples_;
     int inChannelIndex_;
+    int captureChannels_{1};
     bool waitForSignal_{false};
     float triggerLinearThreshold_{0.0f};
     int preRollCapacity_{1};
     int ringWriteIdx_{0};
     int ringFilled_{0};
     std::vector<float> captured_;
+    std::vector<float> capturedRight_;
     std::vector<float> preRollRing_;
+    std::vector<float> preRollRingRight_;
     std::atomic<bool> triggered_{true};
     std::atomic<int> preRollCopied_{0};
     std::atomic<int> pos_{0};
@@ -3638,7 +4368,8 @@ json openDuplexDeviceForCli(juce::AudioDeviceManager& dm,
                             int inChOneBased,
                             int outChOneBased,
                             double sampleRate,
-                            std::string& outError)
+                            std::string& outError,
+                            int captureChannels = 1)
 {
     std::string inDrv  = driverType, inName;
     std::string outDrv = driverType, outName;
@@ -3658,7 +4389,7 @@ json openDuplexDeviceForCli(juce::AudioDeviceManager& dm,
         dm.setCurrentAudioDeviceType(juce::String(effDrv), true);
 
     juce::String initErr;
-    const int reqIn  = std::max(1, inChOneBased);
+    const int reqIn  = std::max(1, inChOneBased + (std::clamp(captureChannels, 1, 2) - 1));
     const int reqOut = std::max(1, outChOneBased);
     if (inSel.empty() && outSel.empty())
     {
@@ -3823,11 +4554,21 @@ struct MidiNrpnSpec
     int value{0};
 };
 
+struct MidiTimedEventSpec
+{
+    double tSec{0.0};
+    std::string type;
+    int a{0};
+    int b{0};
+};
+
 struct MidiSetupSpec
 {
     int programChange{-1};
     std::vector<std::pair<int, int>> ccValues;
     std::vector<MidiNrpnSpec> nrpnValues;
+    std::vector<MidiTimedEventSpec> timedEvents;
+    int settleMs{20};
     std::string contractPath;
 };
 
@@ -3836,8 +4577,14 @@ void sendMidiSetupToDevice(juce::MidiOutput& midiOut, int ch, const MidiSetupSpe
     const int effCh = std::clamp(ch, 1, 16);
     if (spec.programChange >= 0 && spec.programChange <= 127)
         midiOut.sendMessageNow(juce::MidiMessage::programChange(effCh, spec.programChange));
+    size_t sent = 0;
     for (const auto& [cc, val] : spec.ccValues)
+    {
         midiOut.sendMessageNow(juce::MidiMessage::controllerEvent(effCh, std::clamp(cc, 0, 127), std::clamp(val, 0, 127)));
+        ++sent;
+        if (spec.ccValues.size() > 8 && (sent % 4 == 0))
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
     for (const auto& n : spec.nrpnValues)
     {
         const int v14 = std::clamp(n.value, 0, 16383);
@@ -3847,7 +4594,11 @@ void sendMidiSetupToDevice(juce::MidiOutput& midiOut, int ch, const MidiSetupSpe
         midiOut.sendMessageNow(juce::MidiMessage::controllerEvent(effCh, 38, v14 & 0x7F));
     }
     if (spec.programChange >= 0 || !spec.ccValues.empty() || !spec.nrpnValues.empty())
-        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    {
+        const int settle = std::clamp(spec.settleMs, 0, 5000);
+        if (settle > 0)
+            std::this_thread::sleep_for(std::chrono::milliseconds(settle));
+    }
 }
 
 json runRecordCapture(const std::string& inSel,
@@ -3873,10 +4624,13 @@ json runRecordCapture(const std::string& inSel,
                       const std::string& outWavPath,
                       bool waitForSignal        = false,
                       double triggerThresholdDb = -45.0,
-                      double triggerTimeoutSec  = 15.0)
+                      double triggerTimeoutSec  = 15.0,
+                      int captureChannels       = 1)
 {
     if (outWavPath.empty())
         return json{{"valid", false}, {"error", "Missing required --out <capture.wav>"}};
+
+    const int effChannels = std::clamp(captureChannels, 1, 2);
 
     int latencySamples = std::max(0, latencySamplesOverride);
     if (latencySamplesOverride < 0 && (!profileId.empty() || !profileOut.empty()))
@@ -3898,7 +4652,7 @@ json runRecordCapture(const std::string& inSel,
 
     juce::AudioDeviceManager dm;
     std::string openErr;
-    const json devInfo = openDuplexDeviceForCli(dm, inSel, outSel, driverType, inChOneBased, outChOneBased, sampleRate, openErr);
+    const json devInfo = openDuplexDeviceForCli(dm, inSel, outSel, driverType, inChOneBased, outChOneBased, sampleRate, openErr, effChannels);
     if (!openErr.empty())
         return json{{"valid", false}, {"error", openErr}};
 
@@ -3993,20 +4747,11 @@ json runRecordCapture(const std::string& inSel,
         }
     }
 
-    const int desiredSamples = std::max(64, static_cast<int>(std::llround(durSec * actualSr)));
-    const int preRollSamples = waitForSignal ? std::clamp(static_cast<int>(std::llround(0.030 * actualSr)), 64, 4096) : 0;
-    const float triggerLin   = waitForSignal
-                                   ? static_cast<float>(std::pow(10.0, std::clamp(triggerThresholdDb, -90.0, -1.0) / 20.0))
-                                   : 0.0f;
-    const int startSkip      = waitForSignal ? 0 : latencySamples;
-    const int totalCapture   = desiredSamples + startSkip + preRollSamples;
-    DuplexAudioCallback recCb(playback, outChOneBased - 1, totalCapture, inChOneBased - 1, waitForSignal, triggerLin, preRollSamples);
-    dm.addAudioCallback(&recCb);
-
+    // Send MIDI setup BEFORE arming audio callback so settleMs elapses before t=0 of WAV
+    int effMidiCh = midiChannel;
     if (midiOut)
     {
         MidiSetupSpec effSetup = midiSetup;
-        int effCh              = midiChannel;
         if (!effSetup.contractPath.empty())
         {
             std::ifstream cIfs(effSetup.contractPath);
@@ -4017,7 +4762,7 @@ json runRecordCapture(const std::string& inSel,
                     json cDoc;
                     cIfs >> cDoc;
                     if (cDoc.contains("midiChannel") && cDoc["midiChannel"].is_number_integer())
-                        effCh = std::clamp(cDoc["midiChannel"].get<int>(), 1, 16);
+                        effMidiCh = std::clamp(cDoc["midiChannel"].get<int>(), 1, 16);
                     if (effSetup.programChange < 0 && cDoc.contains("initProgram") && cDoc["initProgram"].is_number_integer())
                         effSetup.programChange = cDoc["initProgram"].get<int>();
                 }
@@ -4025,16 +4770,34 @@ json runRecordCapture(const std::string& inSel,
                 {}
             }
         }
-        sendMidiSetupToDevice(*midiOut, effCh, effSetup);
-        if (midiNote >= 0 && midiNote <= 127)
+        sendMidiSetupToDevice(*midiOut, effMidiCh, effSetup);
+    }
+
+    const int desiredSamples = std::max(64, static_cast<int>(std::llround(durSec * actualSr)));
+    const int preRollSamples = waitForSignal ? std::clamp(static_cast<int>(std::llround(0.030 * actualSr)), 64, 4096) : 0;
+    const float triggerLin   = waitForSignal
+                                   ? static_cast<float>(std::pow(10.0, std::clamp(triggerThresholdDb, -90.0, -1.0) / 20.0))
+                                   : 0.0f;
+    const int startSkip      = waitForSignal ? 0 : latencySamples;
+    const int totalCapture   = desiredSamples + startSkip + preRollSamples;
+    DuplexAudioCallback recCb(playback, outChOneBased - 1, totalCapture, inChOneBased - 1, waitForSignal, triggerLin, preRollSamples, effChannels);
+    dm.addAudioCallback(&recCb);
+
+    std::vector<MidiTimedEventSpec> sortedTimed = midiSetup.timedEvents;
+    std::sort(sortedTimed.begin(), sortedTimed.end(), [](const MidiTimedEventSpec& x, const MidiTimedEventSpec& y) {
+        return x.tSec < y.tSec;
+    });
+    std::vector<int> activeNotes;
+    const auto captureStart = std::chrono::steady_clock::now();
+
+    if (midiOut && midiNote >= 0 && midiNote <= 127 && sortedTimed.empty())
+    {
+        const int ch = std::clamp(effMidiCh, 1, 16);
+        midiOut->sendMessageNow(juce::MidiMessage::noteOn(ch, midiNote, static_cast<uint8_t>(std::clamp(velocity, 1, 127))));
+        activeNotes.push_back(midiNote);
+        if (noteOffSec > 0.0 && noteOffSec < durSec)
         {
-            const int ch = std::clamp(effCh, 1, 16);
-            midiOut->sendMessageNow(juce::MidiMessage::noteOn(ch, midiNote, static_cast<uint8_t>(std::clamp(velocity, 1, 127))));
-            if (noteOffSec > 0.0 && noteOffSec < durSec)
-            {
-                std::this_thread::sleep_for(std::chrono::milliseconds(static_cast<int>(std::llround(noteOffSec * 1000.0))));
-                midiOut->sendMessageNow(juce::MidiMessage::noteOff(ch, midiNote));
-            }
+            sortedTimed.push_back({noteOffSec, "noteOff", midiNote, 0});
         }
     }
 
@@ -4042,11 +4805,58 @@ json runRecordCapture(const std::string& inSel,
                                  ? static_cast<int>(std::llround(std::clamp(triggerTimeoutSec, 0.5, 300.0) * 1000.0))
                                  : 0;
     const int timeoutMs    = waitBudgetMs + static_cast<int>(std::llround((static_cast<double>(totalCapture) / actualSr) * 1000.0)) + 4000;
-    const bool finished    = recCb.waitUntilDone(timeoutMs);
-    if (midiOut && midiNote >= 0 && midiNote <= 127)
+    bool finished          = false;
+    if (midiOut && !sortedTimed.empty())
     {
-        const int ch = std::clamp(midiChannel, 1, 16);
-        midiOut->sendMessageNow(juce::MidiMessage::noteOff(ch, midiNote));
+        size_t nextEvIdx    = 0;
+        const auto deadline = captureStart + std::chrono::milliseconds(timeoutMs);
+        const int ch        = std::clamp(effMidiCh, 1, 16);
+        while (!finished && std::chrono::steady_clock::now() < deadline)
+        {
+            const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - captureStart).count();
+            while (nextEvIdx < sortedTimed.size() && elapsed >= sortedTimed[nextEvIdx].tSec)
+            {
+                const auto& ev = sortedTimed[nextEvIdx++];
+                if (ev.type == "noteOn")
+                {
+                    const int n = std::clamp(ev.a, 0, 127);
+                    const int v = std::clamp(ev.b > 0 ? ev.b : 100, 1, 127);
+                    midiOut->sendMessageNow(juce::MidiMessage::noteOn(ch, n, static_cast<uint8_t>(v)));
+                    activeNotes.push_back(n);
+                }
+                else if (ev.type == "noteOff")
+                {
+                    const int n = std::clamp(ev.a, 0, 127);
+                    midiOut->sendMessageNow(juce::MidiMessage::noteOff(ch, n));
+                }
+                else if (ev.type == "cc")
+                {
+                    midiOut->sendMessageNow(juce::MidiMessage::controllerEvent(ch, std::clamp(ev.a, 0, 127), std::clamp(ev.b, 0, 127)));
+                }
+                else if (ev.type == "pitchBend")
+                {
+                    midiOut->sendMessageNow(juce::MidiMessage::pitchWheel(ch, std::clamp(ev.a, 0, 16383)));
+                }
+                else if (ev.type == "programChange")
+                {
+                    midiOut->sendMessageNow(juce::MidiMessage::programChange(ch, std::clamp(ev.a, 0, 127)));
+                }
+            }
+            finished = recCb.waitUntilDone(5);
+        }
+    }
+    else
+    {
+        finished = recCb.waitUntilDone(timeoutMs);
+    }
+
+    if (midiOut && (!activeNotes.empty() || (midiNote >= 0 && midiNote <= 127)))
+    {
+        const int ch = std::clamp(effMidiCh, 1, 16);
+        for (int n : activeNotes)
+            midiOut->sendMessageNow(juce::MidiMessage::noteOff(ch, n));
+        if (midiNote >= 0 && midiNote <= 127)
+            midiOut->sendMessageNow(juce::MidiMessage::noteOff(ch, midiNote));
         midiOut->sendMessageNow(juce::MidiMessage::allNotesOff(ch));
     }
     dm.removeAudioCallback(&recCb);
@@ -4061,21 +4871,34 @@ json runRecordCapture(const std::string& inSel,
         return json{{"valid", false}, {"error", "Hardware audio capture timed out or returned insufficient samples"}};
 
     const int finalSamples = std::min(desiredSamples + effectivePre, capturedN - startSkip);
-    juce::AudioBuffer<float> outBuf(1, finalSamples);
+    juce::AudioBuffer<float> outBuf(effChannels, finalSamples);
     std::copy_n(recCb.getCaptured().data() + startSkip, finalSamples, outBuf.getWritePointer(0));
+    if (effChannels == 2)
+        std::copy_n(recCb.getCapturedRight().data() + startSkip, finalSamples, outBuf.getWritePointer(1));
 
-    double peakAbs = 0.0, sumSq = 0.0;
-    const float* ptr = outBuf.getReadPointer(0);
+    double peakLeft = 0.0, sumSqLeft = 0.0;
+    double peakRight = 0.0, sumSqRight = 0.0;
+    const float* ptrL = outBuf.getReadPointer(0);
+    const float* ptrR = (effChannels == 2) ? outBuf.getReadPointer(1) : ptrL;
     for (int i = 0; i < finalSamples; ++i)
     {
-        const double v = std::abs(static_cast<double>(ptr[i]));
-        peakAbs        = std::max(peakAbs, v);
-        sumSq += static_cast<double>(ptr[i]) * ptr[i];
+        const double l = static_cast<double>(ptrL[i]);
+        const double r = static_cast<double>(ptrR[i]);
+        peakLeft       = std::max(peakLeft, std::abs(l));
+        peakRight      = std::max(peakRight, std::abs(r));
+        sumSqLeft += l * l;
+        sumSqRight += r * r;
     }
-    const double peakDbfs = (peakAbs > 1e-12) ? (20.0 * std::log10(peakAbs)) : -144.0;
-    const double rmsDbfs  = (std::sqrt(sumSq / finalSamples) > 1e-12) ? (20.0 * std::log10(std::sqrt(sumSq / finalSamples))) : -144.0;
-    const bool hasClip    = (peakDbfs >= -0.5);
-    const bool isSilent   = (rmsDbfs <= -90.0);
+    const double peakAbs       = std::max(peakLeft, peakRight);
+    const double peakLeftDbfs  = (peakLeft > 1e-12) ? (20.0 * std::log10(peakLeft)) : -144.0;
+    const double peakRightDbfs = (peakRight > 1e-12) ? (20.0 * std::log10(peakRight)) : -144.0;
+    const double rmsLeftDbfs   = (std::sqrt(sumSqLeft / finalSamples) > 1e-12) ? (20.0 * std::log10(std::sqrt(sumSqLeft / finalSamples))) : -144.0;
+    const double rmsRightDbfs  = (std::sqrt(sumSqRight / finalSamples) > 1e-12) ? (20.0 * std::log10(std::sqrt(sumSqRight / finalSamples))) : -144.0;
+    const double meanSq        = 0.5 * (sumSqLeft + sumSqRight) / finalSamples;
+    const double peakDbfs      = (peakAbs > 1e-12) ? (20.0 * std::log10(peakAbs)) : -144.0;
+    const double rmsDbfs       = (std::sqrt(meanSq) > 1e-12) ? (20.0 * std::log10(std::sqrt(meanSq))) : -144.0;
+    const bool hasClip         = (peakDbfs >= -0.5);
+    const bool isSilent        = (rmsDbfs <= -90.0);
 
     const juce::File outFile(outWavPath);
     if (outFile.getParentDirectory() != juce::File())
@@ -4090,7 +4913,7 @@ json runRecordCapture(const std::string& inSel,
 
     const int bitDepth = (bits == 24) ? 24 : 32;
     std::unique_ptr<juce::AudioFormatWriter> writer(
-        wavFormat.createWriterFor(fos.get(), actualSr, 1u, bitDepth, {}, 0));
+        wavFormat.createWriterFor(fos.get(), actualSr, static_cast<unsigned int>(effChannels), bitDepth, {}, 0));
     if (!writer)
         return json{{"valid", false}, {"error", "Failed to initialize WAV writer: " + outWavPath}};
     fos.release();
@@ -4102,7 +4925,9 @@ json runRecordCapture(const std::string& inSel,
     if (midiNote < 0 && !isSilent && finalSamples >= 256)
     {
         const int pitchSamples = std::min(finalSamples, static_cast<int>(actualSr * 2.0));
-        std::vector<float> pitchSlice(ptr, ptr + pitchSamples);
+        std::vector<float> pitchSlice(static_cast<size_t>(pitchSamples));
+        for (int i = 0; i < pitchSamples; ++i)
+            pitchSlice[static_cast<size_t>(i)] = 0.5f * (ptrL[i] + ptrR[i]);
         bool isOscTmp = false;
         double pkTmp = 0.0, rmsTmp = 0.0, thdTmp = 0.0, zcTmp = 0.0, nsdfTmp = 0.0, confTmp = 0.0;
         std::string statusTmp;
@@ -4124,10 +4949,11 @@ json runRecordCapture(const std::string& inSel,
         {"driverType", devInfo.at("driverType")},
         {"sampleRate", actualSr},
         {"bitsPerSample", bitDepth},
+        {"channels", effChannels},
         {"inputChannel", inChOneBased},
         {"outputChannel", outChOneBased},
         {"midiOutName", midiOutName},
-        {"midiChannel", midiChannel},
+        {"midiChannel", effMidiCh},
         {"midiNote", midiNote},
         {"stimulus", stimulusSpec.empty() ? "silence" : stimulusSpec},
         {"latencyCompensatedSamples", startSkip},
@@ -4135,6 +4961,10 @@ json runRecordCapture(const std::string& inSel,
         {"durationSec", static_cast<double>(finalSamples) / actualSr},
         {"peakDbfs", peakDbfs},
         {"rmsDbfs", rmsDbfs},
+        {"peakLeftDbfs", peakLeftDbfs},
+        {"peakRightDbfs", peakRightDbfs},
+        {"rmsLeftDbfs", rmsLeftDbfs},
+        {"rmsRightDbfs", rmsRightDbfs},
         {"hasClipping", hasClip},
         {"isSilent", isSilent},
         {"detectedF0Hz", detectedF0Hz},
@@ -4345,7 +5175,10 @@ json runCaptureCampaign(const std::string& recipePath,
                         double cliTriggerThresholdDb       = -45.0,
                         double cliTriggerTimeoutSec        = 15.0,
                         std::istream* promptIn             = nullptr,
-                        std::ostream* promptOut            = nullptr)
+                        std::ostream* promptOut            = nullptr,
+                        int cliChannels                    = 0,
+                        bool cliResume                     = false,
+                        int cliSettleMs                    = -1)
 {
     if (recipePath.empty())
         return json{{"valid", false}, {"error", "Missing required --recipe <campaign.json>"}};
@@ -4412,6 +5245,9 @@ json runCaptureCampaign(const std::string& recipePath,
     const double defNoteOffSec      = recipe.value("noteOffSec", 1.2);
     const bool defSkipPreflight     = recipe.value("skipPreflight", false);
     const int defLatencySamples     = recipe.value("latencySamples", -1);
+    const int defChannels           = (cliChannels > 0) ? cliChannels : recipe.value("channels", 1);
+    const int defSettleMs           = (cliSettleMs >= 0) ? cliSettleMs : recipe.value("settleMs", 20);
+    const bool effResume            = cliResume || recipe.value("resume", false);
 
     if (interactive && promptOut != nullptr)
     {
@@ -4452,6 +5288,54 @@ json runCaptureCampaign(const std::string& recipePath,
         const bool takeWaitSig   = take.value("waitForSignal", cliWaitForSignal);
         const double takeTrigDb  = take.value("triggerThresholdDb", cliTriggerThresholdDb);
         const double takeTrigTo  = take.value("triggerTimeoutSec", cliTriggerTimeoutSec);
+        const int takeChannels   = take.value("channels", defChannels);
+
+        auto appendManifestJob = [&](const std::string& jobWav) {
+            json job = {
+                {"id", takeId},
+                {"mode", take.value("mode", std::string("self_osc"))},
+                {"wav", jobWav}};
+            if (midiNote >= 0)
+                job["midiNote"] = midiNote;
+            if (take.contains("nominalHz"))
+                job["nominalHz"] = take["nominalHz"];
+            for (const char* k : {"group", "submode", "topology", "noteOnSec", "noteOffSec", "holdSec",
+                                  "trimStartSec", "trimEndSec", "channel", "minFreqHz", "maxFreqHz",
+                                  "refWav", "includeCurves", "startSec", "durSec"})
+            {
+                if (take.contains(k))
+                    job[k] = take[k];
+            }
+            manifestJobs.push_back(std::move(job));
+        };
+
+        if (effResume)
+        {
+            const std::filesystem::path wavPathFs(wavOut);
+            const std::filesystem::path metaPathFs(wavOut + ".meta.json");
+            if (std::filesystem::exists(wavPathFs, ec) && std::filesystem::file_size(wavPathFs, ec) > 44 && std::filesystem::exists(metaPathFs, ec))
+            {
+                std::ifstream mIfs(metaPathFs);
+                if (mIfs.is_open())
+                {
+                    try
+                    {
+                        json meta;
+                        mIfs >> meta;
+                        if (meta.is_object() && meta.value("valid", false) && !meta.value("isSilent", false))
+                        {
+                            meta["id"]      = takeId;
+                            meta["resumed"] = true;
+                            takesResults.push_back(std::move(meta));
+                            appendManifestJob(wavOut);
+                            continue;
+                        }
+                    }
+                    catch (...)
+                    {}
+                }
+            }
+        }
 
         if (interactive && promptOut != nullptr)
         {
@@ -4477,6 +5361,7 @@ json runCaptureCampaign(const std::string& recipePath,
         MidiSetupSpec midiSetup;
         midiSetup.contractPath  = take.value("contract", defContract);
         midiSetup.programChange = take.value("midiPc", -1);
+        midiSetup.settleMs      = take.value("settleMs", defSettleMs);
         if (take.contains("midiCc") && take["midiCc"].is_array())
         {
             for (const auto& ccObj : take["midiCc"])
@@ -4491,6 +5376,33 @@ json runCaptureCampaign(const std::string& recipePath,
             {
                 if (nrpnObj.is_object() && nrpnObj.contains("msb") && nrpnObj.contains("lsb") && nrpnObj.contains("value"))
                     midiSetup.nrpnValues.push_back({nrpnObj["msb"].get<int>(), nrpnObj["lsb"].get<int>(), nrpnObj["value"].get<int>()});
+            }
+        }
+        if (take.contains("midiEvents") && take["midiEvents"].is_array())
+        {
+            for (const auto& evObj : take["midiEvents"])
+            {
+                if (!evObj.is_object())
+                    continue;
+                MidiTimedEventSpec ev;
+                ev.tSec = evObj.value("tSec", 0.0);
+                ev.type = evObj.value("type", std::string());
+                if (ev.type == "noteOn" || ev.type == "noteOff")
+                {
+                    ev.a = evObj.value("note", 60);
+                    ev.b = evObj.value("velocity", ev.type == "noteOn" ? 100 : 0);
+                }
+                else if (ev.type == "cc")
+                {
+                    ev.a = evObj.value("cc", 0);
+                    ev.b = evObj.value("value", 0);
+                }
+                else if (ev.type == "pitchBend" || ev.type == "programChange")
+                {
+                    ev.a = evObj.value("value", evObj.value("program", 8192));
+                }
+                if (!ev.type.empty())
+                    midiSetup.timedEvents.push_back(std::move(ev));
             }
         }
 
@@ -4518,7 +5430,8 @@ json runCaptureCampaign(const std::string& recipePath,
             wavOut,
             takeWaitSig,
             takeTrigDb,
-            takeTrigTo);
+            takeTrigTo,
+            takeChannels);
         takeRes["id"] = takeId;
         if (take.contains("manualInstruction"))
             takeRes["manualInstruction"] = take["manualInstruction"];
@@ -4526,15 +5439,7 @@ json runCaptureCampaign(const std::string& recipePath,
             ++errorCount;
         takesResults.push_back(takeRes);
 
-        json job = {
-            {"id", takeId},
-            {"mode", take.value("mode", std::string("self_osc"))},
-            {"wav", wavOut}};
-        if (midiNote >= 0)
-            job["midiNote"] = midiNote;
-        if (take.contains("nominalHz"))
-            job["nominalHz"] = take["nominalHz"];
-        manifestJobs.push_back(std::move(job));
+        appendManifestJob(wavOut);
     }
 
     const std::string manifestPath = (outDirPath / "manifest.json").string();
@@ -4544,6 +5449,12 @@ json runCaptureCampaign(const std::string& recipePath,
         {"jobs", std::move(manifestJobs)}};
     if (recipe.contains("anchorJobId"))
         manifestDoc["anchorJobId"] = recipe["anchorJobId"];
+    if (recipe.value("probeIdentity", false))
+    {
+        const json devProbe = runDevicesList(true);
+        if (devProbe.contains("midiIdentities"))
+            manifestDoc["hardwareIdentities"] = devProbe["midiIdentities"];
+    }
     std::ofstream manOfs(manifestPath, std::ios::out | std::ios::trunc);
     if (manOfs.is_open())
         manOfs << manifestDoc.dump(2) << "\n";
@@ -4575,15 +5486,25 @@ struct MidiNrpnSpec
     int value{0};
 };
 
+struct MidiTimedEventSpec
+{
+    double tSec{0.0};
+    std::string type;
+    int a{0};
+    int b{0};
+};
+
 struct MidiSetupSpec
 {
     int programChange{-1};
     std::vector<std::pair<int, int>> ccValues;
     std::vector<MidiNrpnSpec> nrpnValues;
+    std::vector<MidiTimedEventSpec> timedEvents;
+    int settleMs{20};
     std::string contractPath;
 };
 
-json runDevicesList()
+json runDevicesList(bool probeMidiIdentity = false)
 {
     json audioDeviceTypes = json::array();
     {
@@ -4625,15 +5546,19 @@ json runDevicesList()
 
     json midiInputs  = json::array();
     json midiOutputs = json::array();
+    std::vector<libremidi::input_port> inPorts;
+    std::vector<libremidi::output_port> outPorts;
     {
         libremidi::observer obs;
-        for (const auto& port : obs.get_input_ports())
+        inPorts  = obs.get_input_ports();
+        outPorts = obs.get_output_ports();
+        for (const auto& port : inPorts)
         {
             midiInputs.push_back(json{
                 {"name", port.display_name},
                 {"identifier", port.port_name}});
         }
-        for (const auto& port : obs.get_output_ports())
+        for (const auto& port : outPorts)
         {
             midiOutputs.push_back(json{
                 {"name", port.display_name},
@@ -4641,10 +5566,98 @@ json runDevicesList()
         }
     }
 
-    return json{
+    json res = {
+        {"valid", true},
         {"audioDeviceTypes", std::move(audioDeviceTypes)},
         {"midiInputs", std::move(midiInputs)},
         {"midiOutputs", std::move(midiOutputs)}};
+
+    if (probeMidiIdentity)
+    {
+        struct Pkt
+        {
+            std::string portName;
+            std::vector<uint8_t> bytes;
+        };
+        std::mutex mtx;
+        std::vector<Pkt> pkts;
+        std::vector<std::unique_ptr<libremidi::midi_in>> openIns;
+        for (const auto& p : inPorts)
+        {
+            const std::string pName = p.display_name;
+            auto min                = std::make_unique<libremidi::midi_in>(libremidi::input_configuration{
+                               .on_message = [&, pName](const libremidi::message& msg) {
+                    if (msg.bytes.size() >= 6 && msg.bytes.front() == 0xF0)
+                    {
+                        std::lock_guard<std::mutex> lk(mtx);
+                        pkts.push_back({pName, std::vector<uint8_t>(msg.bytes.begin(), msg.bytes.end())});
+                    }
+                },
+                               .ignore_sysex = false});
+            if (min->open_port(p) == stdx::error{})
+                openIns.push_back(std::move(min));
+        }
+
+        const std::vector<uint8_t> reqBroadcast{0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7};
+        const std::vector<uint8_t> reqDev10{0xF0, 0x7E, 0x10, 0x06, 0x01, 0xF7};
+        for (const auto& p : outPorts)
+        {
+            if (p.display_name.find("Microsoft GS Wavetable") != std::string::npos)
+                continue;
+            libremidi::midi_out mout;
+            if (mout.open_port(p) == stdx::error{})
+            {
+                mout.send_message(reqBroadcast);
+                mout.send_message(reqDev10);
+            }
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        openIns.clear();
+
+        auto bytesToHex = [](const std::vector<uint8_t>& b, size_t start, size_t len) {
+            static constexpr char kHex[] = "0123456789ABCDEF";
+            std::string out;
+            const size_t end = std::min(b.size(), start + len);
+            for (size_t i = start; i < end; ++i)
+            {
+                if (!out.empty()) out.push_back(' ');
+                out.push_back(kHex[(b[i] >> 4) & 0x0F]);
+                out.push_back(kHex[b[i] & 0x0F]);
+            }
+            return out;
+        };
+
+        json identities = json::array();
+        std::set<std::string> seen;
+        std::lock_guard<std::mutex> lk(mtx);
+        for (const auto& pkt : pkts)
+        {
+            const auto& b = pkt.bytes;
+            if (b.size() < 12 || b[0] != 0xF0 || b[1] != 0x7E || b[3] != 0x06 || b[4] != 0x02 || b.back() != 0xF7)
+                continue;
+            const std::string rawHex = bytesToHex(b, 0, b.size());
+            if (!seen.insert(pkt.portName + "|" + rawHex).second)
+                continue;
+            const size_t mfgLen = (b[5] == 0x00 && b.size() >= 14) ? 3u : 1u;
+            const size_t famOff = 5u + mfgLen;
+            const size_t modOff = famOff + 2u;
+            const size_t revOff = modOff + 2u;
+            json entry          = {
+                {"midiInName", pkt.portName},
+                {"rawSysExHex", rawHex},
+                {"deviceIdHex", bytesToHex(b, 2, 1)},
+                {"manufacturerIdHex", bytesToHex(b, 5, mfgLen)},
+                {"familyIdHex", (famOff + 2u <= b.size() - 1u) ? bytesToHex(b, famOff, 2) : std::string()},
+                {"modelIdHex", (modOff + 2u <= b.size() - 1u) ? bytesToHex(b, modOff, 2) : std::string()},
+                {"softwareRevisionHex", (revOff < b.size() - 1u) ? bytesToHex(b, revOff, (b.size() - 1u) - revOff) : std::string()}};
+            if (mfgLen == 1u && b[5] == 0x41 && b.size() >= revOff + 4u)
+                entry["firmwareVersion"] = std::to_string(b[revOff + 2]) + "." + std::to_string(b[revOff + 1]) + std::to_string(b[revOff]);
+            identities.push_back(std::move(entry));
+        }
+        res["midiIdentities"] = std::move(identities);
+    }
+
+    return res;
 }
 
 json runVst3Inspect(const std::string& pluginPath, const std::string& targetUid)
@@ -5179,34 +6192,56 @@ json runRecordCapture(const std::string& inSel,
                       int midiNote,
                       int velocity,
                       double noteOffSec,
-                      const std::string& /*stimulusSpec*/,
+                      const std::string& stimulusSpec,
                       double durSec,
                       double sampleRate,
                       int latencySamplesOverride,
-                      const std::string& /*profileId*/,
-                      const std::string& /*profileOut*/,
+                      const std::string& profileId,
+                      const std::string& profileOut,
                       int bits,
                       bool /*skipPreflight*/,
                       bool /*forcePreflight*/,
                       const MidiSetupSpec& midiSetup,
                       const std::string& outWavPath,
-                      bool /*waitForSignal*/,
-                      double /*triggerThresholdDb*/,
-                      double /*triggerTimeoutSec*/)
+                      bool waitForSignal        = false,
+                      double triggerThresholdDb = -45.0,
+                      double triggerTimeoutSec  = 15.0,
+                      int captureChannels       = 1)
 {
     if (outWavPath.empty())
         return json{{"valid", false}, {"error", "record requires --out <capture.wav>"}};
 
-    const double reqSr  = (sampleRate > 0.0) ? sampleRate : 48000.0;
-    const double reqDur = (durSec > 0.05) ? durSec : 3.0;
-    const int inChIdx   = std::max(0, inChOneBased - 1);
-    const int effBits   = (bits == 32) ? 32 : 24;
-    const int effMidiCh = std::clamp(midiChannel, 1, 16) - 1;
+    const double reqSr    = (sampleRate > 0.0) ? sampleRate : 48000.0;
+    const double reqDur   = (durSec > 0.05) ? durSec : 3.0;
+    const int inChIdx     = std::max(0, inChOneBased - 1);
+    const int outChIdx    = std::max(0, outChOneBased - 1);
+    const int effBits     = (bits == 24) ? 24 : 32;
+    const int effChannels = std::clamp(captureChannels, 1, 2);
+    int effMidiCh         = std::clamp(midiChannel, 1, 16) - 1;
 
-    // Optional MIDI out via libremidi
+    int latencySamples = std::max(0, latencySamplesOverride);
+    if (latencySamplesOverride < 0 && (!profileId.empty() || !profileOut.empty()))
+    {
+        const auto profPath = !profileOut.empty()
+                                  ? std::filesystem::path(profileOut)
+                                  : (std::filesystem::path(".abdaudiolab_profiles") / ("loopback_" + profileId + ".json"));
+        std::ifstream pIfs(profPath);
+        if (pIfs.is_open())
+        {
+            try
+            {
+                json prof;
+                pIfs >> prof;
+                latencySamples = std::max(0, prof.value("latencySamples", 0));
+            }
+            catch (...)
+            {}
+        }
+    }
+
     std::unique_ptr<libremidi::midi_out> midiOut;
     std::string midiPortName;
-    if (!midiOutSel.empty() || midiNote >= 0 || midiSetup.programChange >= 0 || !midiSetup.ccValues.empty() || !midiSetup.nrpnValues.empty())
+    if (!midiOutSel.empty() || midiNote >= 0 || midiSetup.programChange >= 0 || !midiSetup.ccValues.empty() || !midiSetup.nrpnValues.empty() || !midiSetup.timedEvents.empty())
     {
         libremidi::observer obs;
         const auto ports = obs.get_output_ports();
@@ -5266,85 +6301,277 @@ json runRecordCapture(const std::string& inSel,
         return json{{"valid", false}, {"error", "No audio capture devices found"}};
     }
 
-    const ma_device_info* chosenIn = nullptr;
-    if (inSel.empty())
-    {
-        for (ma_uint32 i = 0; i < captureCount; ++i)
-            if (pCaptureInfos[i].isDefault)
-            {
-                chosenIn = &pCaptureInfos[i];
-                break;
-            }
-        if (chosenIn == nullptr)
-            chosenIn = &pCaptureInfos[0];
-    }
-    else
-    {
+    auto findDevice = [](const std::string& sel, const ma_device_info* list, ma_uint32 count) -> const ma_device_info* {
+        if (count == 0) return nullptr;
+        if (sel.empty())
+        {
+            for (ma_uint32 i = 0; i < count; ++i)
+                if (list[i].isDefault) return &list[i];
+            return &list[0];
+        }
         char* endPtr   = nullptr;
-        const long idx = std::strtol(inSel.c_str(), &endPtr, 10);
-        if (endPtr != inSel.c_str() && *endPtr == '\0' && idx >= 0 && static_cast<ma_uint32>(idx) < captureCount)
+        const long idx = std::strtol(sel.c_str(), &endPtr, 10);
+        if (endPtr != sel.c_str() && *endPtr == '\0' && idx >= 0 && static_cast<ma_uint32>(idx) < count)
+            return &list[static_cast<ma_uint32>(idx)];
+        std::string needle = sel;
+        std::transform(needle.begin(), needle.end(), needle.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        for (ma_uint32 i = 0; i < count; ++i)
         {
-            chosenIn = &pCaptureInfos[static_cast<ma_uint32>(idx)];
+            std::string hay = list[i].name;
+            std::transform(hay.begin(), hay.end(), hay.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            if (hay == needle) return &list[i];
         }
-        else
+        for (ma_uint32 i = 0; i < count; ++i)
         {
-            std::string needle = inSel;
-            std::transform(needle.begin(), needle.end(), needle.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-            for (ma_uint32 i = 0; i < captureCount; ++i)
-            {
-                std::string hay = pCaptureInfos[i].name;
-                std::transform(hay.begin(), hay.end(), hay.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-                if (hay.find(needle) != std::string::npos)
-                {
-                    chosenIn = &pCaptureInfos[i];
-                    break;
-                }
-            }
+            std::string hay = list[i].name;
+            std::transform(hay.begin(), hay.end(), hay.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            if (hay.find(needle) != std::string::npos) return &list[i];
         }
-    }
+        return nullptr;
+    };
 
+    const ma_device_info* chosenIn = findDevice(inSel, pCaptureInfos, captureCount);
     if (chosenIn == nullptr)
     {
         ma_context_uninit(&ctx);
         return json{{"valid", false}, {"error", "Audio capture device not found: " + inSel}};
     }
 
+    const bool hasAudioStim         = (!stimulusSpec.empty() && stimulusSpec != "silence" && stimulusSpec != "none");
+    const ma_device_info* chosenOut = hasAudioStim ? findDevice(outSel, pPlaybackInfos, playbackCount) : nullptr;
+    if (hasAudioStim && chosenOut == nullptr)
+    {
+        ma_context_uninit(&ctx);
+        return json{{"valid", false}, {"error", "Audio output device not found for stimulus playback: " + outSel}};
+    }
+
+    std::vector<float> playback;
+    if (hasAudioStim)
+    {
+        if (stimulusSpec.rfind("wav:", 0) == 0)
+        {
+            const auto wav = loadWavFile(stimulusSpec.substr(4));
+            if (!wav.valid)
+            {
+                ma_context_uninit(&ctx);
+                return json{{"valid", false}, {"error", wav.error}};
+            }
+            playback = wav.mono;
+        }
+        else
+        {
+            const int nStim = std::max(64, static_cast<int>(std::llround(reqDur * reqSr)));
+            if (stimulusSpec == "sine")
+            {
+                playback.resize(static_cast<size_t>(nStim));
+                for (int i = 0; i < nStim; ++i)
+                    playback[static_cast<size_t>(i)] = static_cast<float>(0.5 * std::sin(2.0 * 3.14159265358979323846 * 1000.0 * i / reqSr));
+            }
+            else
+            {
+                using ST = abdaudiolab::audio::StimulusType;
+                ST st    = ST::LogFarinaSweep;
+                if (stimulusSpec == "white_noise")
+                    st = ST::WhiteNoise;
+                else if (stimulusSpec == "pink_noise")
+                    st = ST::PinkNoise;
+                abdaudiolab::audio::LabStimulusGenerator gen;
+                gen.prepare(reqSr);
+                gen.setStimulus(st, reqDur, 20.0f, static_cast<float>(std::min(20000.0, reqSr * 0.45)));
+                playback.resize(static_cast<size_t>(nStim), 0.0f);
+                gen.processBlock(playback.data(), nStim);
+                for (float& s : playback)
+                    s *= 0.5f;
+            }
+        }
+    }
+
+    if (midiOut)
+    {
+        MidiSetupSpec effSetup = midiSetup;
+        if (!effSetup.contractPath.empty())
+        {
+            std::ifstream cIfs(effSetup.contractPath);
+            if (cIfs.is_open())
+            {
+                try
+                {
+                    json cDoc;
+                    cIfs >> cDoc;
+                    if (cDoc.contains("midiChannel") && cDoc["midiChannel"].is_number_integer())
+                        effMidiCh = std::clamp(cDoc["midiChannel"].get<int>(), 1, 16) - 1;
+                    if (effSetup.programChange < 0 && cDoc.contains("initProgram") && cDoc["initProgram"].is_number_integer())
+                        effSetup.programChange = cDoc["initProgram"].get<int>();
+                }
+                catch (...)
+                {}
+            }
+        }
+        if (effSetup.programChange >= 0 && effSetup.programChange <= 127)
+            midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xC0 | effMidiCh), static_cast<unsigned char>(effSetup.programChange)});
+        size_t sentCc = 0;
+        for (const auto& [cc, val] : effSetup.ccValues)
+        {
+            midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xB0 | effMidiCh), static_cast<unsigned char>(std::clamp(cc, 0, 127)), static_cast<unsigned char>(std::clamp(val, 0, 127))});
+            ++sentCc;
+            if (effSetup.ccValues.size() > 8 && (sentCc % 4 == 0))
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        for (const auto& n : effSetup.nrpnValues)
+        {
+            const int v14 = std::clamp(n.value, 0, 16383);
+            midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xB0 | effMidiCh), 99, static_cast<unsigned char>(std::clamp(n.paramMsb, 0, 127))});
+            midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xB0 | effMidiCh), 98, static_cast<unsigned char>(std::clamp(n.paramLsb, 0, 127))});
+            midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xB0 | effMidiCh), 6, static_cast<unsigned char>((v14 >> 7) & 0x7F)});
+            midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xB0 | effMidiCh), 38, static_cast<unsigned char>(v14 & 0x7F)});
+        }
+        if (effSetup.programChange >= 0 || !effSetup.ccValues.empty() || !effSetup.nrpnValues.empty())
+        {
+            const int settle = std::clamp(effSetup.settleMs, 0, 5000);
+            if (settle > 0)
+                std::this_thread::sleep_for(std::chrono::milliseconds(settle));
+        }
+    }
+
+    const size_t desiredFrames = static_cast<size_t>(std::max<long long>(64LL, std::llround(reqSr * reqDur)));
+    const size_t preRollCap    = waitForSignal ? static_cast<size_t>(std::clamp<long long>(std::llround(0.030 * reqSr), 64, 4096)) : 0u;
+    const size_t startSkip     = waitForSignal ? 0u : static_cast<size_t>(latencySamples);
+    const size_t totalCapture  = desiredFrames + startSkip + preRollCap;
+
     struct RecState
     {
-        std::vector<float> samples;
+        std::vector<float> left;
+        std::vector<float> right;
+        std::vector<float> preL;
+        std::vector<float> preR;
+        std::vector<float> playback;
         size_t targetFrames = 0;
+        size_t preRollCap   = 1;
+        size_t preWrite     = 0;
+        size_t preFilled    = 0;
+        size_t preCopied    = 0;
+        size_t playPos      = 0;
         int channelIndex    = 0;
-        int numChannels     = 1;
+        int outChannelIndex = 0;
+        int numInChannels   = 1;
+        int numOutChannels  = 2;
+        int captureChannels = 1;
+        bool waitForSignal  = false;
+        float triggerLin    = 0.0f;
+        std::atomic<bool> triggered{true};
         std::atomic<bool> done{false};
     } state;
 
-    const int reqChannels = std::max(1, inChIdx + 1);
-    state.targetFrames    = static_cast<size_t>(std::max(1.0, reqSr * reqDur));
-    state.samples.reserve(state.targetFrames);
-    state.channelIndex = inChIdx;
-    state.numChannels  = reqChannels;
+    const int reqInChannels  = std::max(1, inChIdx + effChannels);
+    const int reqOutChannels = std::max(2, outChIdx + 1);
+    state.targetFrames       = totalCapture;
+    state.left.reserve(totalCapture);
+    if (effChannels == 2)
+        state.right.reserve(totalCapture);
+    state.preRollCap = std::max<size_t>(1, preRollCap);
+    state.preL.assign(state.preRollCap, 0.0f);
+    if (effChannels == 2)
+        state.preR.assign(state.preRollCap, 0.0f);
+    state.playback        = std::move(playback);
+    state.channelIndex    = inChIdx;
+    state.outChannelIndex = outChIdx;
+    state.numInChannels   = reqInChannels;
+    state.numOutChannels  = reqOutChannels;
+    state.captureChannels = effChannels;
+    state.waitForSignal   = waitForSignal;
+    state.triggerLin      = waitForSignal ? static_cast<float>(std::pow(10.0, std::clamp(triggerThresholdDb, -90.0, -1.0) / 20.0)) : 0.0f;
+    state.triggered.store(!waitForSignal, std::memory_order_release);
 
-    ma_device_config cfg  = ma_device_config_init(ma_device_type_capture);
+    ma_device_config cfg  = ma_device_config_init(hasAudioStim ? ma_device_type_duplex : ma_device_type_capture);
     cfg.capture.pDeviceID = &chosenIn->id;
     cfg.capture.format    = ma_format_f32;
-    cfg.capture.channels  = static_cast<ma_uint32>(reqChannels);
-    cfg.sampleRate        = static_cast<ma_uint32>(reqSr);
-    cfg.pUserData         = &state;
-    cfg.dataCallback      = [](ma_device* pDevice, void*, const void* pInput, ma_uint32 frameCount) {
+    cfg.capture.channels  = static_cast<ma_uint32>(reqInChannels);
+    if (hasAudioStim)
+    {
+        cfg.playback.pDeviceID = &chosenOut->id;
+        cfg.playback.format    = ma_format_f32;
+        cfg.playback.channels  = static_cast<ma_uint32>(reqOutChannels);
+    }
+    cfg.sampleRate   = static_cast<ma_uint32>(reqSr);
+    cfg.pUserData    = &state;
+    cfg.dataCallback = [](ma_device* pDevice, void* pOutput, const void* pInput, ma_uint32 frameCount) {
         auto* st = static_cast<RecState*>(pDevice->pUserData);
+        if (pOutput != nullptr && st != nullptr)
+            std::fill_n(static_cast<float*>(pOutput), static_cast<size_t>(frameCount) * static_cast<size_t>(st->numOutChannels), 0.0f);
         if (st == nullptr || pInput == nullptr || st->done.load(std::memory_order_acquire))
             return;
+
         const float* in = static_cast<const float*>(pInput);
+        if (!st->triggered.load(std::memory_order_acquire))
+        {
+            for (ma_uint32 f = 0; f < frameCount; ++f)
+            {
+                const float l = in[static_cast<size_t>(f) * static_cast<size_t>(st->numInChannels) + static_cast<size_t>(st->channelIndex)];
+                const float r = (st->captureChannels == 2 && st->channelIndex + 1 < st->numInChannels)
+                                    ? in[static_cast<size_t>(f) * static_cast<size_t>(st->numInChannels) + static_cast<size_t>(st->channelIndex + 1)]
+                                    : l;
+                if (std::max(std::abs(l), st->captureChannels == 2 ? std::abs(r) : 0.0f) >= st->triggerLin)
+                {
+                    const size_t toPre = std::min(st->preRollCap, st->preFilled);
+                    const size_t start = (st->preWrite + st->preRollCap - toPre) % st->preRollCap;
+                    for (size_t p = 0; p < toPre && st->left.size() < st->targetFrames; ++p)
+                    {
+                        const size_t idx = (start + p) % st->preRollCap;
+                        st->left.push_back(st->preL[idx]);
+                        if (st->captureChannels == 2)
+                            st->right.push_back(st->preR[idx]);
+                    }
+                    st->preCopied = st->left.size();
+                    for (ma_uint32 k = f; k < frameCount && st->left.size() < st->targetFrames; ++k)
+                    {
+                        const float lk = in[static_cast<size_t>(k) * static_cast<size_t>(st->numInChannels) + static_cast<size_t>(st->channelIndex)];
+                        const float rk = (st->captureChannels == 2 && st->channelIndex + 1 < st->numInChannels)
+                                             ? in[static_cast<size_t>(k) * static_cast<size_t>(st->numInChannels) + static_cast<size_t>(st->channelIndex + 1)]
+                                             : lk;
+                        st->left.push_back(lk);
+                        if (st->captureChannels == 2)
+                            st->right.push_back(rk);
+                    }
+                    st->triggered.store(true, std::memory_order_release);
+                    if (st->left.size() >= st->targetFrames)
+                        st->done.store(true, std::memory_order_release);
+                    return;
+                }
+                st->preL[st->preWrite] = l;
+                if (st->captureChannels == 2)
+                    st->preR[st->preWrite] = r;
+                st->preWrite = (st->preWrite + 1) % st->preRollCap;
+                if (st->preFilled < st->preRollCap)
+                    ++st->preFilled;
+            }
+            return;
+        }
+
+        if (pOutput != nullptr && !st->playback.empty() && st->playPos < st->playback.size())
+        {
+            float* out          = static_cast<float*>(pOutput);
+            const size_t toPlay = std::min<size_t>(frameCount, st->playback.size() - st->playPos);
+            for (size_t f = 0; f < toPlay; ++f)
+                out[f * static_cast<size_t>(st->numOutChannels) + static_cast<size_t>(st->outChannelIndex)] = st->playback[st->playPos + f];
+            st->playPos += toPlay;
+        }
+
         for (ma_uint32 f = 0; f < frameCount; ++f)
         {
-            if (st->samples.size() >= st->targetFrames)
+            if (st->left.size() >= st->targetFrames)
             {
                 st->done.store(true, std::memory_order_release);
                 break;
             }
-            st->samples.push_back(in[static_cast<size_t>(f) * static_cast<size_t>(st->numChannels) + static_cast<size_t>(st->channelIndex)]);
+            const float l = in[static_cast<size_t>(f) * static_cast<size_t>(st->numInChannels) + static_cast<size_t>(st->channelIndex)];
+            const float r = (st->captureChannels == 2 && st->channelIndex + 1 < st->numInChannels)
+                                ? in[static_cast<size_t>(f) * static_cast<size_t>(st->numInChannels) + static_cast<size_t>(st->channelIndex + 1)]
+                                : l;
+            st->left.push_back(l);
+            if (st->captureChannels == 2)
+                st->right.push_back(r);
         }
-        if (st->samples.size() >= st->targetFrames)
+        if (st->left.size() >= st->targetFrames)
             st->done.store(true, std::memory_order_release);
     };
 
@@ -5352,7 +6579,7 @@ json runRecordCapture(const std::string& inSel,
     if (ma_device_init(&ctx, &cfg, &dev) != MA_SUCCESS)
     {
         ma_context_uninit(&ctx);
-        return json{{"valid", false}, {"error", std::string("Failed to open capture device: ") + chosenIn->name}};
+        return json{{"valid", false}, {"error", std::string("Failed to open audio device: ") + chosenIn->name}};
     }
 
     const double actualSr   = (dev.sampleRate > 0) ? static_cast<double>(dev.sampleRate) : reqSr;
@@ -5363,102 +6590,510 @@ json runRecordCapture(const std::string& inSel,
     {
         ma_device_uninit(&dev);
         ma_context_uninit(&ctx);
-        return json{{"valid", false}, {"error", "Failed to start capture device: " + devNm}};
+        return json{{"valid", false}, {"error", "Failed to start audio device: " + devNm}};
     }
 
-    // Send MIDI setup + NoteOn
-    bool noteOffSent = false;
-    if (midiOut)
+    std::vector<MidiTimedEventSpec> sortedTimed = midiSetup.timedEvents;
+    std::sort(sortedTimed.begin(), sortedTimed.end(), [](const MidiTimedEventSpec& x, const MidiTimedEventSpec& y) { return x.tSec < y.tSec; });
+    std::vector<int> activeNotes;
+    if (midiOut && midiNote >= 0 && midiNote <= 127 && sortedTimed.empty())
     {
-        if (midiSetup.programChange >= 0 && midiSetup.programChange <= 127)
-            midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xC0 | effMidiCh), static_cast<unsigned char>(midiSetup.programChange)});
-        for (const auto& [cc, val] : midiSetup.ccValues)
-            midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xB0 | effMidiCh), static_cast<unsigned char>(std::clamp(cc, 0, 127)), static_cast<unsigned char>(std::clamp(val, 0, 127))});
-        for (const auto& n : midiSetup.nrpnValues)
-        {
-            const int v14 = std::clamp(n.value, 0, 16383);
-            midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xB0 | effMidiCh), 99, static_cast<unsigned char>(std::clamp(n.paramMsb, 0, 127))});
-            midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xB0 | effMidiCh), 98, static_cast<unsigned char>(std::clamp(n.paramLsb, 0, 127))});
-            midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xB0 | effMidiCh), 6, static_cast<unsigned char>((v14 >> 7) & 0x7F)});
-            midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xB0 | effMidiCh), 38, static_cast<unsigned char>(v14 & 0x7F)});
-        }
-        if (midiNote >= 0 && midiNote <= 127)
-            midiOut->send_message(libremidi::message{static_cast<unsigned char>(0x90 | effMidiCh), static_cast<unsigned char>(midiNote), static_cast<unsigned char>(std::clamp(velocity, 1, 127))});
+        midiOut->send_message(libremidi::message{static_cast<unsigned char>(0x90 | effMidiCh), static_cast<unsigned char>(midiNote), static_cast<unsigned char>(std::clamp(velocity, 1, 127))});
+        activeNotes.push_back(midiNote);
+        if (noteOffSec > 0.0 && noteOffSec < reqDur)
+            sortedTimed.push_back({noteOffSec, "noteOff", midiNote, 0});
     }
 
-    const auto startTime = std::chrono::steady_clock::now();
-    const auto deadline  = startTime + std::chrono::milliseconds(static_cast<int>(reqDur * 1000.0) + 3000);
+    const int waitBudgetMs = waitForSignal ? static_cast<int>(std::llround(std::clamp(triggerTimeoutSec, 0.5, 300.0) * 1000.0)) : 0;
+    const auto startTime   = std::chrono::steady_clock::now();
+    const auto deadline    = startTime + std::chrono::milliseconds(waitBudgetMs + static_cast<int>(reqDur * 1000.0) + 4000);
+    size_t nextEvIdx       = 0;
     while (!state.done.load(std::memory_order_acquire) && std::chrono::steady_clock::now() < deadline)
     {
-        if (midiOut && midiNote >= 0 && !noteOffSent && noteOffSec > 0.0)
+        if (midiOut && nextEvIdx < sortedTimed.size())
         {
             const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - startTime).count();
-            if (elapsed >= noteOffSec)
+            while (nextEvIdx < sortedTimed.size() && elapsed >= sortedTimed[nextEvIdx].tSec)
             {
-                midiOut->send_message(libremidi::message{static_cast<unsigned char>(0x80 | effMidiCh), static_cast<unsigned char>(midiNote), 0});
-                noteOffSent = true;
+                const auto& ev = sortedTimed[nextEvIdx++];
+                if (ev.type == "noteOn")
+                {
+                    const int n = std::clamp(ev.a, 0, 127);
+                    const int v = std::clamp(ev.b > 0 ? ev.b : 100, 1, 127);
+                    midiOut->send_message(libremidi::message{static_cast<unsigned char>(0x90 | effMidiCh), static_cast<unsigned char>(n), static_cast<unsigned char>(v)});
+                    activeNotes.push_back(n);
+                }
+                else if (ev.type == "noteOff")
+                {
+                    midiOut->send_message(libremidi::message{static_cast<unsigned char>(0x80 | effMidiCh), static_cast<unsigned char>(std::clamp(ev.a, 0, 127)), 0});
+                }
+                else if (ev.type == "cc")
+                {
+                    midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xB0 | effMidiCh), static_cast<unsigned char>(std::clamp(ev.a, 0, 127)), static_cast<unsigned char>(std::clamp(ev.b, 0, 127))});
+                }
+                else if (ev.type == "pitchBend")
+                {
+                    const int pb = std::clamp(ev.a, 0, 16383);
+                    midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xE0 | effMidiCh), static_cast<unsigned char>(pb & 0x7F), static_cast<unsigned char>((pb >> 7) & 0x7F)});
+                }
+                else if (ev.type == "programChange")
+                {
+                    midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xC0 | effMidiCh), static_cast<unsigned char>(std::clamp(ev.a, 0, 127))});
+                }
             }
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        std::this_thread::sleep_for(std::chrono::milliseconds(4));
     }
-    if (midiOut && midiNote >= 0 && !noteOffSent)
-        midiOut->send_message(libremidi::message{static_cast<unsigned char>(0x80 | effMidiCh), static_cast<unsigned char>(midiNote), 0});
+
+    if (midiOut && (!activeNotes.empty() || (midiNote >= 0 && midiNote <= 127)))
+    {
+        for (int n : activeNotes)
+            midiOut->send_message(libremidi::message{static_cast<unsigned char>(0x80 | effMidiCh), static_cast<unsigned char>(n), 0});
+        if (midiNote >= 0 && midiNote <= 127)
+            midiOut->send_message(libremidi::message{static_cast<unsigned char>(0x80 | effMidiCh), static_cast<unsigned char>(midiNote), 0});
+        midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xB0 | effMidiCh), 123, 0});
+    }
 
     ma_device_uninit(&dev);
     ma_context_uninit(&ctx);
 
-    if (latencySamplesOverride > 0 && static_cast<size_t>(latencySamplesOverride) < state.samples.size())
-        state.samples.erase(state.samples.begin(), state.samples.begin() + latencySamplesOverride);
+    if (waitForSignal && !state.triggered.load(std::memory_order_acquire))
+        return json{{"valid", false}, {"error", "Audio signal trigger timed out before threshold was reached"}, {"triggerTimedOut", true}};
+
+    if (state.left.size() <= startSkip + 32)
+        return json{{"valid", false}, {"error", "Hardware audio capture timed out or returned insufficient samples"}};
+
+    const size_t finalSamples = std::min(desiredFrames + state.preCopied, state.left.size() - startSkip);
+    std::vector<float> outL(state.left.begin() + static_cast<ptrdiff_t>(startSkip),
+                            state.left.begin() + static_cast<ptrdiff_t>(startSkip + finalSamples));
+    std::vector<float> outR;
+    if (effChannels == 2 && state.right.size() >= startSkip + finalSamples)
+        outR.assign(state.right.begin() + static_cast<ptrdiff_t>(startSkip),
+                    state.right.begin() + static_cast<ptrdiff_t>(startSkip + finalSamples));
 
     std::string wavErr;
-    if (!writeMonoWavWithBits(outWavPath, state.samples, actualSr, effBits, wavErr))
-        return json{{"valid", false}, {"error", wavErr}};
-
-    double peakAbs = 0.0, sumSq = 0.0;
-    for (float s : state.samples)
+    if (effChannels == 2 && !outR.empty())
     {
-        const double v = static_cast<double>(s);
-        peakAbs        = std::max(peakAbs, std::abs(v));
-        sumSq += v * v;
+        abdaudiolab::audio::PureAudioBuffer pureBuf;
+        pureBuf.sampleRate = actualSr;
+        pureBuf.setSize(2, static_cast<int>(finalSamples));
+        std::copy(outL.begin(), outL.end(), pureBuf.getWritePointer(0));
+        std::copy(outR.begin(), outR.end(), pureBuf.getWritePointer(1));
+        if (!abdaudiolab::audio::writeWavFile(outWavPath, pureBuf, effBits, &wavErr))
+            return json{{"valid", false}, {"error", wavErr}};
     }
-    const double peakDbfs = (peakAbs > 1e-12) ? (20.0 * std::log10(peakAbs)) : -144.0;
-    const double rmsDbfs  = (!state.samples.empty() && std::sqrt(sumSq / state.samples.size()) > 1e-12)
-                                ? (20.0 * std::log10(std::sqrt(sumSq / state.samples.size())))
-                                : -144.0;
+    else
+    {
+        if (!writeMonoWavWithBits(outWavPath, outL, actualSr, effBits, wavErr))
+            return json{{"valid", false}, {"error", wavErr}};
+    }
 
-    return json{
-        {"valid", true},
+    double peakL = 0.0, sumSqL = 0.0, peakR = 0.0, sumSqR = 0.0;
+    for (size_t i = 0; i < finalSamples; ++i)
+    {
+        const double l = static_cast<double>(outL[i]);
+        const double r = (effChannels == 2 && !outR.empty()) ? static_cast<double>(outR[i]) : l;
+        peakL          = std::max(peakL, std::abs(l));
+        peakR          = std::max(peakR, std::abs(r));
+        sumSqL += l * l;
+        sumSqR += r * r;
+    }
+    const double peakAbs       = std::max(peakL, peakR);
+    const double peakLeftDbfs  = (peakL > 1e-12) ? (20.0 * std::log10(peakL)) : -144.0;
+    const double peakRightDbfs = (peakR > 1e-12) ? (20.0 * std::log10(peakR)) : -144.0;
+    const double rmsLeftDbfs   = (std::sqrt(sumSqL / finalSamples) > 1e-12) ? (20.0 * std::log10(std::sqrt(sumSqL / finalSamples))) : -144.0;
+    const double rmsRightDbfs  = (std::sqrt(sumSqR / finalSamples) > 1e-12) ? (20.0 * std::log10(std::sqrt(sumSqR / finalSamples))) : -144.0;
+    const double meanSq        = 0.5 * (sumSqL + sumSqR) / finalSamples;
+    const double peakDbfs      = (peakAbs > 1e-12) ? (20.0 * std::log10(peakAbs)) : -144.0;
+    const double rmsDbfs       = (std::sqrt(meanSq) > 1e-12) ? (20.0 * std::log10(std::sqrt(meanSq))) : -144.0;
+    const bool hasClip         = (peakDbfs >= -0.5);
+    const bool isSilent        = (rmsDbfs <= -90.0);
+
+    double detectedF0Hz  = 0.0;
+    int detectedMidiNote = -1;
+    if (midiNote < 0 && !isSilent && finalSamples >= 256)
+    {
+        const size_t pitchSamples = std::min(finalSamples, static_cast<size_t>(actualSr * 2.0));
+        std::vector<float> pitchSlice(pitchSamples);
+        for (size_t i = 0; i < pitchSamples; ++i)
+            pitchSlice[i] = (effChannels == 2 && !outR.empty()) ? 0.5f * (outL[i] + outR[i]) : outL[i];
+        bool isOscTmp = false;
+        double pkTmp = 0.0, rmsTmp = 0.0, thdTmp = 0.0, zcTmp = 0.0, nsdfTmp = 0.0, confTmp = 0.0;
+        std::string statusTmp;
+        const double estHz = estimateSignalFundamentalFromSlice(
+            pitchSlice, actualSr, 0.0, isOscTmp, pkTmp, rmsTmp, thdTmp, zcTmp, nsdfTmp, confTmp, statusTmp);
+        if (estHz > 15.0)
+        {
+            detectedF0Hz     = estHz;
+            detectedMidiNote = std::clamp(static_cast<int>(std::llround(69.0 + 12.0 * std::log2(estHz / 440.0))), 0, 127);
+        }
+    }
+
+    const std::string metaPath = outWavPath + ".meta.json";
+    json res                   = {
+        {"valid", !hasClip},
         {"outWav", outWavPath},
+        {"metaJson", metaPath},
         {"deviceName", devNm},
         {"driverType", drvNm},
-        {"midiOut", midiPortName},
+        {"midiOutName", midiPortName},
+        {"midiChannel", effMidiCh + 1},
+        {"midiNote", midiNote},
+        {"stimulus", stimulusSpec.empty() ? "silence" : stimulusSpec},
         {"sampleRate", actualSr},
+        {"bitsPerSample", effBits},
+        {"channels", effChannels},
         {"inputChannel", inChOneBased},
         {"outputChannel", outChOneBased},
-        {"bits", effBits},
-        {"durationSec", static_cast<double>(state.samples.size()) / actualSr},
+        {"latencyCompensatedSamples", startSkip},
+        {"numSamples", finalSamples},
+        {"durationSec", static_cast<double>(finalSamples) / actualSr},
         {"peakDbfs", peakDbfs},
-        {"rmsDbfs", rmsDbfs}};
-}
+        {"rmsDbfs", rmsDbfs},
+        {"peakLeftDbfs", peakLeftDbfs},
+        {"peakRightDbfs", peakRightDbfs},
+        {"rmsLeftDbfs", rmsLeftDbfs},
+        {"rmsRightDbfs", rmsRightDbfs},
+        {"hasClipping", hasClip},
+        {"isSilent", isSilent},
+        {"detectedF0Hz", detectedF0Hz},
+        {"detectedMidiNote", detectedMidiNote}};
+    if (waitForSignal)
+    {
+        res["waitForSignal"]      = true;
+        res["triggered"]          = state.triggered.load(std::memory_order_acquire);
+        res["preRollSamples"]     = state.preCopied;
+        res["triggerThresholdDb"] = triggerThresholdDb;
+    }
 
-json runCaptureCampaign(const std::string&,
-                        const std::string&,
-                        bool               = false,
-                        const std::string& = {},
-                        const std::string& = {},
-                        const std::string& = {},
-                        int                = 0,
-                        int                = 0,
-                        const std::string& = {},
-                        bool               = false,
-                        double             = -45.0,
-                        double             = 15.0,
-                        std::istream*      = nullptr,
-                        std::ostream*      = nullptr)
-{
-    return makeNoJuceStubError("capture-campaign");
+    std::ofstream metaOfs(metaPath, std::ios::out | std::ios::trunc);
+    if (metaOfs.is_open())
+        metaOfs << res.dump(2) << "\n";
+
+    return res;
 }
 #endif
+
+bool normalizeCampaignRecipeToTakesShared(const json& recipe,
+                                          const json* contractDoc,
+                                          json& outTakes,
+                                          std::string& outError)
+{
+    if (!recipe.is_object())
+    {
+        outError = "Campaign recipe must be a JSON object";
+        return false;
+    }
+    if (recipe.contains("takes") && recipe["takes"].is_array() && !recipe["takes"].empty())
+    {
+        outTakes = recipe["takes"];
+        return true;
+    }
+    const bool isMeasurementRecipe = (recipe.value("kind", std::string()) == "abd.measurement-recipe") || (recipe.contains("measurement") && recipe["measurement"].is_object() && recipe["measurement"].contains("points") && recipe["measurement"]["points"].is_array());
+    if (!isMeasurementRecipe)
+    {
+        outError = "Campaign recipe must be a JSON object with a non-empty 'takes' array or 'abd.measurement-recipe' points";
+        return false;
+    }
+    const auto& points = recipe.at("measurement").at("points");
+    if (points.empty())
+    {
+        outError = "Measurement recipe 'measurement.points' array is empty";
+        return false;
+    }
+    bool requiresMidi = false;
+    if (recipe.contains("targetConstraints") && recipe["targetConstraints"].is_object() && recipe["targetConstraints"].contains("requiredCapabilities") && recipe["targetConstraints"]["requiredCapabilities"].is_array())
+        for (const auto& cap : recipe["targetConstraints"]["requiredCapabilities"])
+            if (cap.is_string() && cap.get<std::string>() == "MidiInput") requiresMidi = true;
+    bool isManualContract = false;
+    if (contractDoc != nullptr && contractDoc->is_object())
+    {
+        const std::string devType = contractDoc->value("deviceType", std::string());
+        if (devType == "ANALOGUE_PEDAL" || devType == "MANUAL_PROMPT" || devType == "MANUAL_EURORACK") isManualContract = true;
+    }
+    int exMidiNote = -1, exVelocity = 100;
+    double exNoteOffSec = 0.5;
+    if (recipe.contains("excitation") && recipe["excitation"].is_object() && recipe["excitation"].contains("notes") && recipe["excitation"]["notes"].is_array() && !recipe["excitation"]["notes"].empty() && recipe["excitation"]["notes"][0].is_object())
+    {
+        const auto& n0 = recipe["excitation"]["notes"][0];
+        if (requiresMidi && !isManualContract)
+        {
+            exMidiNote   = n0.value("midiNote", 60);
+            exVelocity   = std::clamp(static_cast<int>(std::llround(n0.value("velocity", 0.8) * 127.0)), 1, 127);
+            exNoteOffSec = std::max(0.05, n0.value("gateMs", 500.0) / 1000.0);
+        }
+    }
+    outTakes = json::array();
+    for (size_t idx = 0; idx < points.size(); ++idx)
+    {
+        const auto& pt = points[idx];
+        if (!pt.is_object()) continue;
+        const std::string param = pt.value("parameter", "control_" + std::to_string(idx + 1));
+        const double normVal    = std::clamp(pt.value("normalizedValue", 0.5), 0.0, 1.0);
+        const long long pct     = std::llround(normVal * 100.0);
+        std::string safeParam;
+        for (char c : param) safeParam.push_back((std::isalnum(static_cast<unsigned char>(c)) || c == '_') ? c : '_');
+        std::string inferredMode = "self_osc";
+        if (param.rfind("env.", 0) == 0)
+            inferredMode = "envelope";
+        else if (param.rfind("filter.", 0) == 0 || param.rfind("vcf.", 0) == 0)
+            inferredMode = "filter";
+        else if (param.rfind("dist.", 0) == 0 || param.rfind("waveshaper.", 0) == 0 || param.rfind("dut.", 0) == 0)
+            inferredMode = "nonlinearity";
+        const std::string stim = pt.value("stimulus", (!requiresMidi || isManualContract) ? "farina_sweep" : "silence");
+        json take              = {{"id", "take_" + std::to_string(idx + 1) + "_" + safeParam + "_" + std::to_string(pct)}, {"mode", pt.value("mode", inferredMode)}, {"stimulus", stim}, {"manualInstruction", pt.value("manualInstruction", "Ajusta '" + param + "' al " + std::to_string(pct) + "%")}, {"parameter", param}, {"normalizedValue", normVal}};
+        if (pt.contains("midiNote"))
+            take["midiNote"] = pt["midiNote"];
+        else if (exMidiNote >= 0)
+            take["midiNote"] = exMidiNote;
+        if (pt.contains("velocity"))
+            take["velocity"] = pt["velocity"];
+        else if (exMidiNote >= 0)
+            take["velocity"] = exVelocity;
+        if (exMidiNote >= 0) take["noteOffSec"] = exNoteOffSec;
+        outTakes.push_back(std::move(take));
+    }
+    if (outTakes.empty())
+    {
+        outError = "No valid measurement points found in recipe";
+        return false;
+    }
+    return true;
+}
+
+json runCaptureCampaign(const std::string& recipePath,
+                        const std::string& outDir,
+                        bool interactive                   = false,
+                        const std::string& cliContractPath = {},
+                        const std::string& cliDevice       = {},
+                        const std::string& cliOutDevice    = {},
+                        int cliInCh                        = 0,
+                        int cliOutCh                       = 0,
+                        const std::string& cliProfile      = {},
+                        bool cliWaitForSignal              = false,
+                        double cliTriggerThresholdDb       = -45.0,
+                        double cliTriggerTimeoutSec        = 15.0,
+                        std::istream* promptIn             = nullptr,
+                        std::ostream* promptOut            = nullptr,
+                        int cliChannels                    = 0,
+                        bool cliResume                     = false,
+                        int cliSettleMs                    = -1)
+{
+    if (recipePath.empty()) return json{{"valid", false}, {"error", "Missing required --recipe <campaign.json>"}};
+    if (outDir.empty()) return json{{"valid", false}, {"error", "Missing required --out-dir <dir>"}};
+    std::ifstream ifs(recipePath);
+    if (!ifs.is_open()) return json{{"valid", false}, {"error", "Unable to open campaign recipe: " + recipePath}};
+    json recipe;
+    try
+    {
+        ifs >> recipe;
+    }
+    catch (const std::exception& e)
+    {
+        return json{{"valid", false}, {"error", std::string("Invalid campaign JSON: ") + e.what()}};
+    }
+
+    const std::string defContract = !cliContractPath.empty() ? cliContractPath : recipe.value("contract", std::string());
+    json contractDoc;
+    bool hasContractDoc = false;
+    if (!defContract.empty())
+    {
+        std::ifstream cIfs(defContract);
+        if (cIfs.is_open())
+        {
+            try
+            {
+                cIfs >> contractDoc;
+                hasContractDoc = contractDoc.is_object();
+            }
+            catch (...)
+            {}
+        }
+    }
+    json takesArray;
+    std::string normErr;
+    if (!normalizeCampaignRecipeToTakesShared(recipe, hasContractDoc ? &contractDoc : nullptr, takesArray, normErr))
+        return json{{"valid", false}, {"error", normErr}};
+
+    std::error_code ec;
+    const std::filesystem::path outDirPath(outDir);
+    std::filesystem::create_directories(outDirPath, ec);
+    if (ec) return json{{"valid", false}, {"error", "Failed to create campaign output directory: " + ec.message()}};
+
+    const std::string defDevice     = !cliDevice.empty() ? cliDevice : recipe.value("device", std::string());
+    const std::string defOutDevice  = !cliOutDevice.empty() ? cliOutDevice : recipe.value("outDevice", std::string());
+    const std::string defDriver     = recipe.value("driver", std::string());
+    const int defInCh               = (cliInCh > 0) ? cliInCh : recipe.value("inCh", 1);
+    const int defOutCh              = (cliOutCh > 0) ? cliOutCh : recipe.value("outCh", 1);
+    const std::string defMidiOut    = recipe.value("midiOut", std::string());
+    const int defMidiCh             = recipe.value("midiCh", 1);
+    const std::string defProfile    = !cliProfile.empty() ? cliProfile : recipe.value("profile", std::string());
+    const std::string defProfileOut = recipe.value("profileOut", std::string());
+    const double defSr              = recipe.value("sr", 48000.0);
+    const int defBits               = recipe.value("bits", 32);
+    const double defDurSec          = recipe.value("durSec", 2.0);
+    const double defNoteOffSec      = recipe.value("noteOffSec", 1.2);
+    const bool defSkipPreflight     = recipe.value("skipPreflight", false);
+    const int defLatencySamples     = recipe.value("latencySamples", -1);
+    const int defChannels           = (cliChannels > 0) ? cliChannels : recipe.value("channels", 1);
+    const int defSettleMs           = (cliSettleMs >= 0) ? cliSettleMs : recipe.value("settleMs", 20);
+    const bool effResume            = cliResume || recipe.value("resume", false);
+
+    if (interactive && promptOut != nullptr)
+    {
+        *promptOut << "\n[CAMPANA ASISTIDA] Receta: " << recipePath << "\nPulsa [ENTER] cuando el equipo este listo...\n"
+                   << std::flush;
+        if (promptIn != nullptr)
+        {
+            std::string line;
+            std::getline(*promptIn, line);
+        }
+    }
+
+    json takesResults = json::array();
+    json manifestJobs = json::array();
+    int errorCount    = 0;
+
+    for (size_t idx = 0; idx < takesArray.size(); ++idx)
+    {
+        const auto& take = takesArray[idx];
+        if (!take.is_object())
+        {
+            ++errorCount;
+            takesResults.push_back(json{{"index", idx}, {"valid", false}, {"error", "Take entry must be an object"}});
+            continue;
+        }
+        const std::string takeId = take.value("id", "take_" + std::to_string(idx + 1));
+        const std::string wavOut = (outDirPath / (takeId + ".wav")).string();
+        const int midiNote       = take.value("midiNote", -1);
+        const int velocity       = take.value("velocity", 100);
+        const double durSec      = take.value("durSec", defDurSec);
+        const double noteOffSec  = take.value("noteOffSec", defNoteOffSec);
+        const std::string stim   = take.value("stimulus", std::string("silence"));
+        const bool takeWaitSig   = take.value("waitForSignal", cliWaitForSignal);
+        const double takeTrigDb  = take.value("triggerThresholdDb", cliTriggerThresholdDb);
+        const double takeTrigTo  = take.value("triggerTimeoutSec", cliTriggerTimeoutSec);
+        const int takeChannels   = take.value("channels", defChannels);
+
+        auto appendManifestJob = [&](const std::string& jobWav) {
+            json job = {{"id", takeId}, {"mode", take.value("mode", std::string("self_osc"))}, {"wav", jobWav}};
+            if (midiNote >= 0) job["midiNote"] = midiNote;
+            if (take.contains("nominalHz")) job["nominalHz"] = take["nominalHz"];
+            for (const char* k : {"group", "submode", "topology", "noteOnSec", "noteOffSec", "holdSec",
+                                  "trimStartSec", "trimEndSec", "channel", "minFreqHz", "maxFreqHz",
+                                  "refWav", "includeCurves", "startSec", "durSec", "hopMs", "modHz"})
+            {
+                if (take.contains(k)) job[k] = take[k];
+            }
+            manifestJobs.push_back(std::move(job));
+        };
+
+        if (effResume)
+        {
+            const std::filesystem::path wavPathFs(wavOut);
+            const std::filesystem::path metaPathFs(wavOut + ".meta.json");
+            if (std::filesystem::exists(wavPathFs, ec) && std::filesystem::file_size(wavPathFs, ec) > 44 && std::filesystem::exists(metaPathFs, ec))
+            {
+                std::ifstream mIfs(metaPathFs);
+                if (mIfs.is_open())
+                {
+                    try
+                    {
+                        json meta;
+                        mIfs >> meta;
+                        if (meta.is_object() && meta.value("valid", false) && !meta.value("isSilent", false))
+                        {
+                            meta["id"]      = takeId;
+                            meta["resumed"] = true;
+                            takesResults.push_back(std::move(meta));
+                            appendManifestJob(wavOut);
+                            continue;
+                        }
+                    }
+                    catch (...)
+                    {}
+                }
+            }
+        }
+
+        if (interactive && promptOut != nullptr)
+        {
+            *promptOut << "\n[TOMA " << (idx + 1) << "/" << takesArray.size() << "] " << takeId << "\nPulsa [ENTER] para grabar...\n"
+                       << std::flush;
+            if (promptIn != nullptr)
+            {
+                std::string line;
+                std::getline(*promptIn, line);
+            }
+        }
+
+        MidiSetupSpec midiSetup;
+        midiSetup.contractPath  = take.value("contract", defContract);
+        midiSetup.programChange = take.value("midiPc", -1);
+        midiSetup.settleMs      = take.value("settleMs", defSettleMs);
+        if (take.contains("midiCc") && take["midiCc"].is_array())
+            for (const auto& ccObj : take["midiCc"])
+                if (ccObj.is_object() && ccObj.contains("cc") && ccObj.contains("value"))
+                    midiSetup.ccValues.emplace_back(ccObj["cc"].get<int>(), ccObj["value"].get<int>());
+        if (take.contains("midiNrpn") && take["midiNrpn"].is_array())
+            for (const auto& nrpnObj : take["midiNrpn"])
+                if (nrpnObj.is_object() && nrpnObj.contains("msb") && nrpnObj.contains("lsb") && nrpnObj.contains("value"))
+                    midiSetup.nrpnValues.push_back({nrpnObj["msb"].get<int>(), nrpnObj["lsb"].get<int>(), nrpnObj["value"].get<int>()});
+        if (take.contains("midiEvents") && take["midiEvents"].is_array())
+        {
+            for (const auto& evObj : take["midiEvents"])
+            {
+                if (!evObj.is_object()) continue;
+                MidiTimedEventSpec ev;
+                ev.tSec = evObj.value("tSec", 0.0);
+                ev.type = evObj.value("type", std::string());
+                if (ev.type == "noteOn" || ev.type == "noteOff")
+                {
+                    ev.a = evObj.value("note", 60);
+                    ev.b = evObj.value("velocity", ev.type == "noteOn" ? 100 : 0);
+                }
+                else if (ev.type == "cc")
+                {
+                    ev.a = evObj.value("cc", 0);
+                    ev.b = evObj.value("value", 0);
+                }
+                else if (ev.type == "pitchBend" || ev.type == "programChange")
+                {
+                    ev.a = evObj.value("value", evObj.value("program", 8192));
+                }
+                if (!ev.type.empty()) midiSetup.timedEvents.push_back(std::move(ev));
+            }
+        }
+
+        json takeRes = runRecordCapture(
+            take.value("device", defDevice), take.value("outDevice", defOutDevice), take.value("driver", defDriver),
+            take.value("inCh", defInCh), take.value("outCh", defOutCh), take.value("midiOut", defMidiOut),
+            take.value("midiCh", defMidiCh), midiNote, velocity, noteOffSec, stim, durSec,
+            take.value("sr", defSr), take.value("latencySamples", defLatencySamples),
+            take.value("profile", defProfile), take.value("profileOut", defProfileOut),
+            take.value("bits", defBits), take.value("skipPreflight", defSkipPreflight), false,
+            midiSetup, wavOut, takeWaitSig, takeTrigDb, takeTrigTo, takeChannels);
+        takeRes["id"] = takeId;
+        if (take.contains("manualInstruction")) takeRes["manualInstruction"] = take["manualInstruction"];
+        if (!takeRes.value("valid", false) || takeRes.contains("error")) ++errorCount;
+        takesResults.push_back(takeRes);
+        appendManifestJob(wavOut);
+    }
+
+    const std::string manifestPath = (outDirPath / "manifest.json").string();
+    json manifestDoc               = {{"schemaVersion", "1.2.0"}, {"campaignRecipe", recipePath}, {"jobs", std::move(manifestJobs)}};
+    if (recipe.contains("anchorJobId")) manifestDoc["anchorJobId"] = recipe["anchorJobId"];
+    if (recipe.value("probeIdentity", false))
+    {
+        const json devProbe = runDevicesList(true);
+        if (devProbe.contains("midiIdentities")) manifestDoc["hardwareIdentities"] = devProbe["midiIdentities"];
+    }
+    std::ofstream manOfs(manifestPath, std::ios::out | std::ios::trunc);
+    if (manOfs.is_open()) manOfs << manifestDoc.dump(2) << "\n";
+
+    return json{
+        {"valid", errorCount == 0}, {"recipePath", recipePath}, {"outDir", outDir}, {"manifestPath", manifestPath}, {"takeCount", takesResults.size()}, {"errorCount", errorCount}, {"takes", std::move(takesResults)}};
+}
 
 json computeNumericDeltas(const json& hw, const json& sw)
 {
@@ -5607,7 +7242,15 @@ json analyzeManifestJob(const json& job,
                 return json{{"error", "Each knob_law point must provide numeric 'value' or 'wav'"}};
             }
         }
-        return runKnobLaw(resolved);
+        return runKnobLaw(resolved, job.value("exportCppLut", std::string()), job.value("tableName", std::string()));
+    }
+
+    if (mode == "lut_2d")
+    {
+        return runLut2D(job.value("points", json::object()),
+                        includeCurves,
+                        job.value("exportCppLut", std::string()),
+                        job.value("tableName", std::string()));
     }
 
     std::string wavPath = useCompare ? job.value("compareWav", std::string())
@@ -5878,6 +7521,23 @@ json analyzeManifestJob(const json& job,
             }
         }
         json res = spectralEnvelopeToJson(se, hasDiff ? &diff : nullptr, includeCurves);
+        if (se.valid && se.sustainCentroidHz > 20.0 && se.peakCentroidHz > 20.0)
+        {
+            double minC = se.peakCentroidHz;
+            for (const auto& fr : se.frames)
+                if (fr.centroidHz > 20.0)
+                    minC = std::min(minC, fr.centroidHz);
+            const double targetPeakHz = (std::abs(se.peakCentroidHz - se.sustainCentroidHz) >= std::abs(minC - se.sustainCentroidHz))
+                                            ? se.peakCentroidHz
+                                            : minC;
+            const auto exc            = abd::analytics::FilterDynamicModulationAnalytics::estimateEnvelopeExcursion(se.sustainCentroidHz, targetPeakHz);
+            if (exc.valid)
+            {
+                res["excursionSemitones"] = exc.excursionSemitones;
+                res["excursionOctaves"]   = exc.excursionSemitones / 12.0;
+                res["isInverted"]         = exc.isInverted;
+            }
+        }
         attachStereoMetrics(res, startSec, durSec);
         return res;
     }
@@ -5892,6 +7552,28 @@ json analyzeManifestJob(const json& job,
         const auto slice = sliceSignal(signal, wav.sampleRate, startSec, durSec);
         const auto gt    = abdaudiolab::math::analytics::analyzeGlideTracking(slice, wav.sampleRate, effHop, effNom, startSec);
         json res         = glideTrackingToJson(gt, includeCurves);
+        attachStereoMetrics(res, startSec, durSec);
+        return res;
+    }
+
+    if (mode == "osc_character")
+    {
+        const int mNote     = job.contains("midiNote") ? job.value("midiNote", -1) : job.value("note", -1);
+        const double effNom = job.value("nominalHz", 0.0);
+        const double modHz  = job.value("modHz", 0.0);
+        json res            = runOscCharacter(wav, signal, channelName, startSec, durSec, effNom, mNote, modHz, includeCurves);
+        attachStereoMetrics(res, startSec, durSec);
+        return res;
+    }
+
+    if (mode == "complex_envelope")
+    {
+        const double effHop     = job.value("hopMs", 10.0);
+        const int mNote         = job.contains("midiNote") ? job.value("midiNote", -1) : job.value("note", -1);
+        const double effNom     = job.value("nominalHz", 0.0);
+        const double noteOnSec  = job.value("noteOnSec", 0.0);
+        const double noteOffSec = job.value("noteOffSec", 0.0);
+        json res                = runComplexEnvelope(wav, signal, channelName, startSec, durSec, effHop, noteOnSec, noteOffSec, effNom, mNote, includeCurves);
         attachStereoMetrics(res, startSec, durSec);
         return res;
     }
@@ -6547,6 +8229,11 @@ int runAudioLabCli(int argc, const char* const* argv, std::ostream& outStream, s
     bool forcePreflight        = false;
     bool waitForSignal         = false;
     bool interactiveCampaign   = false;
+    bool resumeCampaign        = false;
+    bool probeMidiIdentity     = false;
+    int captureChannels        = 1;
+    bool hasCaptureChannels    = false;
+    int settleMsOverride       = -1;
     double triggerThresholdDb  = -45.0;
     double triggerTimeoutSec   = 15.0;
     MidiSetupSpec midiSetup;
@@ -6557,22 +8244,25 @@ int runAudioLabCli(int argc, const char* const* argv, std::ostream& outStream, s
     std::vector<abdaudiolab::cli::vst3::TimedSysExChange> timedSysEx;
     abdaudiolab::cli::vst3::ExtendedMidiOptions extMidi;
 #endif
-    double startSec       = 0.0;
-    double durSec         = 0.0;
-    double hopMs          = 0.0;
-    double nominalHz      = 0.0;
-    double noteOnSec      = 0.05;
-    double noteOffSec     = 1.50;
-    double warmupSec      = 0.0;
-    double refWarmupSec   = 0.0;
-    double candWarmupSec  = 0.0;
-    bool hasRefWarmup     = false;
-    bool hasCandWarmup    = false;
-    double holdSec        = 0.04;
-    double trimStartSec   = 0.08;
-    double trimEndSec     = 0.0;
-    double noiseFloorDb   = -85.0;
-    double maxLagMs       = 5.0;
+    double startSec      = 0.0;
+    double durSec        = 0.0;
+    double hopMs         = 0.0;
+    double nominalHz     = 0.0;
+    double noteOnSec     = 0.05;
+    double noteOffSec    = 1.50;
+    double warmupSec     = 0.0;
+    double refWarmupSec  = 0.0;
+    double candWarmupSec = 0.0;
+    bool hasRefWarmup    = false;
+    bool hasCandWarmup   = false;
+    double holdSec       = 0.04;
+    double trimStartSec  = 0.08;
+    double trimEndSec    = 0.0;
+    double noiseFloorDb  = -85.0;
+    double maxLagMs      = 5.0;
+    double modHz         = 0.0;
+    std::string exportCppLutPath;
+    std::string tableName;
     double stimSampleRate = 48000.0;
     bool hasExplicitSr    = false;
     double stimFreqHz     = 1000.0;
@@ -6749,6 +8439,19 @@ int runAudioLabCli(int argc, const char* const* argv, std::ostream& outStream, s
         else if (arg == "--out")
         {
             if (!requireNextArg(i, arg, outPath)) return 2;
+        }
+        else if (arg == "--export-cpp-lut")
+        {
+            if (!requireNextArg(i, arg, exportCppLutPath)) return 2;
+        }
+        else if (arg == "--table-name")
+        {
+            if (!requireNextArg(i, arg, tableName)) return 2;
+        }
+        else if (arg == "--mod-hz")
+        {
+            std::string raw;
+            if (!requireNextArg(i, arg, raw) || !parseDoubleStrict(raw, arg, modHz, errStream)) return 2;
         }
         else if (arg == "--mode")
         {
@@ -7124,6 +8827,68 @@ int runAudioLabCli(int argc, const char* const* argv, std::ostream& outStream, s
         else if (arg == "--interactive")
         {
             interactiveCampaign = true;
+        }
+        else if (arg == "--resume")
+        {
+            resumeCampaign = true;
+        }
+        else if (arg == "--midi-probe")
+        {
+            probeMidiIdentity = true;
+        }
+        else if (arg == "--channels")
+        {
+            std::string raw;
+            if (!requireNextArg(i, arg, raw) || !parseIntStrict(raw, arg, 1, 2, captureChannels, errStream)) return 2;
+            hasCaptureChannels = true;
+        }
+        else if (arg == "--settle-ms")
+        {
+            std::string raw;
+            if (!requireNextArg(i, arg, raw) || !parseIntStrict(raw, arg, 0, 5000, settleMsOverride, errStream)) return 2;
+            midiSetup.settleMs = settleMsOverride;
+        }
+        else if (arg == "--midi-events-json")
+        {
+            std::string raw;
+            if (!requireNextArg(i, arg, raw)) return 2;
+            try
+            {
+                const json arr = json::parse(raw);
+                if (!arr.is_array())
+                {
+                    errStream << "--midi-events-json must be a JSON array\n";
+                    return 2;
+                }
+                for (const auto& evObj : arr)
+                {
+                    if (!evObj.is_object()) continue;
+                    MidiTimedEventSpec ev;
+                    ev.tSec = evObj.value("tSec", 0.0);
+                    ev.type = evObj.value("type", std::string());
+                    if (ev.type == "noteOn" || ev.type == "noteOff")
+                    {
+                        ev.a = evObj.value("note", 60);
+                        ev.b = evObj.value("velocity", ev.type == "noteOn" ? 100 : 0);
+                    }
+                    else if (ev.type == "cc")
+                    {
+                        ev.a = evObj.value("cc", 0);
+                        ev.b = evObj.value("value", 0);
+                    }
+                    else if (ev.type == "pitchBend" || ev.type == "programChange")
+                    {
+                        ev.a = evObj.value("value", evObj.value("program", 8192));
+                    }
+                    if (!ev.type.empty())
+                        midiSetup.timedEvents.push_back(std::move(ev));
+                }
+            }
+            catch (const std::exception& e)
+            {
+                errStream << "Invalid --midi-events-json: " << e.what() << "\n";
+                return 2;
+            }
         }
         else if (arg == "--trigger-threshold-db")
         {
@@ -7633,7 +9398,7 @@ int runAudioLabCli(int argc, const char* const* argv, std::ostream& outStream, s
     }
     else if (mode == "devices_list")
     {
-        const json hwRes = runDevicesList();
+        const json hwRes = runDevicesList(probeMidiIdentity);
         report["id"]     = "devices_list";
         report["mode"]   = "devices";
         report["hw"]     = hwRes;
@@ -7734,7 +9499,7 @@ int runAudioLabCli(int argc, const char* const* argv, std::ostream& outStream, s
             stimulusPath, effDur, stimSampleRate,
             latencySamplesOverride, loopbackProfileId, loopbackProfileOut,
             stimBits, skipPreflight, forcePreflight, midiSetup, outPath,
-            waitForSignal, triggerThresholdDb, triggerTimeoutSec);
+            waitForSignal, triggerThresholdDb, triggerTimeoutSec, captureChannels);
         report["id"]   = "record_capture";
         report["mode"] = "record";
         report["hw"]   = hwRes;
@@ -7752,7 +9517,10 @@ int runAudioLabCli(int argc, const char* const* argv, std::ostream& outStream, s
             loopbackProfileId,
             waitForSignal, triggerThresholdDb, triggerTimeoutSec,
             interactiveCampaign ? &std::cin : nullptr,
-            interactiveCampaign ? &errStream : nullptr);
+            interactiveCampaign ? &errStream : nullptr,
+            hasCaptureChannels ? captureChannels : 0,
+            resumeCampaign,
+            settleMsOverride);
         report["id"]   = "capture_campaign";
         report["mode"] = "capture-campaign";
         report["hw"]   = hwRes;
@@ -8056,7 +9824,10 @@ int runAudioLabCli(int argc, const char* const* argv, std::ostream& outStream, s
             {"trimEndSec", trimEndSec},
             {"minFreqHz", minFreqHz},
             {"maxFreqHz", maxFreqHz},
-            {"pivotNote", pivotNote}};
+            {"pivotNote", pivotNote},
+            {"modHz", modHz},
+            {"exportCppLut", exportCppLutPath},
+            {"tableName", tableName}};
         if (hasNoiseFloorDb)
             singleJob["noiseFloorDbfs"] = noiseFloorDb;
 

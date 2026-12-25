@@ -1,0 +1,105 @@
+/* Session Summary Card at Bottom of Sidebar */
+.sidebar-summary-card {
+  margin-top: auto;
+  background: var(--color-panel-surface);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-lg, 8px);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  position: relative;
+  overflow: hidden;
+  min-height: 82px;
+  box-sizing: border-box;
+}
+
+.sidebar-card-art-wrap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -4px;
+  width: 48%;
+  max-width: 110px;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.sidebar-card-art-img {
+  width: 100%;
+  height: 100%;
+  max-height: 74px;
+  object-fit: contain;
+  object-position: right center;
+  display: block;
+  opacity: 0.75;
+  mask-image: linear-gradient(to left, black 0%, rgba(var(--color-scrim-rgb), 0.8) 45%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to left, black 0%, rgba(var(--color-scrim-rgb), 0.8) 45%, transparent 100%);
+  transition: opacity var(--transition-normal, 0.2s ease), transform var(--transition-normal, 0.2s ease);
+}
+
+.sidebar-card-art-fade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(to left, transparent 20%, var(--color-panel-surface) 95%);
+  pointer-events: none;
+}
+
+.sidebar-card-art-fallback {
+  position: absolute;
+  right: 14px;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--color-text-dim);
+  opacity: 0.2;
+  user-select: none;
+}
+
+.sidebar-summary-card:hover .sidebar-card-art-img {
+  opacity: 0.95;
+  transform: scale(1.04);
+}
+
+.sidebar-card-body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 72%;
+}
+
+.summary-card-title {
+  font-size: var(--text-sm, 9.5px);
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: var(--color-text-dim);
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.summary-target-name {
+  font-size: var(--text-xl, 13px);
+  font-weight: 700;
+  color: var(--color-text-main);
+}
+
+.summary-status-line {
+  font-size: var(--text-base, 11px);
+  font-weight: 600;
+  color: var(--color-warning);
+}
+
+.summary-progress-line {
+  font-size: var(--text-md, 10.5px);
+  color: var(--color-text-dim);
+  margin-top: 2px;
+}

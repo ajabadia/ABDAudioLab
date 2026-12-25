@@ -7,7 +7,19 @@
 
 #pragma once
 
+#if !defined(ABDAUDIOLAB_NO_JUCE) && __has_include(<juce_dsp/juce_dsp.h>)
 #include <juce_dsp/juce_dsp.h>
+namespace abdaudiolab::math
+{
+using LabFFT = juce::dsp::FFT;
+}
+#else
+#include "PureFft.h"
+namespace abdaudiolab::math
+{
+using LabFFT = PureFFT;
+}
+#endif
 #include <vector>
 
 namespace abdaudiolab::math
@@ -19,28 +31,28 @@ namespace abdaudiolab::math
  */
 struct DeconvolutionResult
 {
-    std::vector<float> fullDeconvolvedIR;          /**< Complete deconvolved impulse response time-series. */
-    std::vector<float> linearIR;                   /**< Extracted linear impulse response (fundamental). */
+    std::vector<float> fullDeconvolvedIR;            /**< Complete deconvolved impulse response time-series. */
+    std::vector<float> linearIR;                     /**< Extracted linear impulse response (fundamental). */
     std::vector<float> frequencyResponseMagnitudeDb; /**< Frequency response magnitude spectrum in dBFS. */
-    std::vector<float> frequenciesHz;              /**< Frequency axis bins in Hertz. */
-    std::vector<float> phaseResponseRad;           /**< Unwrapped phase response spectrum in radians. */
-    std::vector<float> groupDelaySamples;          /**< Group delay in samples: -d(phi)/d(omega). */
-    float peakFrequencyHz { 0.0f };                /**< Frequency bin corresponding to maximum peak response. */
-    float resonancePeakDb { 0.0f };                /**< Resonance peak magnitude in dB. */
-    float thdPercent { 0.0f };                     /**< Total Harmonic Distortion percentage (THD %). */
-    std::vector<float> h2IR;                       /**< 2nd harmonic impulse response. */
-    std::vector<float> h3IR;                       /**< 3rd harmonic impulse response. */
-    std::vector<float> h4IR;                       /**< 4th harmonic impulse response. */
-    std::vector<float> h5IR;                       /**< 5th harmonic impulse response. */
-    std::vector<float> h2MagnitudeDb;              /**< 2nd harmonic magnitude spectrum in dBFS. */
-    std::vector<float> h3MagnitudeDb;              /**< 3rd harmonic magnitude spectrum in dBFS. */
-    std::vector<float> h4MagnitudeDb;              /**< 4th harmonic magnitude spectrum in dBFS. */
-    std::vector<float> h5MagnitudeDb;              /**< 5th harmonic magnitude spectrum in dBFS. */
-    std::vector<float> thdVsFreqPercent;           /**< THD(f) curve across frequency bins in percent. */
-    float h2Percent { 0.0f };                     /**< 2nd harmonic distortion percentage (H2 %). */
-    float h3Percent { 0.0f };                     /**< 3rd harmonic distortion percentage (H3 %). */
-    float h4Percent { 0.0f };                     /**< 4th harmonic distortion percentage (H4 %). */
-    float h5Percent { 0.0f };                     /**< 5th harmonic distortion percentage (H5 %). */
+    std::vector<float> frequenciesHz;                /**< Frequency axis bins in Hertz. */
+    std::vector<float> phaseResponseRad;             /**< Unwrapped phase response spectrum in radians. */
+    std::vector<float> groupDelaySamples;            /**< Group delay in samples: -d(phi)/d(omega). */
+    float peakFrequencyHz{0.0f};                     /**< Frequency bin corresponding to maximum peak response. */
+    float resonancePeakDb{0.0f};                     /**< Resonance peak magnitude in dB. */
+    float thdPercent{0.0f};                          /**< Total Harmonic Distortion percentage (THD %). */
+    std::vector<float> h2IR;                         /**< 2nd harmonic impulse response. */
+    std::vector<float> h3IR;                         /**< 3rd harmonic impulse response. */
+    std::vector<float> h4IR;                         /**< 4th harmonic impulse response. */
+    std::vector<float> h5IR;                         /**< 5th harmonic impulse response. */
+    std::vector<float> h2MagnitudeDb;                /**< 2nd harmonic magnitude spectrum in dBFS. */
+    std::vector<float> h3MagnitudeDb;                /**< 3rd harmonic magnitude spectrum in dBFS. */
+    std::vector<float> h4MagnitudeDb;                /**< 4th harmonic magnitude spectrum in dBFS. */
+    std::vector<float> h5MagnitudeDb;                /**< 5th harmonic magnitude spectrum in dBFS. */
+    std::vector<float> thdVsFreqPercent;             /**< THD(f) curve across frequency bins in percent. */
+    float h2Percent{0.0f};                           /**< 2nd harmonic distortion percentage (H2 %). */
+    float h3Percent{0.0f};                           /**< 3rd harmonic distortion percentage (H3 %). */
+    float h4Percent{0.0f};                           /**< 4th harmonic distortion percentage (H4 %). */
+    float h5Percent{0.0f};                           /**< 5th harmonic distortion percentage (H5 %). */
 };
 
 /**
@@ -49,12 +61,12 @@ struct DeconvolutionResult
  */
 struct FarinaSweepWindowConfig
 {
-    double outputFadeInMs { 30.0 };         /**< Asymmetric Half-Hann fade-in duration (ms) at startFreqHz. */
-    double outputFadeOutMs { 5.0 };         /**< Asymmetric Half-Hann fade-out duration (ms) at endFreqHz. */
-    double inputFadeInMs { 10.0 };          /**< Capture window fade-in duration (ms) prior to FFT deconvolution. */
-    double inputFadeOutMs { 10.0 };         /**< Capture window fade-out duration (ms) prior to FFT deconvolution. */
-    double safeSilenceMs { 15.0 };          /**< Pre-roll DMA guard silence duration (ms). */
-    double interSignalSilenceMs { 650.0 };  /**< Post-roll guard silence duration (ms) for tail decay < -90 dBFS. */
+    double outputFadeInMs{30.0};        /**< Asymmetric Half-Hann fade-in duration (ms) at startFreqHz. */
+    double outputFadeOutMs{5.0};        /**< Asymmetric Half-Hann fade-out duration (ms) at endFreqHz. */
+    double inputFadeInMs{10.0};         /**< Capture window fade-in duration (ms) prior to FFT deconvolution. */
+    double inputFadeOutMs{10.0};        /**< Capture window fade-out duration (ms) prior to FFT deconvolution. */
+    double safeSilenceMs{15.0};         /**< Pre-roll DMA guard silence duration (ms). */
+    double interSignalSilenceMs{650.0}; /**< Post-roll guard silence duration (ms) for tail decay < -90 dBFS. */
 };
 
 /**
@@ -63,14 +75,14 @@ struct FarinaSweepWindowConfig
  */
 struct PilotPulseSweepConfig
 {
-    double preSilenceMs { 15.0 };          /**< Guard silence before pre-sweep pilot pulse (ms). */
-    double pilotDurationMs { 4.0 };        /**< Duration of each wideband FM pilot pulse (ms). */
-    double pilotToSweepGuardMs { 25.0 };   /**< Silence between pre-pilot and sweep start (ms). */
-    double sweepToPostPilotGuardMs { 50.0 }; /**< Silence between sweep end and post-pilot (ms). */
-    double postSilenceMs { 50.0 };         /**< Guard silence after post-sweep pilot pulse (ms). */
-    float pilotAmplitude { 0.5f };         /**< Peak linear amplitude of pilot pulses. */
-    double maxAllowedDriftPpm { 150.0 };   /**< Maximum acceptable sample-rate clock drift in ppm. */
-    double dropoutThresholdSamples { 1.5 }; /**< Sample discrepancy threshold indicating buffer dropout. */
+    double preSilenceMs{15.0};            /**< Guard silence before pre-sweep pilot pulse (ms). */
+    double pilotDurationMs{4.0};          /**< Duration of each wideband FM pilot pulse (ms). */
+    double pilotToSweepGuardMs{25.0};     /**< Silence between pre-pilot and sweep start (ms). */
+    double sweepToPostPilotGuardMs{50.0}; /**< Silence between sweep end and post-pilot (ms). */
+    double postSilenceMs{50.0};           /**< Guard silence after post-sweep pilot pulse (ms). */
+    float pilotAmplitude{0.5f};           /**< Peak linear amplitude of pilot pulses. */
+    double maxAllowedDriftPpm{150.0};     /**< Maximum acceptable sample-rate clock drift in ppm. */
+    double dropoutThresholdSamples{1.5};  /**< Sample discrepancy threshold indicating buffer dropout. */
 };
 
 /**
@@ -81,11 +93,11 @@ struct PilotSweepLayout
 {
     std::vector<float> compositeSignal;
     std::vector<float> referencePilot;
-    size_t prePilotStartSample { 0 };
-    size_t sweepStartSample { 0 };
-    size_t sweepLengthSamples { 0 };
-    size_t postPilotStartSample { 0 };
-    double nominalPilotDistanceSamples { 0.0 };
+    size_t prePilotStartSample{0};
+    size_t sweepStartSample{0};
+    size_t sweepLengthSamples{0};
+    size_t postPilotStartSample{0};
+    double nominalPilotDistanceSamples{0.0};
 };
 
 /**
@@ -94,15 +106,15 @@ struct PilotSweepLayout
  */
 struct ClockDriftPilotResult
 {
-    double measuredPrePilotSample { 0.0 };
-    double measuredPostPilotSample { 0.0 };
-    double nominalDistanceSamples { 0.0 };
-    double measuredDistanceSamples { 0.0 };
-    double sampleDrift { 0.0 };
-    double driftPpm { 0.0 };
-    bool dropoutDetected { false };
-    bool clockDriftExcessive { false };
-    bool valid { false };
+    double measuredPrePilotSample{0.0};
+    double measuredPostPilotSample{0.0};
+    double nominalDistanceSamples{0.0};
+    double measuredDistanceSamples{0.0};
+    double sampleDrift{0.0};
+    double driftPpm{0.0};
+    bool dropoutDetected{false};
+    bool clockDriftExcessive{false};
+    bool valid{false};
 };
 
 /**
@@ -111,15 +123,15 @@ struct ClockDriftPilotResult
  */
 struct KirkebyRegularizationConfig
 {
-    float passbandEpsilon { 1e-5f };    /**< In-band regularization factor epsilon_in within [f1, f2]. */
-    float outOfBandEpsilon { 1e-1f };   /**< Out-of-band regularization factor epsilon_out at DC and Nyquist. */
-    float transitionOctaves { 0.25f };  /**< Log-frequency raised-cosine transition width in octaves. */
+    float passbandEpsilon{1e-5f};   /**< In-band regularization factor epsilon_in within [f1, f2]. */
+    float outOfBandEpsilon{1e-1f};  /**< Out-of-band regularization factor epsilon_out at DC and Nyquist. */
+    float transitionOctaves{0.25f}; /**< Log-frequency raised-cosine transition width in octaves. */
 };
 
 /**
  * @class FarinaDeconvolver
  * @brief Performs synchronized exponential sine sweep generation and FFT-based deconvolution.
- * 
+ *
  * Implements Angelo Farina's seminal method (AES 2000) for simultaneous measurement of impulse
  * response, magnitude/phase frequency response, and harmonic distortion components (H2..H5).
  */
@@ -155,7 +167,7 @@ public:
                                                      double durationSec,
                                                      float startFreqHz,
                                                      float endFreqHz,
-                                                     double outputFadeInMs = 30.0,
+                                                     double outputFadeInMs  = 30.0,
                                                      double outputFadeOutMs = 5.0);
 
     /**
@@ -248,18 +260,18 @@ public:
                                           double sweepDurationSec,
                                           float startFreqHz,
                                           float endFreqHz,
-                                          double inputFadeInMs = 10.0,
+                                          double inputFadeInMs  = 10.0,
                                           double inputFadeOutMs = 10.0);
 
     /**
      * @brief Convenience overload to extract impulse response from recorded response and stimulus.
      */
     static std::vector<float> extractImpulseResponse(const std::vector<float>& recordedResponse,
-                                                    const std::vector<float>& stimulusSweep,
-                                                    double sampleRate,
-                                                    double sweepDurationSec,
-                                                    float startFreqHz,
-                                                    float endFreqHz);
+                                                     const std::vector<float>& stimulusSweep,
+                                                     double sampleRate,
+                                                     double sweepDurationSec,
+                                                     float startFreqHz,
+                                                     float endFreqHz);
 
     /**
      * @brief Computes unwrapped phase response (rad) and group delay (samples) from linear impulse response.
@@ -285,4 +297,3 @@ private:
 };
 
 } // namespace abdaudiolab::math
-

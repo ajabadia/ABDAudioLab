@@ -1,0 +1,89 @@
+/* 6. Grids (Brand Cards & Model Cards) & 7. Morphing Transitions */
+.brand-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.model-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Brand Popup Tooltip */
+.brand-tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  background: var(--color-panel-surface-elevated);
+  color: var(--color-text-main);
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+              transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  box-shadow: 0 6px 16px rgba(var(--color-scrim-rgb), 0.25);
+  border: 1px solid var(--color-panel-border);
+  z-index: 60;
+}
+
+.brand-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 5px 5px 0 5px;
+  border-style: solid;
+  border-color: var(--color-panel-surface-elevated) transparent transparent transparent;
+}
+
+.brand-card-item:hover .brand-tooltip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 7. Morphing Transitions */
+.morph-fade-out,
+.brand-list-item.morph-fade-out,
+.model-list-item.morph-fade-out {
+  opacity: 0 !important;
+  transform: scale(0.92) !important;
+  pointer-events: none !important;
+  transition: opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.morph-expand-header {
+  grid-column: 1 / -1 !important;
+  width: 100% !important;
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 8px 14px !important;
+  flex-direction: row !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  gap: 12px !important;
+  box-shadow: 0 2px 10px rgba(var(--color-scrim-rgb), 0.15) !important;
+  transition: all 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+}
+
+.morph-expand-header .brand-logo-img,
+.morph-expand-header .target-choice-img,
+.morph-expand-header .model-thumb-img {
+  max-width: 44px !important;
+  max-height: 32px !important;
+}

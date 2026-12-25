@@ -1,0 +1,80 @@
+/* Center Splitter Bar & Copilot Shell Docked Integration */
+.center-splitter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  height: 10px;
+  min-height: 10px;
+  cursor: row-resize;
+  user-select: none;
+  transition: background-color var(--transition-fast, 0.15s ease);
+  margin: 1px 0;
+  z-index: var(--z-panel, 10);
+}
+
+.center-splitter-bar::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--color-panel-border);
+  transition: background-color var(--transition-fast, 0.15s ease);
+}
+
+.center-splitter-bar:hover::before,
+.center-splitter-bar.is-dragging::before {
+  background: var(--color-accent);
+  opacity: 0.7;
+}
+
+.center-splitter-bar .splitter-handle-pill {
+  position: relative;
+  z-index: 2;
+  width: 44px;
+  height: 4px;
+  border-radius: var(--radius-sm, 2px);
+  background: var(--color-text-dim);
+  opacity: 0.5;
+  transition: all var(--transition-fast, 0.15s ease);
+}
+
+.center-splitter-bar:hover .splitter-handle-pill,
+.center-splitter-bar.is-dragging .splitter-handle-pill {
+  background: var(--color-accent);
+  opacity: 1;
+  width: 52px;
+}
+
+/* Copilot Shell Integration (Docked Grid / Flex in Workspace) */
+.copilot-shell-slot {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.workspace-container[data-copilot-docked="true"] #copilot-mount {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 360px;
+  min-width: 360px;
+  max-width: 360px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  z-index: 10;
+  transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              min-width 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              max-width 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.workspace-container[data-copilot-docked="true"][data-copilot-collapsed="true"] #copilot-mount {
+  width: 42px !important;
+  min-width: 42px !important;
+  max-width: 42px !important;
+}

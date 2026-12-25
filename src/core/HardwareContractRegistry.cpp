@@ -1,8 +1,8 @@
 #include "HardwareContractRegistry.h"
-#include "profiling/TargetProfileService.h"
 #include "profiling/TargetProfileLegacyAdapter.h"
-#include <fstream>
+#include "profiling/TargetProfileService.h"
 #include <algorithm>
+#include <fstream>
 
 namespace abdaudiolab::core
 {
@@ -16,15 +16,15 @@ namespace abdaudiolab::core
 // las dos copias deja de mencionar un alias, el contrato se comporta distinto
 // segun por donde entre, y nada se pone rojo.
 // -----------------------------------------------------------------------------
-void parseSetupActions (const nlohmann::json& arrJson,
-                        std::vector<HardwareSetupAction>& actions)
+void parseSetupActions(const nlohmann::json& arrJson,
+                       std::vector<HardwareSetupAction>& actions)
 {
-    if (! arrJson.is_array())
+    if (!arrJson.is_array())
         return;
 
     for (const auto& aJson : arrJson)
     {
-        if (! aJson.is_object())
+        if (!aJson.is_object())
             continue;
 
         HardwareSetupAction act;
@@ -35,10 +35,14 @@ void parseSetupActions (const nlohmann::json& arrJson,
         if (aJson.contains("method") && aJson["method"].is_string())
             methodStr = aJson["method"].get<std::string>();
 
-        if (methodStr == "NRPN")              act.method = HardwareMethod::NRPN;
-        else if (methodStr == "SYSEX_RAW")    act.method = HardwareMethod::SYSEX_RAW;
-        else if (methodStr == "MANUAL_PROMPT") act.method = HardwareMethod::MANUAL_PROMPT;
-        else                                  act.method = HardwareMethod::MIDI_CC;
+        if (methodStr == "NRPN")
+            act.method = HardwareMethod::NRPN;
+        else if (methodStr == "SYSEX_RAW")
+            act.method = HardwareMethod::SYSEX_RAW;
+        else if (methodStr == "MANUAL_PROMPT")
+            act.method = HardwareMethod::MANUAL_PROMPT;
+        else
+            act.method = HardwareMethod::MIDI_CC;
 
         if (aJson.contains("channel") && aJson["channel"].is_number())
             act.channel = aJson["channel"].get<int>();
@@ -63,14 +67,14 @@ void parseSetupActions (const nlohmann::json& arrJson,
         if (aJson.contains("settlingDelayMs") && aJson["settlingDelayMs"].is_number())
             act.settlingDelayMs = aJson["settlingDelayMs"].get<int>();
 
-        actions.push_back (act);
+        actions.push_back(act);
     }
 }
 
-void parseRoutingGuide (const nlohmann::json& rgJson,
-                        HardwareRoutingGuide& guide)
+void parseRoutingGuide(const nlohmann::json& rgJson,
+                       HardwareRoutingGuide& guide)
 {
-    if (! rgJson.is_object())
+    if (!rgJson.is_object())
         return;
 
     if (rgJson.contains("stimulusOutput") && rgJson["stimulusOutput"].is_string())
@@ -88,12 +92,12 @@ void parseRoutingGuide (const nlohmann::json& rgJson,
     else if (rgJson.contains("notes") && rgJson["notes"].is_null())
         guide.notes.clear();
 
-    if (rgJson.contains ("steps") && rgJson["steps"].is_array())
+    if (rgJson.contains("steps") && rgJson["steps"].is_array())
     {
         for (const auto& stepItem : rgJson["steps"])
         {
             if (stepItem.is_string())
-                guide.steps.push_back (stepItem.get<std::string>());
+                guide.steps.push_back(stepItem.get<std::string>());
         }
     }
 }
@@ -110,10 +114,9 @@ struct CertifiedParityPair
 const std::vector<CertifiedParityPair>& getCertifiedParityPairs()
 {
     static const std::vector<CertifiedParityPair> pairs = {
-        { "hw-behringer-pro800-canonical", "behringer_pro800" },
-        { "hw-yamaha-dx7-canonical", "yamaha_dx7" },
-        { "hw-boss-ds1-canonical", "boss_ds1_distortion" }
-    };
+        {"hw-behringer-pro800-canonical", "behringer_pro800"},
+        {"hw-yamaha-dx7-canonical", "yamaha_dx7"},
+        {"hw-boss-ds1-canonical", "boss_ds1_distortion"}};
     return pairs;
 }
 
@@ -122,8 +125,7 @@ const std::unordered_set<std::string>& getCertifiedParityLegacyIds()
     static const std::unordered_set<std::string> certified = {
         "behringer_pro800",
         "yamaha_dx7",
-        "boss_ds1_distortion"
-    };
+        "boss_ds1_distortion"};
     return certified;
 }
 
@@ -170,8 +172,7 @@ bool HardwareContractRegistry::loadProfileResilient(const juce::File& jsonFile, 
         if (j.contains("$schema") && j["$schema"].is_string())
         {
             const auto schemaUri = j["$schema"].get<std::string>();
-            if (schemaUri.find("hardware_profile.schema.json") == std::string::npos
-                && (schemaUri.find(".schema.json") != std::string::npos || schemaUri.find("json-schema.org") != std::string::npos))
+            if (schemaUri.find("hardware_profile.schema.json") == std::string::npos && (schemaUri.find(".schema.json") != std::string::npos || schemaUri.find("json-schema.org") != std::string::npos))
             {
                 return false;
             }
@@ -192,7 +193,7 @@ bool HardwareContractRegistry::loadProfileResilient(const juce::File& jsonFile, 
 
         HardwareContract c;
         c.schemaVersion = j.value("schemaVersion", std::string("2.0"));
-        c.id = j["id"].get<std::string>();
+        c.id            = j["id"].get<std::string>();
         if (j.contains("aliases") && j["aliases"].is_array())
         {
             for (const auto& a : j["aliases"])
@@ -203,34 +204,35 @@ bool HardwareContractRegistry::loadProfileResilient(const juce::File& jsonFile, 
         }
         c.displayName = j["displayName"].get<std::string>();
         c.description = j.value("description", std::string(""));
-        c.deviceType = j.value("deviceType", j.value("category", std::string("MANUAL_EURORACK")));
+        c.deviceType  = j.value("deviceType", j.value("category", std::string("MANUAL_EURORACK")));
+        c.category    = j.value("category", std::string(""));
         // El estado editorial viaja con el contrato. Se copia para que un
         // contrato YA retenido sea visible como tal en cualquier consumidor que
         // lo reciba por otra via —el adaptador, un snapshot—, y no solo como una
         // ausencia en esta lista.
-        c.status = j.value(quarantine::campoEstado, std::string());
+        c.status       = j.value(quarantine::campoEstado, std::string());
         c.statusReason = j.value(quarantine::campoMotivo, std::string());
-        c.brand = j.value("brand", std::string(""));
-        c.brandLogo = j.value("brandLogo", std::string(""));
-        c.modelImage = j.value("modelImage", std::string(""));
-        c.theme = j.value("theme", std::string("audiolab-light"));
+        c.brand        = j.value("brand", std::string(""));
+        c.brandLogo    = j.value("brandLogo", std::string(""));
+        c.modelImage   = j.value("modelImage", std::string(""));
+        c.theme        = j.value("theme", std::string("audiolab-light"));
 
         // Parse MIDI Identification
         if (j.contains("midiIdentification") && j["midiIdentification"].is_object())
         {
             const auto& midiObj = j["midiIdentification"];
-            c.manufacturer = midiObj.value("manufacturer", c.brand);
+            c.manufacturer      = midiObj.value("manufacturer", c.brand);
             if (c.manufacturer.empty()) c.manufacturer = c.brand;
-            c.model = midiObj.value("model", std::string(""));
-            c.modelIdHex = midiObj.value("modelIdHex", std::string(""));
+            c.model           = midiObj.value("model", std::string(""));
+            c.modelIdHex      = midiObj.value("modelIdHex", std::string(""));
             c.autoDetectSysEx = midiObj.value("autoDetectSysEx", std::string(""));
 
-            c.midiIdentity.manufacturer = c.manufacturer;
+            c.midiIdentity.manufacturer      = c.manufacturer;
             c.midiIdentity.manufacturerIdHex = midiObj.value("manufacturerIdHex", std::string(""));
-            c.midiIdentity.model = c.model;
-            c.midiIdentity.modelIdHex = c.modelIdHex;
-            c.midiIdentity.familyIdHex = midiObj.value("familyIdHex", std::string(""));
-            c.midiIdentity.sysexHeaderHex = midiObj.value("sysexHeaderHex", std::string(""));
+            c.midiIdentity.model             = c.model;
+            c.midiIdentity.modelIdHex        = c.modelIdHex;
+            c.midiIdentity.familyIdHex       = midiObj.value("familyIdHex", std::string(""));
+            c.midiIdentity.sysexHeaderHex    = midiObj.value("sysexHeaderHex", std::string(""));
 
             if (midiObj.contains("portNameMatches") && midiObj["portNameMatches"].is_array())
             {
@@ -246,12 +248,12 @@ bool HardwareContractRegistry::loadProfileResilient(const juce::File& jsonFile, 
 
         auto parseRecipe = [&](const nlohmann::json& rJson, MeasurementPresetRecipe& recipe) {
             if (!rJson.is_object()) return;
-            recipe.recipeType = rJson.value("recipeType", std::string("DIRECT_AUDIO_IN"));
-            recipe.description = rJson.value("description", std::string(""));
+            recipe.recipeType          = rJson.value("recipeType", std::string("DIRECT_AUDIO_IN"));
+            recipe.description         = rJson.value("description", std::string(""));
             recipe.postSettlingDelayMs = rJson.value("postSettlingDelayMs", 100);
 
             if (rJson.contains("setupActions"))
-                parseSetupActions (rJson["setupActions"], recipe.setupActions);
+                parseSetupActions(rJson["setupActions"], recipe.setupActions);
 
             if (rJson.contains("excitationNotes") && rJson["excitationNotes"].is_array())
             {
@@ -259,11 +261,11 @@ bool HardwareContractRegistry::loadProfileResilient(const juce::File& jsonFile, 
                 {
                     if (!nJson.is_object()) continue;
                     NoteSequenceEvent ev;
-                    ev.noteNumber = nJson.value("noteNumber", nJson.value("note", 60));
-                    ev.velocity = nJson.value("velocity", 100);
+                    ev.noteNumber   = nJson.value("noteNumber", nJson.value("note", 60));
+                    ev.velocity     = nJson.value("velocity", 100);
                     ev.startDelayMs = nJson.value("startDelayMs", 0);
-                    ev.durationMs = nJson.value("durationMs", 1000);
-                    ev.isLegato = nJson.value("isLegato", false);
+                    ev.durationMs   = nJson.value("durationMs", 1000);
+                    ev.isLegato     = nJson.value("isLegato", false);
                     recipe.excitationNotes.push_back(ev);
                 }
             }
@@ -274,18 +276,18 @@ bool HardwareContractRegistry::loadProfileResilient(const juce::File& jsonFile, 
         {
             const auto& lc = j["lifecycle"];
             if (lc.contains("preCalibrationSetup"))
-                parseSetupActions (lc["preCalibrationSetup"], c.lifecycle.preCalibrationSetup);
+                parseSetupActions(lc["preCalibrationSetup"], c.lifecycle.preCalibrationSetup);
             if (lc.contains("preSessionSetup"))
-                parseSetupActions (lc["preSessionSetup"], c.lifecycle.preSessionSetup);
+                parseSetupActions(lc["preSessionSetup"], c.lifecycle.preSessionSetup);
             if (lc.contains("postSessionTeardown"))
-                parseSetupActions (lc["postSessionTeardown"], c.lifecycle.postSessionTeardown);
+                parseSetupActions(lc["postSessionTeardown"], c.lifecycle.postSessionTeardown);
         }
 
         // Parse Contract-Level Routing Guide (Physical Hookup & Cable Verification)
         if (j.contains("routingGuide") && j["routingGuide"].is_object())
-            parseRoutingGuide (j["routingGuide"], c.routingGuide);
+            parseRoutingGuide(j["routingGuide"], c.routingGuide);
         else if (j.contains("wiringGuide") && j["wiringGuide"].is_object())
-            parseRoutingGuide (j["wiringGuide"], c.routingGuide);
+            parseRoutingGuide(j["wiringGuide"], c.routingGuide);
 
         // Parse Functions (Schema v2)
         if (j.contains("functions") && j["functions"].is_array())
@@ -294,19 +296,19 @@ bool HardwareContractRegistry::loadProfileResilient(const juce::File& jsonFile, 
             {
                 if (!fJson.is_object()) continue;
                 HardwareFunction f;
-                f.id = fJson.value("id", std::string("main"));
-                f.name = fJson.value("name", std::string("Main Function"));
-                f.blockType = fJson.value("blockType", std::string("SpectrumFilter"));
-                f.suggestedStimulus = fJson.value("suggestedStimulus", std::string("LOG_SINE_SWEEP"));
-                f.captureMode = fJson.value("captureMode", std::string("FIXED_TIME"));
+                f.id                      = fJson.value("id", std::string("main"));
+                f.name                    = fJson.value("name", std::string("Main Function"));
+                f.blockType               = fJson.value("blockType", std::string("SpectrumFilter"));
+                f.suggestedStimulus       = fJson.value("suggestedStimulus", std::string("LOG_SINE_SWEEP"));
+                f.captureMode             = fJson.value("captureMode", std::string("FIXED_TIME"));
                 f.defaultBurstDurationSec = fJson.value("defaultBurstDurationSec", 1.0f);
-                f.maxTimeoutSec = fJson.value("maxTimeoutSec", 60.0f);
-                f.silenceThresholdDb = fJson.value("silenceThresholdDb", -60.0f);
+                f.maxTimeoutSec           = fJson.value("maxTimeoutSec", 60.0f);
+                f.silenceThresholdDb      = fJson.value("silenceThresholdDb", -60.0f);
 
                 if (fJson.contains("routingGuide") && fJson["routingGuide"].is_object())
-                    parseRoutingGuide (fJson["routingGuide"], f.routingGuide);
+                    parseRoutingGuide(fJson["routingGuide"], f.routingGuide);
                 else if (fJson.contains("wiringGuide") && fJson["wiringGuide"].is_object())
-                    parseRoutingGuide (fJson["wiringGuide"], f.routingGuide);
+                    parseRoutingGuide(fJson["wiringGuide"], f.routingGuide);
 
                 // Inherit contract-level routing guide defaults if function does not override them
                 if (f.routingGuide.steps.empty() && !c.routingGuide.steps.empty())
@@ -327,13 +329,13 @@ bool HardwareContractRegistry::loadProfileResilient(const juce::File& jsonFile, 
                     {
                         if (!cJson.is_object()) continue;
                         HardwareControl ctrl;
-                        ctrl.index = cJson.value("index", static_cast<int>(f.controls.size() + 1));
-                        ctrl.name = cJson.value("name", std::string("Control"));
-                        ctrl.type = cJson.value("type", std::string("Knob"));
+                        ctrl.index         = cJson.value("index", static_cast<int>(f.controls.size() + 1));
+                        ctrl.name          = cJson.value("name", std::string("Control"));
+                        ctrl.type          = cJson.value("type", std::string("Knob"));
                         ctrl.controlMethod = cJson.value("controlMethod", std::string("MANUAL"));
-                        ctrl.ccNumber = cJson.value("cc", cJson.value("midiCC", -1));
-                        ctrl.nrpnNumber = cJson.value("nrpn", -1);
-                        ctrl.sysexAddress = cJson.value("sysexAddress", std::string(""));
+                        ctrl.ccNumber      = cJson.value("cc", cJson.value("ccNumber", cJson.value("midiCC", -1)));
+                        ctrl.nrpnNumber    = cJson.value("nrpn", -1);
+                        ctrl.sysexAddress  = cJson.value("sysexAddress", std::string(""));
                         // El nombre unico del rango es `minVal`/`maxVal`/`defaultVal`
                         // (ABDSharedAssets/contracts/hardware/hardware_profile.schema.json
                         // lo declara, y 68 controles de este catalogo lo usan). El corto
@@ -343,10 +345,10 @@ bool HardwareContractRegistry::loadProfileResilient(const juce::File& jsonFile, 
                         // por tanto invisible. Con el nombre viejo como fallback el
                         // valor equivocado solo puede venir de un contrato que no
                         // declare ninguno de los dos, y ese si es un defecto de datos.
-                        ctrl.minVal = cJson.value("minVal", cJson.value("min", 0.0f));
-                        ctrl.maxVal = cJson.value("maxVal", cJson.value("max", 1.0f));
+                        ctrl.minVal     = cJson.value("minVal", cJson.value("min", 0.0f));
+                        ctrl.maxVal     = cJson.value("maxVal", cJson.value("max", 1.0f));
                         ctrl.defaultVal = cJson.value("defaultVal", cJson.value("default", 0.5f));
-                        ctrl.unit = cJson.value("unit", std::string(""));
+                        ctrl.unit       = cJson.value("unit", std::string(""));
 
                         if (cJson.contains("options") && cJson["options"].is_array())
                         {
@@ -366,21 +368,21 @@ bool HardwareContractRegistry::loadProfileResilient(const juce::File& jsonFile, 
         else if (j.contains("parameters") && j["parameters"].is_array())
         {
             HardwareFunction f;
-            f.id = "main_function";
-            f.name = c.displayName;
-            f.blockType = "SpectrumFilter";
-            f.suggestedStimulus = "LOG_SINE_SWEEP";
+            f.id                          = "main_function";
+            f.name                        = c.displayName;
+            f.blockType                   = "SpectrumFilter";
+            f.suggestedStimulus           = "LOG_SINE_SWEEP";
             f.routingGuide.stimulusOutput = "Audio Out 1 (L) -> Hardware Input";
-            f.routingGuide.responseInput = "Hardware Output -> Audio In 1 (L)";
-            f.routingGuide.notes = "Standard audio loopback routing.";
+            f.routingGuide.responseInput  = "Hardware Output -> Audio In 1 (L)";
+            f.routingGuide.notes          = "Standard audio loopback routing.";
 
             for (const auto& pJson : j["parameters"])
             {
                 if (!pJson.is_object()) continue;
                 HardwareControl ctrl;
-                ctrl.index = pJson.value("index", static_cast<int>(f.controls.size() + 1));
-                ctrl.name = pJson.value("name", std::string("Param"));
-                ctrl.type = pJson.value("type", std::string("Knob"));
+                ctrl.index      = pJson.value("index", static_cast<int>(f.controls.size() + 1));
+                ctrl.name       = pJson.value("name", std::string("Param"));
+                ctrl.type       = pJson.value("type", std::string("Knob"));
                 ctrl.defaultVal = pJson.value("default", 0.5f);
                 f.controls.push_back(ctrl);
             }
@@ -453,7 +455,7 @@ bool HardwareContractRegistry::loadContractsFromDirectory(const juce::File& cont
             // lee este aviso no puede ni abrir el JSON ni decir donde esta, y
             // levantar la retencion se convierte en cazar un fichero por un
             // arbol de repositorios a ojo.
-            quarantine::Retenido retenido {
+            quarantine::Retenido retenido{
                 file,
                 file.getFileNameWithoutExtension(),
                 veredicto.motivo,
@@ -495,9 +497,7 @@ bool HardwareContractRegistry::loadContractsFromDirectory(const juce::File& cont
 
             if (!estado.empty() && estado != quarantine::valorEstado)
             {
-                const juce::String aviso = "Contrato '" + juce::String(contract.id)
-                                           + "' lleva status '" + estado
-                                           + "', que este registro no conoce: se carga igual.";
+                const juce::String aviso = "Contrato '" + juce::String(contract.id) + "' lleva status '" + estado + "', que este registro no conoce: se carga igual.";
 
                 warnings.push_back(aviso);
                 juce::Logger::writeToLog("[HardwareContractRegistry] " + aviso);
@@ -546,9 +546,7 @@ bool HardwareContractRegistry::loadContractsFromDirectory(const juce::File& cont
 
         if (contracts.empty())
         {
-            lastErrorMessage = "No contracts loaded: "
-                               + std::to_string(quarantinedProfiles.size())
-                               + " withheld by quarantine";
+            lastErrorMessage = "No contracts loaded: " + std::to_string(quarantinedProfiles.size()) + " withheld by quarantine";
         }
         else
         {
@@ -609,7 +607,7 @@ CanonicalTargetProfileLoadResult HardwareContractRegistry::loadCanonicalTargetPr
             if (errorMsg.empty()) errorMsg = "Validation failed";
 
             invalidCanonicalProfiles[file.getFileNameWithoutExtension().toStdString()] = errorMsg;
-            result.outcome = CanonicalTargetProfileLoadOutcome::TargetProfileInvalid;
+            result.outcome                                                             = CanonicalTargetProfileLoadOutcome::TargetProfileInvalid;
             result.diagnosticCodes.push_back("ERR_CANONICAL_TARGET_PROFILE_INVALID");
             result.diagnosticMessages.push_back(file.getFileName().toStdString() + ": " + errorMsg);
             return result; // RegistryUnchanged
@@ -652,7 +650,7 @@ CanonicalTargetProfileLoadResult HardwareContractRegistry::loadCanonicalTargetPr
         // Construir vista legacy adaptada
         HardwareContract adapted = profiling::TargetProfileLegacyAdapter::toLegacyHardwareContract(profile);
         stagedContracts.push_back(adapted);
-        std::size_t idx = stagedContracts.size() - 1;
+        std::size_t idx                 = stagedContracts.size() - 1;
         stagedCanonicalIdToIndex[canId] = idx;
 
         // Validar y registrar aliases (acceptedUniqueIds)
@@ -707,12 +705,12 @@ CanonicalTargetProfileLoadResult HardwareContractRegistry::loadCanonicalTargetPr
 
     // 3. Compromiso atómico (Atomic Commit)
     canonicalAdaptedContracts = std::move(stagedContracts);
-    canonicalIdToIndex = std::move(stagedCanonicalIdToIndex);
-    aliasToCanonicalId = std::move(stagedAliasToCanonicalId);
+    canonicalIdToIndex        = std::move(stagedCanonicalIdToIndex);
+    aliasToCanonicalId        = std::move(stagedAliasToCanonicalId);
 
     rebuildEffectiveContracts();
 
-    result.outcome = CanonicalTargetProfileLoadOutcome::Loaded;
+    result.outcome        = CanonicalTargetProfileLoadOutcome::Loaded;
     result.profilesLoaded = canonicalAdaptedContracts.size();
     result.diagnosticCodes.push_back("INFO_CANONICAL_PROFILES_LOADED");
     result.diagnosticMessages.push_back("Successfully loaded " + std::to_string(result.profilesLoaded) + " canonical target profiles.");
@@ -765,9 +763,9 @@ HardwareContractResolution HardwareContractRegistry::resolveContractById(const s
     auto itInv = invalidCanonicalProfiles.find(id);
     if (itInv != invalidCanonicalProfiles.end())
     {
-        res.contract = std::nullopt;
-        res.source = HardwareContractResolutionSource::CanonicalProfileInvalid;
-        res.diagnosticCode = "ERR_CANONICAL_TARGET_PROFILE_INVALID";
+        res.contract          = std::nullopt;
+        res.source            = HardwareContractResolutionSource::CanonicalProfileInvalid;
+        res.diagnosticCode    = "ERR_CANONICAL_TARGET_PROFILE_INVALID";
         res.diagnosticMessage = itInv->second;
         return res;
     }
@@ -792,7 +790,7 @@ HardwareContractResolution HardwareContractRegistry::resolveContractById(const s
 
     if (!canonicalId.empty())
     {
-        std::size_t index = canonicalIdToIndex.at(canonicalId);
+        std::size_t index             = canonicalIdToIndex.at(canonicalId);
         const auto& canonicalContract = canonicalAdaptedContracts[index];
 
         // Verificar si existe colisión en los contratos legacy nativos
@@ -827,18 +825,18 @@ HardwareContractResolution HardwareContractRegistry::resolveContractById(const s
             // Existen ambos: verificar si es uno de los tres con paridad certificada
             if (certifiedParityLegacyIds.find(nativeLegacy->id) != certifiedParityLegacyIds.end())
             {
-                res.contract = canonicalContract;
-                res.source = HardwareContractResolutionSource::CanonicalTargetProfileAdapted;
-                res.diagnosticCode = "INFO_CANONICAL_LEGACY_PARITY_CERTIFIED";
+                res.contract          = canonicalContract;
+                res.source            = HardwareContractResolutionSource::CanonicalTargetProfileAdapted;
+                res.diagnosticCode    = "INFO_CANONICAL_LEGACY_PARITY_CERTIFIED";
                 res.diagnosticMessage = "Resolved canonical profile with certified legacy parity for id: " + id;
                 return res;
             }
             else
             {
                 // Colisión no certificada -> Fail-Closed
-                res.contract = std::nullopt;
-                res.source = HardwareContractResolutionSource::CanonicalLegacyParityViolation;
-                res.diagnosticCode = "ERR_CANONICAL_LEGACY_PARITY_UNPROVEN";
+                res.contract          = std::nullopt;
+                res.source            = HardwareContractResolutionSource::CanonicalLegacyParityViolation;
+                res.diagnosticCode    = "ERR_CANONICAL_LEGACY_PARITY_UNPROVEN";
                 res.diagnosticMessage = "Unproven parity collision between canonical and legacy for id: " + id;
                 return res;
             }
@@ -847,17 +845,17 @@ HardwareContractResolution HardwareContractRegistry::resolveContractById(const s
         // Si legacy existe pero fue inválido
         if (invalidLegacyProfiles.find(id) != invalidLegacyProfiles.end())
         {
-            res.contract = canonicalContract;
-            res.source = HardwareContractResolutionSource::CanonicalTargetProfileAdapted;
-            res.diagnosticCode = "WARN_LEGACY_PROFILE_INVALID_CANONICAL_USED";
+            res.contract          = canonicalContract;
+            res.source            = HardwareContractResolutionSource::CanonicalTargetProfileAdapted;
+            res.diagnosticCode    = "WARN_LEGACY_PROFILE_INVALID_CANONICAL_USED";
             res.diagnosticMessage = "Legacy profile was invalid; resolved certified canonical profile for id: " + id;
             return res;
         }
 
         // Solo existe canónico adaptado
-        res.contract = canonicalContract;
-        res.source = HardwareContractResolutionSource::CanonicalTargetProfileAdapted;
-        res.diagnosticCode = "INFO_CANONICAL_TARGET_PROFILE_ADAPTED";
+        res.contract          = canonicalContract;
+        res.source            = HardwareContractResolutionSource::CanonicalTargetProfileAdapted;
+        res.diagnosticCode    = "INFO_CANONICAL_TARGET_PROFILE_ADAPTED";
         res.diagnosticMessage = "Resolved canonical profile adapted for id: " + id;
         return res;
     }
@@ -867,9 +865,9 @@ HardwareContractResolution HardwareContractRegistry::resolveContractById(const s
     {
         if (leg.id == id)
         {
-            res.contract = leg;
-            res.source = HardwareContractResolutionSource::NativeLegacyContract;
-            res.diagnosticCode = "INFO_NATIVE_LEGACY_CONTRACT";
+            res.contract          = leg;
+            res.source            = HardwareContractResolutionSource::NativeLegacyContract;
+            res.diagnosticCode    = "INFO_NATIVE_LEGACY_CONTRACT";
             res.diagnosticMessage = "Resolved native legacy contract for id: " + id;
             return res;
         }
@@ -878,16 +876,16 @@ HardwareContractResolution HardwareContractRegistry::resolveContractById(const s
     // 3. No existe en ninguno
     if (invalidLegacyProfiles.find(id) != invalidLegacyProfiles.end())
     {
-        res.contract = std::nullopt;
-        res.source = HardwareContractResolutionSource::LegacyProfileInvalid;
-        res.diagnosticCode = "ERR_LEGACY_PROFILE_INVALID";
+        res.contract          = std::nullopt;
+        res.source            = HardwareContractResolutionSource::LegacyProfileInvalid;
+        res.diagnosticCode    = "ERR_LEGACY_PROFILE_INVALID";
         res.diagnosticMessage = "Legacy profile was invalid for id: " + id;
         return res;
     }
 
-    res.contract = std::nullopt;
-    res.source = HardwareContractResolutionSource::NotFound;
-    res.diagnosticCode = "ERR_HARDWARE_CONTRACT_NOT_FOUND";
+    res.contract          = std::nullopt;
+    res.source            = HardwareContractResolutionSource::NotFound;
+    res.diagnosticCode    = "ERR_HARDWARE_CONTRACT_NOT_FOUND";
     res.diagnosticMessage = "Hardware contract not found for id: " + id;
     return res;
 }

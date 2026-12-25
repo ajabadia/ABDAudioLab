@@ -1,0 +1,156 @@
+/* Decks Split & Stimulus Bar */
+.ab-decks-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.ab-deck-card {
+  background: var(--color-panel-surface);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-lg, 10px);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+}
+
+.ab-deck-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ab-deck-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-main);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ab-source-select {
+  font-size: 11.5px;
+  background: var(--color-panel-surface-elevated);
+  color: var(--color-text-main);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-md, 6px);
+  padding: 5px 10px;
+  outline: none;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color var(--transition-fast, 0.15s ease);
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+.ab-source-select:focus {
+  border-color: var(--color-accent);
+}
+
+/* Dropzone */
+.ab-dropzone {
+  border: 1.5px dashed var(--color-panel-border);
+  border-radius: var(--radius-md, 8px);
+  padding: 16px 14px;
+  text-align: center;
+  background: var(--color-panel-surface-elevated);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.ab-dropzone:hover,
+.ab-dropzone.dragover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-dim);
+}
+
+.ab-dropzone-icon {
+  color: var(--color-text-dim);
+}
+
+.ab-dropzone-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+
+.ab-dropzone-sub {
+  font-size: 10px;
+  color: var(--color-text-dim);
+}
+
+/* Deck File Details */
+.ab-deck-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  background: var(--color-panel-surface-elevated);
+  border-radius: var(--radius-md, 6px);
+  padding: 10px 12px;
+  border: 1px solid var(--color-panel-border);
+}
+
+.ab-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--color-text-dim);
+}
+
+.ab-info-val {
+  font-weight: 600;
+  font-family: var(--font-mono, monospace);
+  color: var(--color-text-main);
+}
+
+/* Synchronous Stimulus Generator Bar */
+.ab-stimulus-bar {
+  background: var(--color-panel-surface);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-lg, 10px);
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  box-shadow: var(--shadow-card);
+  flex-wrap: wrap;
+}
+
+.ab-stimulus-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ab-stimulus-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}

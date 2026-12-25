@@ -1,0 +1,137 @@
+/* 3. Retracted Top-Left Header Row & 4. View Mode Switcher */
+.target-type-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: var(--color-panel-surface-elevated);
+  border: 1px solid var(--color-panel-border, rgba(var(--color-text-main-rgb), 0.08));
+  border-radius: var(--radius-md, 8px);
+  box-shadow: 0 2px 10px rgba(var(--color-scrim-rgb), 0.2);
+  box-sizing: border-box;
+  animation: retractToHeader 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  min-width: 0;
+  position: relative;
+}
+
+@keyframes retractToHeader {
+  from { opacity: 0; transform: translateY(-12px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.target-type-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.target-type-header-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.target-type-header-badge {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: var(--color-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.target-type-header-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--color-text-main);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.target-type-header-icon {
+  width: 38px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.target-type-header-icon.brand-logo-icon {
+  width: auto;
+  max-width: 64px;
+  height: 20px;
+}
+
+.target-type-header-icon.model-thumb-icon {
+  width: 36px;
+  height: 26px;
+}
+
+.target-change-btn {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 10px;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+/* 4. View Mode Switcher & Scroll Containers */
+.view-mode-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  background: var(--color-bg-base);
+  border: 1px solid var(--color-panel-border);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.view-mode-btn {
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--color-text-dim);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  transition: all 0.2s ease;
+}
+
+.view-mode-btn:hover {
+  color: var(--color-text-main);
+  background: rgba(var(--color-text-main-rgb), 0.06);
+}
+
+.view-mode-btn.active {
+  background: var(--color-panel-surface-elevated);
+  color: var(--color-accent);
+  box-shadow: 0 1px 4px rgba(var(--color-scrim-rgb), 0.25);
+}
+
+.brands-scroll-container,
+.models-scroll-container {
+  flex: 1;
+  min-height: 0;
+  overflow: visible;
+  padding-right: 2px;
+  padding-bottom: 4px;
+}

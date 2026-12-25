@@ -1,12 +1,13 @@
 #pragma once
 
-#include <string>
-#include <vector>
-#include <optional>
+#include "SynthPresetState.h"
 #include <cmath>
 #include <cstdint>
-#include <juce_core/juce_core.h>
-#include "SynthPresetState.h"
+#include <iomanip>
+#include <optional>
+#include <sstream>
+#include <string>
+#include <vector>
 
 namespace abdaudiolab::synth
 {
@@ -17,10 +18,10 @@ namespace abdaudiolab::synth
  */
 struct CapturedAudioBlock
 {
-    const float* channelData { nullptr };
-    std::size_t numSamples { 0 };
-    std::uint64_t firstSampleIndex { 0 };
-    std::uint64_t monotonicTimestampNs { 0 };
+    const float* channelData{nullptr};
+    std::size_t numSamples{0};
+    std::uint64_t firstSampleIndex{0};
+    std::uint64_t monotonicTimestampNs{0};
 };
 
 /**
@@ -28,23 +29,29 @@ struct CapturedAudioBlock
  */
 enum class MetricStatus
 {
-    Observed,                   /**< Medición directa observable. */
-    EstimatedWithUncertainty,   /**< Estimación cuantitativa con intervalo de incertidumbre formal. */
-    NotObservableInGate,        /**< Parámetro no observable porque la compuerta se apagó antes. */
-    Unreliable,                 /**< Señal con baja confianza (ruido, periodicidad deficiente). */
-    Invalid                     /**< Condición corrupta o inválida. */
+    Observed,                 /**< Medición directa observable. */
+    EstimatedWithUncertainty, /**< Estimación cuantitativa con intervalo de incertidumbre formal. */
+    NotObservableInGate,      /**< Parámetro no observable porque la compuerta se apagó antes. */
+    Unreliable,               /**< Señal con baja confianza (ruido, periodicidad deficiente). */
+    Invalid                   /**< Condición corrupta o inválida. */
 };
 
 [[nodiscard]] inline std::string metricStatusToString(MetricStatus s)
 {
     switch (s)
     {
-        case MetricStatus::Observed:                 return "OBSERVED";
-        case MetricStatus::EstimatedWithUncertainty: return "ESTIMATED";
-        case MetricStatus::NotObservableInGate:      return "NOT_OBSERVABLE_IN_GATE";
-        case MetricStatus::Unreliable:               return "UNRELIABLE";
-        case MetricStatus::Invalid:                  return "INVALID";
-        default:                                     return "UNKNOWN";
+        case MetricStatus::Observed:
+            return "OBSERVED";
+        case MetricStatus::EstimatedWithUncertainty:
+            return "ESTIMATED";
+        case MetricStatus::NotObservableInGate:
+            return "NOT_OBSERVABLE_IN_GATE";
+        case MetricStatus::Unreliable:
+            return "UNRELIABLE";
+        case MetricStatus::Invalid:
+            return "INVALID";
+        default:
+            return "UNKNOWN";
     }
 }
 
@@ -53,12 +60,12 @@ enum class MetricStatus
  */
 struct ConfidenceInterval
 {
-    double lower { 0.0 };
-    double upper { 0.0 };
-    double confidenceLevel { 0.95 };
-    int sampleCount { 3 };
-    int degreesOfFreedom { 2 };
-    std::string method { "Student-t" };
+    double lower{0.0};
+    double upper{0.0};
+    double confidenceLevel{0.95};
+    int sampleCount{3};
+    int degreesOfFreedom{2};
+    std::string method{"Student-t"};
 
     [[nodiscard]] double halfWidth() const noexcept { return std::abs(upper - lower) * 0.5; }
 };
@@ -69,9 +76,9 @@ struct ConfidenceInterval
 template <typename T>
 struct ObservableMetric
 {
-    T value {};
-    MetricStatus status { MetricStatus::NotObservableInGate };
-    double stdDev { 0.0 };
+    T value{};
+    MetricStatus status{MetricStatus::NotObservableInGate};
+    double stdDev{0.0};
     ConfidenceInterval ci;
     std::string unit;
     std::string note;
@@ -97,11 +104,16 @@ enum class BehaviorValidationStatus
 {
     switch (status)
     {
-        case BehaviorValidationStatus::Passed:             return "PASSED";
-        case BehaviorValidationStatus::Inconclusive:       return "INCONCLUSIVE";
-        case BehaviorValidationStatus::Rejected:           return "REJECTED";
-        case BehaviorValidationStatus::InvalidMeasurement: return "INVALID_MEASUREMENT";
-        default:                                           return "UNKNOWN";
+        case BehaviorValidationStatus::Passed:
+            return "PASSED";
+        case BehaviorValidationStatus::Inconclusive:
+            return "INCONCLUSIVE";
+        case BehaviorValidationStatus::Rejected:
+            return "REJECTED";
+        case BehaviorValidationStatus::InvalidMeasurement:
+            return "INVALID_MEASUREMENT";
+        default:
+            return "UNKNOWN";
     }
 }
 
@@ -110,21 +122,21 @@ enum class BehaviorValidationStatus
  */
 struct TimingMetrics
 {
-    double tMidiScheduledMs { 0.0 };
-    double tMidiDispatchedMs { 0.0 };
-    bool isMidiDispatchedTimeKnown { false };
+    double tMidiScheduledMs{0.0};
+    double tMidiDispatchedMs{0.0};
+    bool isMidiDispatchedTimeKnown{false};
 
-    double tAudioOnsetMs { 0.0 };
-    int64_t onsetSampleAbsolute { 0 };
+    double tAudioOnsetMs{0.0};
+    int64_t onsetSampleAbsolute{0};
 
     // Desglose de calibración de transporte
-    double transportOffsetEstimateMs { 0.0 };
-    double transportOffsetUncertaintyMs { 0.0 };
-    double calibrationPresetIntrinsicOnsetMs { 0.0 };
-    double onsetDetectorUncertaintyMs { 0.0 };
+    double transportOffsetEstimateMs{0.0};
+    double transportOffsetUncertaintyMs{0.0};
+    double calibrationPresetIntrinsicOnsetMs{0.0};
+    double onsetDetectorUncertaintyMs{0.0};
 
     ObservableMetric<double> netAttackMs;
-    double timingJitterMs { 0.0 };
+    double timingJitterMs{0.0};
 };
 
 /**
@@ -132,12 +144,12 @@ struct TimingMetrics
  */
 struct PitchEstimate
 {
-    double frequencyHz { 0.0 };
-    double centsError { 0.0 };
-    double voicedConfidence { 0.0 };
-    std::string estimatorId { "NSDF_Parabolic" };
+    double frequencyHz{0.0};
+    double centsError{0.0};
+    double voicedConfidence{0.0};
+    std::string estimatorId{"NSDF_Parabolic"};
     ConfidenceInterval uncertainty;
-    MetricStatus status { MetricStatus::NotObservableInGate };
+    MetricStatus status{MetricStatus::NotObservableInGate};
 };
 
 /**
@@ -145,10 +157,10 @@ struct PitchEstimate
  */
 struct PitchMetrics
 {
-    double nominalFrequencyHz { 261.6256 }; // C4
+    double nominalFrequencyHz{261.6256}; // C4
     PitchEstimate estimate;
-    double analysisWindowStartMs { 0.0 };
-    double analysisWindowDurationMs { 0.0 };
+    double analysisWindowStartMs{0.0};
+    double analysisWindowDurationMs{0.0};
 };
 
 /**
@@ -160,7 +172,7 @@ struct EnvelopeMetrics
     ObservableMetric<double> decayTimeMs;
     ObservableMetric<double> sustainLevelDb;
     ObservableMetric<double> releaseTimeMs;
-    double peakAmplitudeDbfs { -100.0 };
+    double peakAmplitudeDbfs{-100.0};
 };
 
 /**
@@ -168,10 +180,10 @@ struct EnvelopeMetrics
  */
 struct SignalQualityMetrics
 {
-    double snrDb { 0.0 };
-    double noiseFloorDbfs { -96.0 };
-    bool clippingDetected { false };
-    int clippedSamplesCount { 0 };
+    double snrDb{0.0};
+    double noiseFloorDbfs{-96.0};
+    bool clippingDetected{false};
+    int clippedSamplesCount{0};
 };
 
 /**
@@ -179,13 +191,13 @@ struct SignalQualityMetrics
  */
 struct SynthTrialObservation
 {
-    int passIndex { 1 };
+    int passIndex{1};
     std::string audioSha256Hash;
     TimingMetrics timing;
     PitchMetrics pitch;
     EnvelopeMetrics envelope;
     SignalQualityMetrics quality;
-    bool isValid { true };
+    bool isValid{true};
     std::string invalidReason;
 };
 
@@ -194,10 +206,10 @@ struct SynthTrialObservation
  */
 struct ConditionSummary
 {
-    int velocityByte { 64 };
-    double gateDurationSec { 0.25 };
-    int numPasses { 3 };
-    int validPassesCount { 0 };
+    int velocityByte{64};
+    double gateDurationSec{0.25};
+    int numPasses{3};
+    int validPassesCount{0};
 
     std::vector<SynthTrialObservation> trials;
 
@@ -207,10 +219,10 @@ struct ConditionSummary
     ObservableMetric<double> releaseMs;
     ObservableMetric<double> pitchErrorCents;
     ObservableMetric<double> onsetRepeatabilityMs;
-    double averageSnrDb { 0.0 };
-    bool hasClipping { false };
+    double averageSnrDb{0.0};
+    bool hasClipping{false};
 
-    BehaviorValidationStatus conditionStatus { BehaviorValidationStatus::Passed };
+    BehaviorValidationStatus conditionStatus{BehaviorValidationStatus::Passed};
     std::string diagnostics;
 };
 
@@ -219,27 +231,27 @@ struct ConditionSummary
  */
 struct SynthProfileReport
 {
-    std::string schemaVersion { kSynthSchemaVersion };
-    std::string protocolVersion { kSynthProtocolVersion };
-    std::string algorithmVersion { kSynthAlgorithmVersion };
+    std::string schemaVersion{kSynthSchemaVersion};
+    std::string protocolVersion{kSynthProtocolVersion};
+    std::string algorithmVersion{kSynthAlgorithmVersion};
 
-    std::string presetId { "anchor_001" };
+    std::string presetId{"anchor_001"};
     std::string stateHash;
     std::string rawSysExHash;
     std::string normalizedParameterHash;
     std::string experimentHash; // SHA-256 de las condiciones ambientales/experimentales
 
-    std::string stateValidation { "PASSED" };
-    std::string behaviorValidation { "PASSED" };
+    std::string stateValidation{"PASSED"};
+    std::string behaviorValidation{"PASSED"};
 
     // Sincronización y transporte
-    double midiAudioOffsetMs { 0.0 };
-    double midiAudioOffsetStdDevMs { 0.0 };
-    double onsetRepeatabilityMs { 0.0 };
+    double midiAudioOffsetMs{0.0};
+    double midiAudioOffsetStdDevMs{0.0};
+    double onsetRepeatabilityMs{0.0};
 
     // Afinación
-    double pitchMeanCents { 0.0 };
-    double pitchStdDevCents { 0.0 };
+    double pitchMeanCents{0.0};
+    double pitchStdDevCents{0.0};
 
     // Envolvente global representativa
     ObservableMetric<double> attackMs;
@@ -248,54 +260,53 @@ struct SynthProfileReport
     ObservableMetric<double> releaseMs;
 
     // Dominio
-    int velocityMin { 40 };
-    int velocityMax { 110 };
-    double durationMinSec { 0.05 };
-    double durationMaxSec { 2.0 };
-    std::string velocitySensitivityStatus { "OBSERVED" };
-    std::string durationInvarianceStatus { "VERIFIED_ATTACK_INVARIANT" };
+    int velocityMin{40};
+    int velocityMax{110};
+    double durationMinSec{0.05};
+    double durationMaxSec{2.0};
+    std::string velocitySensitivityStatus{"OBSERVED"};
+    std::string durationInvarianceStatus{"VERIFIED_ATTACK_INVARIANT"};
 
     std::vector<ConditionSummary> conditions;
     std::vector<std::string> notesAndWarnings;
 
     [[nodiscard]] std::string formatCanonicalText() const
     {
-        juce::String out;
+        std::ostringstream out;
+        out << std::fixed;
         out << "Preset: " << presetId << "\n";
         out << "State validation: " << stateValidation << "\n";
         out << "Behavior validation: " << behaviorValidation << "\n";
-        out << "MIDI/audio offset: " << juce::String(midiAudioOffsetMs, 2) << " ms \u00b1 "
-            << juce::String(midiAudioOffsetStdDevMs, 2) << " ms\n";
-        out << "Onset repeatability: " << juce::String(onsetRepeatabilityMs, 2) << " ms\n";
-        out << "Pitch: " << (pitchMeanCents >= 0.0 ? "+" : "") << juce::String(pitchMeanCents, 1) << " cents \u00b1 "
-            << juce::String(pitchStdDevCents, 1) << " cents\n";
-        out << "Envelope:\n";
-        out << "  attack: " << juce::String(attackMs.value, 1) << " ms \u00b1 "
-            << juce::String(attackMs.stdDev, 1) << " ms\n";
+        out << std::setprecision(2)
+            << "MIDI/audio offset: " << midiAudioOffsetMs << " ms \u00b1 " << midiAudioOffsetStdDevMs << " ms\n"
+            << "Onset repeatability: " << onsetRepeatabilityMs << " ms\n";
+        out << std::setprecision(1)
+            << "Pitch: " << (pitchMeanCents >= 0.0 ? "+" : "") << pitchMeanCents << " cents \u00b1 "
+            << pitchStdDevCents << " cents\n";
+        out << "Envelope:\n"
+            << "  attack: " << attackMs.value << " ms \u00b1 " << attackMs.stdDev << " ms\n";
 
         if (decayMs.status == MetricStatus::NotObservableInGate)
             out << "  decay: not observable\n";
         else
-            out << "  decay: " << juce::String(decayMs.value, 0) << " ms \u00b1 "
-                << juce::String(decayMs.stdDev, 0) << " ms\n";
+            out << std::setprecision(0) << "  decay: " << decayMs.value << " ms \u00b1 " << decayMs.stdDev << " ms\n";
 
         if (sustainDb.status == MetricStatus::NotObservableInGate)
             out << "  sustain: not observable\n";
         else
-            out << "  sustain: " << juce::String(sustainDb.value, 1) << " dB \u00b1 "
-                << juce::String(sustainDb.stdDev, 1) << " dB\n";
+            out << std::setprecision(1) << "  sustain: " << sustainDb.value << " dB \u00b1 " << sustainDb.stdDev << " dB\n";
 
-        out << "  release: " << juce::String(releaseMs.value, 0) << " ms \u00b1 "
-            << juce::String(releaseMs.stdDev, 0) << " ms\n";
+        out << std::setprecision(0)
+            << "  release: " << releaseMs.value << " ms \u00b1 " << releaseMs.stdDev << " ms\n";
 
-        out << "Domain:\n";
-        out << "  velocity: " << velocityMin << ".." << velocityMax << "\n";
-        out << "  duration: " << juce::String(durationMinSec * 1000.0, 0) << " ms.."
-            << juce::String(durationMaxSec, 0) << " s\n";
-        out << "  note range: documented\n";
-        out << "  effects: disabled\n";
+        out << "Domain:\n"
+            << "  velocity: " << velocityMin << ".." << velocityMax << "\n"
+            << std::setprecision(0)
+            << "  duration: " << (durationMinSec * 1000.0) << " ms.." << durationMaxSec << " s\n"
+            << "  note range: documented\n"
+            << "  effects: disabled\n";
 
-        return out.toStdString();
+        return out.str();
     }
 };
 

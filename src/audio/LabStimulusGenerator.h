@@ -1,12 +1,18 @@
 #pragma once
 
-#include <juce_core/juce_core.h>
+#if !defined(ABDAUDIOLAB_NO_JUCE) && __has_include(<juce_audio_basics/juce_audio_basics.h>)
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_core/juce_core.h>
+#define ABDAUDIOLAB_STIM_HAS_JUCE 1
+#else
+#define ABDAUDIOLAB_STIM_HAS_JUCE 0
+#endif
 #include "../math/PinkNoise.h"
-#include <vector>
-#include <cstdint>
+#include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <mutex>
+#include <vector>
 
 namespace abdaudiolab::audio
 {
@@ -15,22 +21,22 @@ enum class StimulusType
 {
     Silence,
     DiracDelta,
-    SyncPulses3,       // 3-Tone / 3-Pulse Sync Marker & Pre-Roll Calibration (NAM / ALEX pattern)
+    SyncPulses3, // 3-Tone / 3-Pulse Sync Marker & Pre-Roll Calibration (NAM / ALEX pattern)
     WhiteNoise,
     PinkNoise,
     SineWave1kHz,
     SquareWave1kHz,
     LogFarinaSweep,
     AmplitudeRamp,
-    NamCalibration,    // Full multi-stage Neural Calibration sequence (Sync, dynamic sweep, noise bursts, multitone transients)
-    MetronomeTick,     // Rhythmic 800 Hz click for continuous manual calibration sweeps (-24 dBFS)
-    LevelLadderSweep,  // Multi-amplitude logarithmic sweep ladder (-24 dBFS to 0 dBFS)
-    MultitoneIMD       // 31-tone non-harmonic multi-sine battery for intermodulation distortion
+    NamCalibration,   // Full multi-stage Neural Calibration sequence (Sync, dynamic sweep, noise bursts, multitone transients)
+    MetronomeTick,    // Rhythmic 800 Hz click for continuous manual calibration sweeps (-24 dBFS)
+    LevelLadderSweep, // Multi-amplitude logarithmic sweep ladder (-24 dBFS to 0 dBFS)
+    MultitoneIMD      // 31-tone non-harmonic multi-sine battery for intermodulation distortion
 };
 
 /**
  * @brief Real-time safe stimulus signal generator.
- * 
+ *
  * Generates sample-accurate test signals for the hardware profiler.
  */
 class LabStimulusGenerator
@@ -50,7 +56,10 @@ public:
      * @param sampleRate Target audio sampling rate (e.g. 48000 or 96000).
      * @param durationSeconds Total length of the sequence (default 9.0s).
      */
+#if ABDAUDIOLAB_STIM_HAS_JUCE
     static juce::AudioBuffer<float> generateNamCalibrationBuffer(double sampleRate, double durationSeconds = 9.0);
+#endif
+    static std::vector<float> generateNamCalibrationMono(double sampleRate, double durationSeconds = 9.0);
 
     /**
      * @brief Generates the ideal SyncPulses3 reference pattern (300ms, 3x 1kHz bursts with Hann windows).
@@ -68,12 +77,12 @@ public:
      * @param clickFreqHz Pitch of the tick (default 800 Hz).
      * @param gainLinear Linear gain (default 0.063f ≈ -24 dBFS).
      */
-    static void renderMetronomeTick(float* destinationBuffer, 
-                                    int numSamples, 
-                                    double sampleRate, 
+    static void renderMetronomeTick(float* destinationBuffer,
+                                    int numSamples,
+                                    double sampleRate,
                                     double clickDurationSec = 0.015,
-                                    float clickFreqHz = 800.0f,
-                                    float gainLinear = 0.0630957f) noexcept;
+                                    float clickFreqHz       = 800.0f,
+                                    float gainLinear        = 0.0630957f) noexcept;
 
     [[nodiscard]] bool isPlaying() const noexcept { return playing; }
     [[nodiscard]] bool hasFinished() const noexcept { return finished; }
@@ -83,21 +92,21 @@ public:
     void processBlock(float* outputBuffer, int numSamples) noexcept;
 
 private:
-    std::atomic<double> sampleRate { 96000.0 };
-    std::atomic<StimulusType> currentType { StimulusType::Silence };
-    std::atomic<bool> playing { false };
-    std::atomic<bool> finished { false };
+    std::atomic<double> sampleRate{96000.0};
+    std::atomic<StimulusType> currentType{StimulusType::Silence};
+    std::atomic<bool> playing{false};
+    std::atomic<bool> finished{false};
 
-    std::atomic<int64_t> currentSampleIndex { 0 };
-    std::atomic<int64_t> totalSamples { 0 };
+    std::atomic<int64_t> currentSampleIndex{0};
+    std::atomic<int64_t> totalSamples{0};
 
-    std::atomic<float> startFreq { 20.0f };
-    std::atomic<float> endFreq { 20000.0f };
-    std::atomic<double> sweepDurationSec { 2.0 };
+    std::atomic<float> startFreq{20.0f};
+    std::atomic<float> endFreq{20000.0f};
+    std::atomic<double> sweepDurationSec{2.0};
 
     // Lock-free noise state synchronization between control and audio thread (Zero Mutex in RT)
-    std::atomic<bool> pendingNoiseReseed { false };
-    std::atomic<bool> pendingNoiseFilterClear { false };
+    std::atomic<bool> pendingNoiseReseed{false};
+    std::atomic<bool> pendingNoiseFilterClear{false};
     math::PinkNoiseGenerator pinkNoise;
 };
 

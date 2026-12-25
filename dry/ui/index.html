@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ABDAudioLab (Dry)</title>
+  <style>
+    :root {
+      --bg: #111318;
+      --panel: #191d25;
+      --border: #2a303c;
+      --text: #e6e9ef;
+      --muted: #8b94a6;
+      --accent: #4f8cff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    header {
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+    }
+    header h1 { margin: 0; font-size: 16px; font-weight: 600; }
+    header .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(79, 140, 255, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(79, 140, 255, 0.35);
+    }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 8px 16px 0 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-bottom: none;
+      border-radius: 6px 6px 0 0;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: var(--bg);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    main {
+      flex: 1;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 16px;
+      overflow: hidden;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow: auto;
+    }
+    .card h2 { margin: 0 0 4px 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #252b36;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    input, select {
+      width: 100%;
+      background: #111318;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+    label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+    label.inline { flex-direction: row; align-items: center; gap: 6px; }
+    label.inline input { width: auto; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .pane { display: none; flex-direction: column; gap: 10px; }
+    .pane.active { display: flex; }
+    pre {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #c9d1d9;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="row">
+      <h1>ABDAudioLab</h1>
+      <span class="badge">JUCE-free Dry</span>
+    </div>
+    <div class="row">
+      <label class="inline"><input type="checkbox" id="rtCharts" /> Realtime charts</label>
+    </div>
+  </header>
+  <nav class="tabs">
+    <button class="tab active" data-pane="cal">Devices &amp; Calibrate</button>
+    <button class="tab" data-pane="rec">Record</button>
+    <button class="tab" data-pane="dsp">DSP Analysis</button>
+    <button class="tab" data-pane="cmp">Compare A/B</button>
+    <button class="tab" data-pane="vst3">VST3 Host</button>
+  </nav>
+  <main>
+    <section class="card">
+      <div id="pane-cal" class="pane active">
+        <h2>Hardware &amp; Calibration</h2>
+        <button id="btnDevices" class="secondary">List Audio &amp; MIDI Devices</button>
+        <label>Noise Duration (s) <input id="durSec" type="number" value="0.5" step="0.1" min="0.1" /></label>
+        <button id="btnNoise">Calibrate Noise Floor</button>
+        <button id="btnLoopback" class="secondary">Calibrate Loopback</button>
+      </div>
+
+      <div id="pane-rec" class="pane">
+        <h2>Direct Hardware Capture</h2>
+        <label>Output WAV <input id="recOut" type="text" value="capture.wav" /></label>
+        <label>Duration (s) <input id="recDur" type="number" value="1.0" step="0.1" min="0.1" /></label>
+        <label>MIDI Out Index <input id="recMidiOut" type="text" placeholder="optional (e.g. 0)" /></label>
+        <label>MIDI Note (0-127) <input id="recMidiNote" type="number" value="60" min="-1" max="127" /></label>
+        <button id="btnRecord">Record Capture</button>
+      </div>
+
+      <div id="pane-dsp" class="pane">
+        <h2>Standalone DSP Probes</h2>
+        <label>Mode
+          <select id="dspMode">
+            <option value="filter">filter</option>
+            <option value="envelope">envelope</option>
+            <option value="spectral_envelope">spectral_envelope</option>
+            <option value="glide_tracking">glide_tracking</option>
+            <option value="delay">delay</option>
+            <option value="reverb">reverb</option>
+            <option value="gain_snr">gain_snr</option>
+            <option value="imd">imd</option>
+            <option value="waveshaper">waveshaper</option>
+            <option value="self_osc">self_osc</option>
+            <option value="pitch">pitch</option>
+          </select>
+        </label>
+        <label>Input WAV <input id="dspWav" type="text" placeholder="path/to/audio.wav" /></label>
+        <label>Reference WAV (optional) <input id="dspRefWav" type="text" placeholder="path/to/ref.wav" /></label>
+        <div class="row">
+          <label style="flex:1">Hop (ms) <input id="dspHopMs" type="number" step="1" min="1" placeholder="auto (25/10)" /></label>
+          <label style="flex:1">Nominal Hz <input id="dspNominalHz" type="number" step="0.1" min="0" placeholder="optional" /></label>
+        </div>
+        <button id="btnDsp">Run Analysis</button>
+      </div>
+
+      <div id="pane-cmp" class="pane">
+        <h2>Metrological Compare</h2>
+        <label>Reference WAV <input id="cmpRef" type="text" placeholder="ref.wav" /></label>
+        <label>OR Reference VST3 <input id="cmpRefVst3" type="text" placeholder="ref.vst3 (optional)" /></label>
+        <label>Candidate WAV <input id="cmpCand" type="text" placeholder="cand.wav" /></label>
+        <label>OR Candidate VST3 <input id="cmpCandVst3" type="text" placeholder="plugin.vst3 (optional)" /></label>
+        <div class="row">
+          <label style="flex:1">Ref Warmup (s) <input id="cmpRefWarmup" type="number" step="0.5" min="0" placeholder="0" /></label>
+          <label style="flex:1">Cand Warmup (s) <input id="cmpCandWarmup" type="number" step="0.5" min="0" placeholder="0" /></label>
+        </div>
+        <div class="row">
+          <label style="flex:2">SysEx Bank <input id="cmpSysexBank" type="text" placeholder="bank.syx (optional)" /></label>
+          <label style="flex:1">Index <input id="cmpSysexIdx" type="number" min="0" placeholder="0" /></label>
+        </div>
+        <div class="row">
+          <label style="flex:1">SysEx Patch <input id="cmpSysexPatch" type="text" placeholder="7=0x00,8=0x40 (opt)" /></label>
+          <label style="flex:1">Checksum <input id="cmpSysexChk" type="text" placeholder="5:265:265:sum7 (opt)" /></label>
+        </div>
+        <div class="row">
+          <label style="flex:1">MIDI Note <input id="cmpNote" type="number" value="60" min="-1" max="127" /></label>
+          <label style="flex:1">Velocity <input id="cmpVel" type="number" value="100" min="1" max="127" /></label>
+        </div>
+        <label>MIDI Seq (t:n:v:d,...) <input id="cmpMidiSeq" type="text" placeholder="0:60:100:0.8,0.4:72:80:0.8" /></label>
+        <button id="btnCompare">Run Compare</button>
+      </div>
+
+      <div id="pane-vst3" class="pane">
+        <h2>Headless VST3 Host</h2>
+        <label>Plugin (.vst3) <input id="vst3Path" type="text" placeholder="path/to/plugin.vst3" /></label>
+        <div class="row">
+          <label style="flex:1">MIDI Note <input id="vst3Note" type="number" value="60" min="-1" max="127" /></label>
+          <label style="flex:1">Velocity <input id="vst3Vel" type="number" value="100" min="1" max="127" /></label>
+        </div>
+        <div class="row">
+          <label style="flex:1">Note-Off (s) <input id="vst3NoteOff" type="number" value="1.5" step="0.1" min="0" /></label>
+          <label style="flex:1">Warmup (s) <input id="vst3Warmup" type="number" value="0" step="0.5" min="0" /></label>
+        </div>
+        <div class="row">
+          <label style="flex:2">SysEx Bank <input id="vst3SysexBank" type="text" placeholder="bank.syx (optional)" /></label>
+          <label style="flex:1">Index <input id="vst3SysexIdx" type="number" min="0" placeholder="0" /></label>
+        </div>
+        <div class="row">
+          <label style="flex:1">SysEx Patch <input id="vst3SysexPatch" type="text" placeholder="7=0x00,8=0x40 (opt)" /></label>
+          <label style="flex:1">Checksum <input id="vst3SysexChk" type="text" placeholder="5:265:265:sum7 (opt)" /></label>
+        </div>
+        <label>MIDI Seq (t:n:v:d,...) <input id="vst3MidiSeq" type="text" placeholder="0:60:100:0.8,0.4:72:80:0.8" /></label>
+        <div class="row">
+          <label style="flex:1">MIDI CC <input id="vst3Cc" type="text" placeholder="0.2:1=96" /></label>
+          <label style="flex:1">Pitch Bend <input id="vst3Pb" type="text" placeholder="0.6:0.5" /></label>
+          <label style="flex:1">Aftertouch <input id="vst3At" type="text" placeholder="0.3:0.8" /></label>
+        </div>
+        <label>Render Output WAV <input id="vst3Out" type="text" value="vst3_render.wav" /></label>
+        <button id="btnVst3Inspect" class="secondary">Inspect Parameters</button>
+        <button id="btnVst3Audit" class="secondary">Determinism Audit</button>
+        <button id="btnVst3Render">Render Offline WAV</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Output</h2>
+      <pre id="output">Ready. Select a tab on the left to run ABDAudioLab_Cli metrological probes.</pre>
+    </section>
+  </main>
+  <script>
+    const outEl = document.getElementById('output');
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('pane-' + btn.dataset.pane).classList.add('active');
+      };
+    });
+
+    async function runCli(args) {
+      outEl.textContent = 'Running: ABDAudioLab_Cli ' + args + ' ...';
+      try {
+        const res = await window.abdRunCli({ args });
+        try {
+          outEl.textContent = JSON.stringify(JSON.parse(res), null, 2);
+        } catch {
+          outEl.textContent = res;
+        }
+      } catch (e) {
+        outEl.textContent = 'Error: ' + (e && e.message ? e.message : String(e));
+      }
+    }
+
+    const q = s => '"' + String(s).replace(/"/g, '\\"') + '"';
+
+    document.getElementById('btnDevices').onclick = () => runCli('devices list');
+    document.getElementById('btnNoise').onclick = () => runCli('calibrate noise --dur-sec ' + (parseFloat(document.getElementById('durSec').value) || 0.5));
+    document.getElementById('btnLoopback').onclick = () => runCli('calibrate loopback');
+
+    document.getElementById('btnRecord').onclick = () => {
+      let cmd = 'record --out ' + q(document.getElementById('recOut').value) + ' --dur-sec ' + (parseFloat(document.getElementById('recDur').value) || 1.0);
+      const midiOut = document.getElementById('recMidiOut').value.trim();
+      const midiNote = parseInt(document.getElementById('recMidiNote').value, 10);
+      if (midiOut) cmd += ' --midi-out ' + q(midiOut);
+      if (!isNaN(midiNote) && midiNote >= 0) cmd += ' --midi-note ' + midiNote;
+      runCli(cmd);
+    };
+
+    document.getElementById('btnDsp').onclick = () => {
+      let cmd = '--mode ' + document.getElementById('dspMode').value + ' --wav ' + q(document.getElementById('dspWav').value);
+      const ref = document.getElementById('dspRefWav').value.trim();
+      const hop = parseFloat(document.getElementById('dspHopMs').value);
+      const nom = parseFloat(document.getElementById('dspNominalHz').value);
+      if (ref) cmd += ' --ref-wav ' + q(ref);
+      if (Number.isFinite(hop) && hop > 0) cmd += ' --hop-ms ' + hop;
+      if (Number.isFinite(nom) && nom > 0) cmd += ' --nominal-hz ' + nom;
+      runCli(cmd);
+    };
+
+    document.getElementById('btnCompare').onclick = () => {
+      const refVst = document.getElementById('cmpRefVst3').value.trim();
+      let cmd = 'compare ' + (refVst ? ('--ref-vst3 ' + q(refVst)) : ('--ref ' + q(document.getElementById('cmpRef').value)));
+      const vst3 = document.getElementById('cmpCandVst3').value.trim();
+      cmd += vst3 ? (' --cand-vst3 ' + q(vst3)) : (' --cand ' + q(document.getElementById('cmpCand').value));
+      const rw = parseFloat(document.getElementById('cmpRefWarmup').value);
+      const cw = parseFloat(document.getElementById('cmpCandWarmup').value);
+      const sb = document.getElementById('cmpSysexBank').value.trim();
+      const si = parseInt(document.getElementById('cmpSysexIdx').value, 10);
+      const sp = document.getElementById('cmpSysexPatch').value.trim();
+      const sc = document.getElementById('cmpSysexChk').value.trim();
+      const note = parseInt(document.getElementById('cmpNote').value, 10);
+      const vel = parseInt(document.getElementById('cmpVel').value, 10);
+      const seq = document.getElementById('cmpMidiSeq').value.trim();
+      if (Number.isFinite(rw) && rw >= 0) cmd += ' --ref-warmup-sec ' + rw;
+      if (Number.isFinite(cw) && cw >= 0) cmd += ' --cand-warmup-sec ' + cw;
+      if (sb) cmd += ' --sysex-bank ' + q(sb) + ' --sysex-index ' + (Number.isFinite(si) ? si : 0);
+      if (sp) cmd += ' --sysex-patch ' + q(sp);
+      if (sc) cmd += ' --sysex-checksum ' + q(sc);
+      if (!isNaN(note) && note >= 0) cmd += ' --midi-note ' + note;
+      if (!isNaN(vel) && vel >= 1) cmd += ' --velocity ' + vel;
+      if (seq) cmd += ' --midi-seq ' + q(seq);
+      runCli(cmd);
+    };
+
+    function buildVst3ExtraFlags() {
+      let extra = '';
+      const vel = parseInt(document.getElementById('vst3Vel').value, 10);
+      const noff = parseFloat(document.getElementById('vst3NoteOff').value);
+      const wu = parseFloat(document.getElementById('vst3Warmup').value);
+      const sb = document.getElementById('vst3SysexBank').value.trim();
+      const si = parseInt(document.getElementById('vst3SysexIdx').value, 10);
+      const sp = document.getElementById('vst3SysexPatch').value.trim();
+      const sc = document.getElementById('vst3SysexChk').value.trim();
+      const seq = document.getElementById('vst3MidiSeq').value.trim();
+      const cc = document.getElementById('vst3Cc').value.trim();
+      const pb = document.getElementById('vst3Pb').value.trim();
+      const at = document.getElementById('vst3At').value.trim();
+      if (!isNaN(vel) && vel >= 1) extra += ' --velocity ' + vel;
+      if (Number.isFinite(noff) && noff >= 0) extra += ' --note-off-sec ' + noff;
+      if (Number.isFinite(wu) && wu > 0) extra += ' --warmup-sec ' + wu;
+      if (sb) extra += ' --sysex-bank ' + q(sb) + ' --sysex-index ' + (Number.isFinite(si) ? si : 0);
+      if (sp) extra += ' --sysex-patch ' + q(sp);
+      if (sc) extra += ' --sysex-checksum ' + q(sc);
+      if (seq) extra += ' --midi-seq ' + q(seq);
+      if (cc) extra += ' --midi-cc ' + q(cc);
+      if (pb) extra += ' --pitch-bend ' + q(pb);
+      if (at) extra += ' --aftertouch ' + q(at);
+      return extra;
+    }
+
+    document.getElementById('btnVst3Inspect').onclick = () => runCli('vst3 inspect --plugin ' + q(document.getElementById('vst3Path').value));
+    document.getElementById('btnVst3Audit').onclick = () => runCli('vst3 audit --plugin ' + q(document.getElementById('vst3Path').value) + ' --midi-note ' + (parseInt(document.getElementById('vst3Note').value, 10) || 60) + buildVst3ExtraFlags());
+    document.getElementById('btnVst3Render').onclick = () => runCli('vst3 render --plugin ' + q(document.getElementById('vst3Path').value) + ' --out ' + q(document.getElementById('vst3Out').value) + ' --midi-note ' + (parseInt(document.getElementById('vst3Note').value, 10) || 60) + buildVst3ExtraFlags());
+  </script>
+</body>
+</html>

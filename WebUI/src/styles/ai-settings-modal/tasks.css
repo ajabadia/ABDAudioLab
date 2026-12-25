@@ -1,0 +1,58 @@
+/* AI Settings Task Cards & Footer */
+.ai-tasks-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-task-card {
+  background: var(--color-panel-surface);
+  border: 1px solid var(--color-panel-border);
+  border-radius: 6px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-task-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ai-task-card-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-text-main);
+}
+
+.ai-task-card-desc {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.ai-task-options-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.ai-task-radio-label {
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  color: var(--color-text-dim);
+}
+
+.ai-settings-modal-footer {
+  padding: 14px 20px;
+  border-top: 1px solid var(--color-panel-border);
+  background: var(--color-panel-surface);
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}

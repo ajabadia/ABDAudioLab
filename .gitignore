@@ -49,6 +49,8 @@ assets/models/
 artifacts/
 __pycache__/
 *.png
+!assets/icons/*.png
+!WebUI/public/*.png
 
 # MSVC compiler response files and temporaries. MSVC can drop a *.rsp in the
 # source root when a build is interrupted, and those files embed absolute
@@ -57,3 +59,9 @@ __pycache__/
 /*.rsp
 /tmp_*.rsp
 /tmp_*.obj
+
+# Build & local tool caches
+build*/
+*.pyc
+reports/
+scratch/

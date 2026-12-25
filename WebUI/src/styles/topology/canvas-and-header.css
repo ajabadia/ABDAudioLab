@@ -1,0 +1,140 @@
+/* Studio Topology Canvas, Header Bar & Responsive Rules */
+.studio-topology-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 480px;
+  background-color: var(--color-bg-base);
+  background-image: 
+    radial-gradient(circle at 50% 50%, rgba(var(--color-accent-rgb), 0.05) 0%, transparent 70%),
+    radial-gradient(var(--color-panel-border-dim, rgba(var(--color-text-main-rgb), 0.05)) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  user-select: none;
+  container-type: inline-size;
+  container-name: topology;
+}
+
+.header-bar {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 50;
+  pointer-events: none;
+}
+
+.header-title-area {
+  pointer-events: auto;
+}
+
+.header-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-text-main);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header-subtitle {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+.header-legend {
+  display: flex;
+  gap: 12px;
+  background: var(--color-panel-bg);
+  border: 1px solid var(--color-panel-border);
+  border-radius: 20px;
+  padding: 5px 12px;
+  box-shadow: var(--shadow-elevation-2);
+  pointer-events: auto;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.legend-dot.audio-out { background: var(--cable-audio-out); box-shadow: 0 0 5px var(--cable-audio-out); }
+.legend-dot.audio-in  { background: var(--cable-audio-in);  box-shadow: 0 0 5px var(--cable-audio-in); }
+.legend-dot.midi-out  { background: var(--cable-midi-out);  box-shadow: 0 0 5px var(--cable-midi-out); }
+.legend-dot.midi-in   { background: var(--cable-midi-in);   box-shadow: 0 0 5px var(--cable-midi-in); }
+
+@container topology (max-width: 580px) {
+  .header-bar {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .header-title-area {
+    width: 100%;
+  }
+
+  .header-title {
+    font-size: 12.5px;
+    gap: 6px;
+  }
+
+  .header-legend {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 3px 8px;
+    border-radius: 8px;
+    max-width: 100%;
+  }
+
+  .legend-item {
+    font-size: 9px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .legend-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .device-node.target-hero {
+    width: 195px;
+    max-width: calc(100% - 24px);
+    padding: 8px 10px;
+  }
+
+  .device-node.target-hero .node-image-container {
+    width: 130px;
+    height: 75px;
+  }
+
+  .device-node.interface-node {
+    width: 165px;
+    max-width: calc(100% - 24px);
+    padding: 6px 10px;
+  }
+
+  .device-node.interface-node .node-image-container {
+    width: 110px;
+    height: 50px;
+  }
+}

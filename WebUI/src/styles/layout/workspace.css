@@ -1,0 +1,101 @@
+/* Main Workspace Layout & Left Sidebar Header */
+.workspace-container {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  height: calc(100vh - 52px);
+  background: var(--color-bg-base);
+}
+
+/* Left Sidebar - SoundID Guided Workflow Stepper (Collapsible) */
+.workflow-sidebar {
+  width: 250px;
+  background: var(--color-panel-bg);
+  border-right: 1px solid var(--color-panel-border);
+  display: flex;
+  flex-direction: column;
+  padding: 16px 12px;
+  gap: var(--space-3, 6px);
+  flex-shrink: 0;
+  transition: width var(--transition-normal, 0.22s cubic-bezier(0.4, 0, 0.2, 1)),
+              padding var(--transition-normal, 0.22s cubic-bezier(0.4, 0, 0.2, 1));
+  position: relative;
+  overflow: hidden;
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 10px;
+  min-height: 28px;
+}
+
+.sidebar-title {
+  font-size: var(--text-md, 10.5px);
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  color: var(--color-text-dim);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sidebar-collapse-btn {
+  background: var(--color-panel-surface-elevated);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-chassis, 6px);
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--color-text-muted);
+  font-size: var(--text-lg, 12px);
+  transition: all var(--transition-fast, 0.15s ease);
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.sidebar-collapse-btn:hover {
+  background: var(--color-accent-dim);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* Navigation Bar Status Pill (Audio & MIDI Indicators) */
+.nav-status-pill {
+  position: relative;
+  background: var(--color-panel-surface);
+  border: 1px solid var(--color-panel-border);
+  color: var(--color-text-main);
+  cursor: pointer;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4, 8px);
+  height: 28px;
+  box-sizing: border-box;
+  transition: all var(--transition-fast, 0.15s ease);
+  user-select: none;
+}
+
+.nav-status-pill:hover {
+  background: var(--color-panel-surface-elevated);
+  border-color: var(--color-accent);
+}
+
+.nav-status-pill:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.nav-status-pill .status-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-md, 10px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}

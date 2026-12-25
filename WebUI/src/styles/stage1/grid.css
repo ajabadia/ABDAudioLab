@@ -1,0 +1,96 @@
+/* 1. Layout Grids & Containers */
+.stage1-grid {
+  display: grid;
+  grid-template-columns: minmax(360px, 460px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.stage1-left-module {
+  container-type: inline-size;
+  container-name: stage1Left;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.stage1-right-module {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  position: relative;
+}
+
+.stage1-right-module #studioTopologyContainer,
+#studioTopologyContainer {
+  flex: 1;
+  min-height: 480px;
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.stage1-right-module .studio-topology-container,
+.studio-topology-container {
+  flex: 1;
+  min-height: 480px;
+  height: 100%;
+  width: 100%;
+  position: relative;
+}
+
+@media (max-width: 1080px) {
+  .stage1-grid {
+    grid-template-columns: 1fr;
+    height: auto;
+    flex: none;
+    gap: 16px;
+  }
+
+  .stage1-left-module {
+    height: auto;
+    min-height: auto;
+    flex: none;
+    overflow: visible;
+  }
+
+  .brands-scroll-container,
+  .models-scroll-container {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    flex: none !important;
+    padding-right: 0 !important;
+  }
+
+  .stage1-right-module {
+    height: 620px;
+    min-height: 620px;
+    flex: none;
+    overflow: hidden;
+  }
+}
+
+.hardware-typology-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.target-root-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 10px;
+}

@@ -6,9 +6,13 @@
  */
 
 #include "ComplexEnvelopeAnalyzer.h"
+#if defined(ABDAUDIOLAB_NO_JUCE)
+#include "../math/PureFft.h"
+#else
 #include <juce_dsp/juce_dsp.h>
-#include <cmath>
+#endif
 #include <algorithm>
+#include <cmath>
 #include <numeric>
 #include <random>
 
@@ -88,7 +92,7 @@ std::optional<size_t> ComplexEnvelopeAnalyzer::detectEnergyOnset(
         return std::nullopt; // Pure silence
 
     const float minNoiseLinear = static_cast<float>(std::pow(10.0, noiseFloorDbfs / 20.0));
-    const float threshold = std::max(peak * static_cast<float>(ratioOfPeak), minNoiseLinear * 2.0f);
+    const float threshold      = std::max(peak * static_cast<float>(ratioOfPeak), minNoiseLinear * 2.0f);
 
     const size_t winSize = 64;
     if (monoAudio.size() < winSize)
@@ -127,13 +131,13 @@ std::optional<size_t> ComplexEnvelopeAnalyzer::detectEnergyDecay(
         return std::nullopt;
 
     size_t peakSample = noteOnSample;
-    float peakVal = 0.0f;
+    float peakVal     = 0.0f;
     for (size_t i = noteOnSample; i < monoAudio.size(); ++i)
     {
         float a = std::abs(monoAudio[i]);
         if (a > peakVal)
         {
-            peakVal = a;
+            peakVal    = a;
             peakSample = i;
         }
     }
@@ -141,8 +145,8 @@ std::optional<size_t> ComplexEnvelopeAnalyzer::detectEnergyDecay(
     if (peakVal < 1e-4f)
         return std::nullopt;
 
-    const size_t winSize = 128;
-    const float decayThreshold = peakVal * 0.15f; // Drop to 15% of peak (-16.5 dB)
+    const size_t winSize         = 128;
+    const float decayThreshold   = peakVal * 0.15f; // Drop to 15% of peak (-16.5 dB)
     const float noiseFloorLinear = static_cast<float>(std::pow(10.0, noiseFloorDbfs / 20.0));
 
     for (size_t i = peakSample; i + winSize <= monoAudio.size(); i += 64)
@@ -173,14 +177,14 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
 {
     MultiDomainEnvelopeCaptureRecord record;
     record.captureId = !input.captureId.empty() ? input.captureId : "capture_envelope_001";
-    record.dut = input.dut;
+    record.dut       = input.dut;
     if (record.dut.name.empty()) record.dut.name = "GenericDUT";
     if (record.dut.model.empty()) record.dut.model = "AgnosticAudioModel";
 
-    record.excitationFrequencyHz = input.nominalFrequencyHz;
-    record.midiVelocity = input.midiVelocity;
-    record.audioSha256 = input.audioSha256;
-    record.stimulusSha256 = input.stimulusSha256;
+    record.excitationFrequencyHz  = input.nominalFrequencyHz;
+    record.midiVelocity           = input.midiVelocity;
+    record.audioSha256            = input.audioSha256;
+    record.stimulusSha256         = input.stimulusSha256;
     record.nativePatchStateSha256 = input.nativePatchStateSha256;
 
     // Downmix to mono
@@ -188,9 +192,9 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
 
     // Effective sample rate handling (metadata tracking if input != config)
     const double effectiveSampleRate = (input.sampleRate > 0.0) ? input.sampleRate : config.sampleRateHz;
-    const int hopSize = (config.hopSizeSamples > 0) ? config.hopSizeSamples : 256;
-    const int winLen = (config.windowLengthSamples > 0) ? config.windowLengthSamples : 1024;
-    int fftSize = (config.fftSize >= winLen) ? config.fftSize : 2048;
+    const int hopSize                = (config.hopSizeSamples > 0) ? config.hopSizeSamples : 256;
+    const int winLen                 = (config.windowLengthSamples > 0) ? config.windowLengthSamples : 1024;
+    int fftSize                      = (config.fftSize >= winLen) ? config.fftSize : 2048;
 
     // Ensure power of two for FFT
     int fftOrder = 11; // 2048 default
@@ -199,9 +203,9 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
     fftSize = 1 << fftOrder;
 
     const double totalDurationMs = (effectiveSampleRate > 0.0)
-        ? (static_cast<double>(monoAudio.size()) / effectiveSampleRate) * 1000.0
-        : 0.0;
-    record.totalDurationMs = totalDurationMs;
+                                       ? (static_cast<double>(monoAudio.size()) / effectiveSampleRate) * 1000.0
+                                       : 0.0;
+    record.totalDurationMs       = totalDurationMs;
 
     // Determine onset & note-off markers
     std::optional<size_t> effectiveNoteOnSample;
@@ -252,37 +256,37 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
     }
 
     // Build unified TemporalGrid
-    const int frameCount = (hopSize > 0) ? static_cast<int>(monoAudio.size() / static_cast<size_t>(hopSize)) : 0;
-    const double hopMs = (effectiveSampleRate > 0.0) ? (static_cast<double>(hopSize) / effectiveSampleRate) * 1000.0 : 0.0;
+    const int frameCount     = (hopSize > 0) ? static_cast<int>(monoAudio.size() / static_cast<size_t>(hopSize)) : 0;
+    const double hopMs       = (effectiveSampleRate > 0.0) ? (static_cast<double>(hopSize) / effectiveSampleRate) * 1000.0 : 0.0;
     const std::string gridId = "grid_" + std::to_string(static_cast<int>(std::round(effectiveSampleRate))) + "_hop" + std::to_string(hopSize);
 
-    record.temporalGrid.gridId = gridId;
-    record.temporalGrid.originMs = 0.0;
-    record.temporalGrid.hopMs = hopMs;
-    record.temporalGrid.frameCount = frameCount;
+    record.temporalGrid.gridId          = gridId;
+    record.temporalGrid.originMs        = 0.0;
+    record.temporalGrid.hopMs           = hopMs;
+    record.temporalGrid.frameCount      = frameCount;
     record.temporalGrid.alignmentMethod = "stft_hop_synchronous";
 
     // Setup Trajectory structures
     EnvelopeSpectralMetadata spectralMeta;
-    spectralMeta.sampleRateHz = effectiveSampleRate;
-    spectralMeta.hopSizeSamples = hopSize;
-    spectralMeta.fftSize = fftSize;
+    spectralMeta.sampleRateHz        = effectiveSampleRate;
+    spectralMeta.hopSizeSamples      = hopSize;
+    spectralMeta.fftSize             = fftSize;
     spectralMeta.windowLengthSamples = winLen;
-    spectralMeta.windowFunction = config.windowFunction;
-    spectralMeta.noiseFloorDbfs = config.noiseFloorDbfs;
+    spectralMeta.windowFunction      = config.windowFunction;
+    spectralMeta.noiseFloorDbfs      = config.noiseFloorDbfs;
 
     auto initTraj = [&](EnvelopeTrajectory& traj, EnvelopeDomain domain, const std::string& label, const std::string& method) {
-        traj.domain = domain;
-        traj.trajectoryLabel = label;
-        traj.temporalGridId = gridId;
-        traj.alignmentStatus = "aligned";
-        traj.extractionMethod = method;
+        traj.domain                       = domain;
+        traj.trajectoryLabel              = label;
+        traj.temporalGridId               = gridId;
+        traj.alignmentStatus              = "aligned";
+        traj.extractionMethod             = method;
         traj.nativeEnvelopeReconstruction = "not_claimed";
-        traj.phaseDistortionProxy = "not_claimed";
-        traj.normalizationReference = config.normalizationReference;
-        traj.noteOnMethod = effectiveNoteOnMethod;
-        traj.noteOffMethod = effectiveNoteOffMethod;
-        traj.spectralMetadata = spectralMeta;
+        traj.phaseDistortionProxy         = "not_claimed";
+        traj.normalizationReference       = config.normalizationReference;
+        traj.noteOnMethod                 = effectiveNoteOnMethod;
+        traj.noteOffMethod                = effectiveNoteOffMethod;
+        traj.spectralMetadata             = spectralMeta;
         traj.points.reserve(static_cast<size_t>(frameCount));
     };
 
@@ -299,8 +303,12 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
     }
     if (globalPeak < 1e-6f) globalPeak = 1.0f;
 
-    // Prepare FFT and Window buffer
+        // Prepare FFT and Window buffer
+#if defined(ABDAUDIOLAB_NO_JUCE)
+    abdaudiolab::math::PureFFT fft(fftOrder);
+#else
     juce::dsp::FFT fft(fftOrder);
+#endif
     std::vector<float> fftBuf(static_cast<size_t>(fftSize) * 2, 0.0f);
     std::vector<float> window(static_cast<size_t>(winLen), 0.0f);
 
@@ -315,12 +323,12 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
     // Lockstep Frame Processing
     for (int frameIdx = 0; frameIdx < frameCount; ++frameIdx)
     {
-        const double timeMs = frameIdx * hopMs;
+        const double timeMs      = frameIdx * hopMs;
         const size_t startSample = static_cast<size_t>(frameIdx * hopSize);
 
         // 1. DCA (Amplitude / RMS)
-        double sumSq = 0.0;
-        float peakInFrame = 0.0f;
+        double sumSq                  = 0.0;
+        float peakInFrame             = 0.0f;
         const size_t availableSamples = (startSample < monoAudio.size()) ? std::min<size_t>(static_cast<size_t>(winLen), monoAudio.size() - startSample) : 0;
 
         for (size_t n = 0; n < availableSamples; ++n)
@@ -331,32 +339,32 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
             sumSq += static_cast<double>(s) * static_cast<double>(s);
         }
 
-        const double frameRms = (availableSamples > 0) ? std::sqrt(sumSq / static_cast<double>(availableSamples)) : 0.0;
+        const double frameRms     = (availableSamples > 0) ? std::sqrt(sumSq / static_cast<double>(availableSamples)) : 0.0;
         const double frameRmsDbfs = (frameRms > 1e-7) ? (20.0 * std::log10(frameRms)) : config.noiseFloorDbfs;
 
         EnvelopeObservationPoint ptAmp;
-        ptAmp.frameIndex = frameIdx;
-        ptAmp.timeMs = timeMs;
-        ptAmp.unit = "dBFS";
+        ptAmp.frameIndex             = frameIdx;
+        ptAmp.timeMs                 = timeMs;
+        ptAmp.unit                   = "dBFS";
         ptAmp.normalizationReference = config.normalizationReference;
-        ptAmp.resolution = 0.01;
-        ptAmp.uncertaintyStatus = "not_estimated";
+        ptAmp.resolution             = 0.01;
+        ptAmp.uncertaintyStatus      = "not_estimated";
 
         const bool isSilent = (frameRmsDbfs <= config.silenceThresholdDbfs) || (availableSamples == 0);
 
         if (isSilent)
         {
-            ptAmp.status = "silence";
-            ptAmp.value = std::nullopt;
-            ptAmp.rmsDbfs = std::nullopt;
+            ptAmp.status              = "silence";
+            ptAmp.value               = std::nullopt;
+            ptAmp.rmsDbfs             = std::nullopt;
             ptAmp.amplitudeNormalized = std::nullopt;
-            ptAmp.confidence = 0.0;
-            ptAmp.reason = "silence";
+            ptAmp.confidence          = 0.0;
+            ptAmp.reason              = "silence";
         }
         else
         {
-            ptAmp.status = "valid";
-            ptAmp.value = frameRmsDbfs;
+            ptAmp.status  = "valid";
+            ptAmp.value   = frameRmsDbfs;
             ptAmp.rmsDbfs = frameRmsDbfs;
             if (config.normalizationReference == "full_scale")
                 ptAmp.amplitudeNormalized = static_cast<double>(peakInFrame);
@@ -368,31 +376,31 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
 
         // 2 & 3. DCW (Timbre) and DCO (Pitch)
         EnvelopeObservationPoint ptTimbre;
-        ptTimbre.frameIndex = frameIdx;
-        ptTimbre.timeMs = timeMs;
-        ptTimbre.unit = "spectralCentroidHz";
-        ptTimbre.resolution = 0.01;
+        ptTimbre.frameIndex        = frameIdx;
+        ptTimbre.timeMs            = timeMs;
+        ptTimbre.unit              = "spectralCentroidHz";
+        ptTimbre.resolution        = 0.01;
         ptTimbre.uncertaintyStatus = "not_estimated";
 
         EnvelopeObservationPoint ptPitch;
-        ptPitch.frameIndex = frameIdx;
-        ptPitch.timeMs = timeMs;
-        ptPitch.unit = config.pitchUnit;
-        ptPitch.resolution = 0.01;
+        ptPitch.frameIndex        = frameIdx;
+        ptPitch.timeMs            = timeMs;
+        ptPitch.unit              = config.pitchUnit;
+        ptPitch.resolution        = 0.01;
         ptPitch.uncertaintyStatus = "not_estimated";
 
         if (isSilent)
         {
-            ptTimbre.status = "silence";
-            ptTimbre.value = std::nullopt;
+            ptTimbre.status     = "silence";
+            ptTimbre.value      = std::nullopt;
             ptTimbre.confidence = 0.0;
-            ptTimbre.reason = "silence";
+            ptTimbre.reason     = "silence";
 
-            ptPitch.status = "silence";
-            ptPitch.value = std::nullopt;
-            ptPitch.confidence = 0.0;
+            ptPitch.status       = "silence";
+            ptPitch.value        = std::nullopt;
+            ptPitch.confidence   = 0.0;
             ptPitch.voicedStatus = "silence";
-            ptPitch.reason = "silence";
+            ptPitch.reason       = "silence";
         }
         else
         {
@@ -410,14 +418,14 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
             std::vector<double> mags(static_cast<size_t>(maxBin), 0.0);
             double numCentroid = 0.0;
             double denCentroid = 0.0;
-            double maxMag = -1.0;
-            int peakBin = -1;
+            double maxMag      = -1.0;
+            int peakBin        = -1;
 
             for (int b = 1; b < maxBin; ++b)
             {
-                float re = fftBuf[static_cast<size_t>(2 * b)];
-                float im = fftBuf[static_cast<size_t>(2 * b + 1)];
-                double m = std::sqrt(static_cast<double>(re * re + im * im));
+                float re                     = fftBuf[static_cast<size_t>(2 * b)];
+                float im                     = fftBuf[static_cast<size_t>(2 * b + 1)];
+                double m                     = std::sqrt(static_cast<double>(re * re + im * im));
                 mags[static_cast<size_t>(b)] = m;
 
                 const double freqHz = b * binHz;
@@ -426,7 +434,7 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
 
                 if (m > maxMag)
                 {
-                    maxMag = m;
+                    maxMag  = m;
                     peakBin = b;
                 }
             }
@@ -434,21 +442,21 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
             // Timbre / Spectral Centroid extraction
             if (denCentroid > 1e-6)
             {
-                ptTimbre.status = "valid";
-                ptTimbre.value = numCentroid / denCentroid;
+                ptTimbre.status     = "valid";
+                ptTimbre.value      = numCentroid / denCentroid;
                 ptTimbre.confidence = 1.0;
             }
             else
             {
-                ptTimbre.status = "silence";
-                ptTimbre.value = std::nullopt;
+                ptTimbre.status     = "silence";
+                ptTimbre.value      = std::nullopt;
                 ptTimbre.confidence = 0.0;
-                ptTimbre.reason = "insufficient_spectral_energy";
+                ptTimbre.reason     = "insufficient_spectral_energy";
             }
 
             // Pitch extraction & Ambiguity detection
             // Check if spectral distribution is flat/noise or multi-peak ambiguity
-            double avgMag = denCentroid / static_cast<double>(maxBin);
+            double avgMag    = denCentroid / static_cast<double>(maxBin);
             double peakToAvg = (avgMag > 1e-9) ? (maxMag / avgMag) : 0.0;
 
             // Check harmonicity / prominence of peak
@@ -476,31 +484,31 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
 
             if (isAmbiguous)
             {
-                ptPitch.status = "unreliable";
-                ptPitch.value = std::nullopt;
-                ptPitch.reason = "ambiguous_f0";
-                ptPitch.confidence = 0.0;
+                ptPitch.status       = "unreliable";
+                ptPitch.value        = std::nullopt;
+                ptPitch.reason       = "ambiguous_f0";
+                ptPitch.confidence   = 0.0;
                 ptPitch.voicedStatus = "unvoiced";
             }
             else
             {
                 // Sub-bin parabolic interpolation
-                size_t p = static_cast<size_t>(peakBin);
+                size_t p     = static_cast<size_t>(peakBin);
                 double alpha = std::log(std::max(mags[p - 1], 1e-12));
-                double beta  = std::log(std::max(mags[p],     1e-12));
+                double beta  = std::log(std::max(mags[p], 1e-12));
                 double gamma = std::log(std::max(mags[p + 1], 1e-12));
 
                 double denom = alpha - 2.0 * beta + gamma;
                 double delta = (std::abs(denom) > 1e-12) ? 0.5 * (alpha - gamma) / denom : 0.0;
-                delta = std::clamp(delta, -0.5, 0.5);
+                delta        = std::clamp(delta, -0.5, 0.5);
 
-                double refinedBin = static_cast<double>(peakBin) + delta;
+                double refinedBin      = static_cast<double>(peakBin) + delta;
                 double estimatedFreqHz = refinedBin * binHz;
 
-                ptPitch.peakBin = peakBin;
+                ptPitch.peakBin         = peakBin;
                 ptPitch.interpolatedBin = refinedBin;
-                ptPitch.voicedStatus = "voiced";
-                ptPitch.confidence = std::clamp((peakToAvg - 4.0) / 10.0, 0.2, 1.0);
+                ptPitch.voicedStatus    = "voiced";
+                ptPitch.confidence      = std::clamp((peakToAvg - 4.0) / 10.0, 0.2, 1.0);
 
                 if (estimatedFreqHz >= 20.0 && estimatedFreqHz <= 18000.0)
                 {
@@ -508,8 +516,8 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
                     if (config.pitchUnit == "cents")
                     {
                         double baseFreq = (input.nominalFrequencyHz > 0.0) ? input.nominalFrequencyHz : 261.6256;
-                        double cents = 1200.0 * std::log2(estimatedFreqHz / baseFreq);
-                        ptPitch.value = cents;
+                        double cents    = 1200.0 * std::log2(estimatedFreqHz / baseFreq);
+                        ptPitch.value   = cents;
                     }
                     else // Hz
                     {
@@ -518,9 +526,9 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
                 }
                 else
                 {
-                    ptPitch.status = "unreliable";
-                    ptPitch.value = std::nullopt;
-                    ptPitch.reason = "ambiguous_f0";
+                    ptPitch.status       = "unreliable";
+                    ptPitch.value        = std::nullopt;
+                    ptPitch.reason       = "ambiguous_f0";
                     ptPitch.voicedStatus = "unvoiced";
                 }
             }
@@ -533,29 +541,29 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
     // Global Timing Metrics: Attack Time & Release Time
     if (effectiveNoteOnSample.has_value() && effectiveSampleRate > 0.0)
     {
-        size_t onSample = *effectiveNoteOnSample;
+        size_t onSample   = *effectiveNoteOnSample;
         size_t peakSample = onSample;
-        float peakVal = 0.0f;
+        float peakVal     = 0.0f;
         for (size_t i = onSample; i < monoAudio.size(); ++i)
         {
             float a = std::abs(monoAudio[i]);
             if (a > peakVal)
             {
-                peakVal = a;
+                peakVal    = a;
                 peakSample = i;
             }
         }
         if (peakVal > 1e-4f && peakSample >= onSample)
         {
             record.amplitudeTrajectory.attackTimeMs = (static_cast<double>(peakSample - onSample) / effectiveSampleRate) * 1000.0;
-            record.timbreTrajectory.attackTimeMs = record.amplitudeTrajectory.attackTimeMs;
-            record.pitchTrajectory.attackTimeMs = record.amplitudeTrajectory.attackTimeMs;
+            record.timbreTrajectory.attackTimeMs    = record.amplitudeTrajectory.attackTimeMs;
+            record.pitchTrajectory.attackTimeMs     = record.amplitudeTrajectory.attackTimeMs;
         }
     }
 
     if (effectiveNoteOffSample.has_value() && effectiveSampleRate > 0.0)
     {
-        size_t offSample = *effectiveNoteOffSample;
+        size_t offSample     = *effectiveNoteOffSample;
         float minNoiseLinear = static_cast<float>(std::pow(10.0, config.noiseFloorDbfs / 20.0));
         size_t silenceSample = monoAudio.size();
 
@@ -570,8 +578,8 @@ MultiDomainEnvelopeCaptureRecord ComplexEnvelopeAnalyzer::analyze(
         if (silenceSample >= offSample)
         {
             record.amplitudeTrajectory.releaseTimeMs = (static_cast<double>(silenceSample - offSample) / effectiveSampleRate) * 1000.0;
-            record.timbreTrajectory.releaseTimeMs = record.amplitudeTrajectory.releaseTimeMs;
-            record.pitchTrajectory.releaseTimeMs = record.amplitudeTrajectory.releaseTimeMs;
+            record.timbreTrajectory.releaseTimeMs    = record.amplitudeTrajectory.releaseTimeMs;
+            record.pitchTrajectory.releaseTimeMs     = record.amplitudeTrajectory.releaseTimeMs;
         }
     }
 
@@ -586,20 +594,20 @@ SyntheticEnvelopeControlGenerator::GenerationResult
 SyntheticEnvelopeControlGenerator::generateStandard8StageTestSignal(const GenerationParams& params)
 {
     GenerationResult res;
-    res.sampleRate = (params.sampleRate > 0.0) ? params.sampleRate : 48000.0;
+    res.sampleRate  = (params.sampleRate > 0.0) ? params.sampleRate : 48000.0;
     res.numChannels = params.numChannels > 0 ? params.numChannels : 1;
 
-    const double totalDurSec = params.totalDurationMs / 1000.0;
+    const double totalDurSec  = params.totalDurationMs / 1000.0;
     const size_t totalSamples = static_cast<size_t>(totalDurSec * res.sampleRate);
-    res.noteOnSample = static_cast<size_t>((params.noteOnMs / 1000.0) * res.sampleRate);
-    res.noteOffSample = static_cast<size_t>((params.noteOffMs / 1000.0) * res.sampleRate);
+    res.noteOnSample          = static_cast<size_t>((params.noteOnMs / 1000.0) * res.sampleRate);
+    res.noteOffSample         = static_cast<size_t>((params.noteOffMs / 1000.0) * res.sampleRate);
 
     std::vector<float> mono(totalSamples, 0.0f);
 
     // Setup Synthetic Ground Truth with 8 stages
-    res.groundTruth.expectedF0ToleranceHz = 4.0;
+    res.groundTruth.expectedF0ToleranceHz       = 4.0;
     res.groundTruth.expectedCentroidToleranceHz = 60.0;
-    res.groundTruth.expectedRmsToleranceDb = 2.0;
+    res.groundTruth.expectedRmsToleranceDb      = 2.0;
 
     // Generate 8 stages for amplitude:
     // S1: Pre-onset silence (50ms)
@@ -613,12 +621,12 @@ SyntheticEnvelopeControlGenerator::generateStandard8StageTestSignal(const Genera
     for (int i = 1; i <= 8; ++i)
     {
         EnvelopeStageDescriptor st;
-        st.stageIndex = i;
+        st.stageIndex       = i;
         st.parameterization = "rate_level";
-        st.durationMs = 150.0;
-        st.targetLevel = (i == 2) ? 1.0 : ((i >= 3 && i <= 5) ? 0.7 : 0.0);
-        st.isSustainPoint = (i == 5);
-        st.isEndKeyOnPoint = (i == 5);
+        st.durationMs       = 150.0;
+        st.targetLevel      = (i == 2) ? 1.0 : ((i >= 3 && i <= 5) ? 0.7 : 0.0);
+        st.isSustainPoint   = (i == 5);
+        st.isEndKeyOnPoint  = (i == 5);
         res.groundTruth.amplitudeStages.push_back(st);
         res.groundTruth.pitchStages.push_back(st);
         res.groundTruth.timbreStages.push_back(st);
@@ -626,15 +634,15 @@ SyntheticEnvelopeControlGenerator::generateStandard8StageTestSignal(const Genera
 
     // Mathematical Phase Distortion Synthesis:
     // y(t) = sin( phi(t) + I(t) * sin(phi(t)) ) * A(t)
-    double phase = 0.0;
+    double phase       = 0.0;
     const double twoPi = 2.0 * 3.14159265358979323846;
 
     for (size_t n = 0; n < totalSamples; ++n)
     {
-        double tMs = (static_cast<double>(n) / res.sampleRate) * 1000.0;
-        double amp = 0.0;
+        double tMs     = (static_cast<double>(n) / res.sampleRate) * 1000.0;
+        double amp     = 0.0;
         double pdIndex = 0.0;
-        double f0 = params.baseFrequencyHz;
+        double f0      = params.baseFrequencyHz;
 
         if (n >= res.noteOnSample && n < res.noteOffSample)
         {
@@ -642,15 +650,15 @@ SyntheticEnvelopeControlGenerator::generateStandard8StageTestSignal(const Genera
             // Attack in 60 ms
             if (relOnMs < 60.0)
             {
-                amp = relOnMs / 60.0;
+                amp     = relOnMs / 60.0;
                 pdIndex = (relOnMs / 60.0) * 1.2; // Phase distortion index rises to 1.2
             }
             else
             {
                 // Decay to sustain level 0.75
                 double decayProgress = std::min(1.0, (relOnMs - 60.0) / 200.0);
-                amp = 1.0 - 0.25 * decayProgress;
-                pdIndex = 1.2 - 0.6 * decayProgress; // PD drops to 0.6 in sustain
+                amp                  = 1.0 - 0.25 * decayProgress;
+                pdIndex              = 1.2 - 0.6 * decayProgress; // PD drops to 0.6 in sustain
             }
         }
         else if (n >= res.noteOffSample)
@@ -659,12 +667,12 @@ SyntheticEnvelopeControlGenerator::generateStandard8StageTestSignal(const Genera
             if (relOffMs < 200.0)
             {
                 double relProgress = relOffMs / 200.0;
-                amp = 0.75 * (1.0 - relProgress);
-                pdIndex = 0.6 * (1.0 - relProgress);
+                amp                = 0.75 * (1.0 - relProgress);
+                pdIndex            = 0.6 * (1.0 - relProgress);
             }
             else
             {
-                amp = 0.0;
+                amp     = 0.0;
                 pdIndex = 0.0;
             }
         }
@@ -675,7 +683,7 @@ SyntheticEnvelopeControlGenerator::generateStandard8StageTestSignal(const Genera
 
         // Phase distortion formula (CZ cosine PD emulation)
         double sampleVal = std::sin(phase + pdIndex * std::sin(phase)) * amp;
-        mono[n] = static_cast<float>(sampleVal);
+        mono[n]          = static_cast<float>(sampleVal);
     }
 
     if (res.numChannels == 1)
@@ -703,22 +711,22 @@ SyntheticEnvelopeControlGenerator::generatePitchSweepSignal(
     double durationMs)
 {
     GenerationResult res;
-    res.sampleRate = (sampleRate > 0.0) ? sampleRate : 48000.0;
+    res.sampleRate  = (sampleRate > 0.0) ? sampleRate : 48000.0;
     res.numChannels = 1;
 
-    const double durSec = durationMs / 1000.0;
+    const double durSec       = durationMs / 1000.0;
     const size_t totalSamples = static_cast<size_t>(durSec * res.sampleRate);
-    res.noteOnSample = 0;
-    res.noteOffSample = totalSamples;
+    res.noteOnSample          = 0;
+    res.noteOffSample         = totalSamples;
 
     res.audioBuffer.resize(totalSamples, 0.0f);
-    double phase = 0.0;
+    double phase       = 0.0;
     const double twoPi = 2.0 * 3.14159265358979323846;
 
     for (size_t n = 0; n < totalSamples; ++n)
     {
         double frac = static_cast<double>(n) / static_cast<double>(totalSamples);
-        double f = startFreqHz + (endFreqHz - startFreqHz) * frac;
+        double f    = startFreqHz + (endFreqHz - startFreqHz) * frac;
         phase += twoPi * (f / res.sampleRate);
         if (phase >= twoPi) phase -= twoPi;
 
@@ -736,16 +744,16 @@ SyntheticEnvelopeControlGenerator::generatePhaseDistortionSweepSignal(
     double durationMs)
 {
     GenerationResult res;
-    res.sampleRate = (sampleRate > 0.0) ? sampleRate : 48000.0;
+    res.sampleRate  = (sampleRate > 0.0) ? sampleRate : 48000.0;
     res.numChannels = 1;
 
-    const double durSec = durationMs / 1000.0;
+    const double durSec       = durationMs / 1000.0;
     const size_t totalSamples = static_cast<size_t>(durSec * res.sampleRate);
-    res.noteOnSample = 0;
-    res.noteOffSample = totalSamples;
+    res.noteOnSample          = 0;
+    res.noteOffSample         = totalSamples;
 
     res.audioBuffer.resize(totalSamples, 0.0f);
-    double phase = 0.0;
+    double phase       = 0.0;
     const double twoPi = 2.0 * 3.14159265358979323846;
 
     for (size_t n = 0; n < totalSamples; ++n)
@@ -769,13 +777,13 @@ SyntheticEnvelopeControlGenerator::generateNoiseBurstSignal(
     double durationMs)
 {
     GenerationResult res;
-    res.sampleRate = (sampleRate > 0.0) ? sampleRate : 48000.0;
+    res.sampleRate  = (sampleRate > 0.0) ? sampleRate : 48000.0;
     res.numChannels = 1;
 
-    const double durSec = durationMs / 1000.0;
+    const double durSec       = durationMs / 1000.0;
     const size_t totalSamples = static_cast<size_t>(durSec * res.sampleRate);
-    res.noteOnSample = static_cast<size_t>(totalSamples * 0.1);
-    res.noteOffSample = static_cast<size_t>(totalSamples * 0.8);
+    res.noteOnSample          = static_cast<size_t>(totalSamples * 0.1);
+    res.noteOffSample         = static_cast<size_t>(totalSamples * 0.8);
 
     res.audioBuffer.resize(totalSamples, 0.0f);
     std::mt19937 rng(42);
@@ -784,7 +792,7 @@ SyntheticEnvelopeControlGenerator::generateNoiseBurstSignal(
     for (size_t n = res.noteOnSample; n < res.noteOffSample; ++n)
     {
         // Shaped envelope over noise
-        float rawNoise = dist(rng);
+        float rawNoise     = dist(rng);
         res.audioBuffer[n] = rawNoise;
     }
 

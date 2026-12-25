@@ -1,8 +1,8 @@
 #pragma once
 
+#include "../BuildVersion.h"
 #include <AutoUpdater/AutoUpdaterConfig.h>
 #include <juce_core/juce_core.h>
-#include "../BuildVersion.h"
 
 namespace abdaudiolab::config
 {
@@ -13,21 +13,21 @@ namespace abdaudiolab::config
 inline ABDShared::AutoUpdaterConfig getAutoUpdaterConfig()
 {
     ABDShared::AutoUpdaterConfig cfg;
-    cfg.currentVersion = version::kAppVersion;
-    cfg.repoOwner = "ajabadia";
-    cfg.repoName = "ABDAudioLab";
-    cfg.appName = "ABDAudioLab";
-    cfg.userAgent = "ABDAudioLab-AutoUpdater/" + juce::String(version::kAppVersion);
+    cfg.currentVersion     = version::kAppVersion;
+    cfg.repoOwner          = "ajabadia";
+    cfg.repoName           = "ABDAudioLab";
+    cfg.appName            = "ABDAudioLab";
+    cfg.userAgent          = std::string("ABDAudioLab-AutoUpdater/") + version::kAppVersion;
     cfg.checkIntervalHours = 24;
-    cfg.checkOnStartup = true;
-    cfg.allowPrerelease = false;
+    cfg.checkOnStartup     = true;
+    cfg.allowPrerelease    = false;
 
     cfg.assetNames.windows = "ABDAudioLab_Setup_x64.exe";
-    cfg.assetNames.macos = "ABDAudioLab_macos_universal.dmg";
-    cfg.assetNames.linux = "ABDAudioLab_linux_x86_64.AppImage";
+    cfg.assetNames.macos   = "ABDAudioLab_macos_universal.dmg";
+    cfg.assetNames.linux   = "ABDAudioLab_linux_x86_64.AppImage";
 
-    cfg.logCallback = [](const juce::String& msg) {
-        juce::Logger::writeToLog("[AutoUpdater] " + msg);
+    cfg.logCallback = [](const std::string& msg) {
+        juce::Logger::writeToLog(juce::String("[AutoUpdater] ") + msg);
     };
 
     return cfg;

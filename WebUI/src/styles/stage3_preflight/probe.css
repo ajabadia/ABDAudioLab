@@ -1,0 +1,144 @@
+/* Card 3B: Init Patch & Card 3C: Preflight Ping Probe */
+.init-patch-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  justify-content: center;
+}
+
+.init-patch-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--color-panel-surface-elevated);
+  border: 1px solid var(--color-panel-border);
+}
+
+.init-controls-preview {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 6px 0;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Card 3C: Preflight Ping Probe (Full Width) */
+.stage3-card-probe {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.probe-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.probe-metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.probe-metric-cell {
+  background: var(--color-panel-surface-elevated);
+  border: 1px solid var(--color-panel-border);
+  border-radius: 6px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.probe-metric-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+  letter-spacing: 0.5px;
+}
+
+.probe-metric-val {
+  font-size: 17px;
+  font-weight: 800;
+  font-family: var(--font-mono, monospace);
+  color: var(--color-text-main);
+  letter-spacing: -0.3px;
+}
+
+.probe-metric-val.good {
+  color: var(--color-accent);
+}
+
+.probe-metric-val.warning {
+  color: var(--color-warning);
+}
+
+.probe-metric-val.danger {
+  color: var(--color-danger);
+}
+
+.probe-metric-sub {
+  font-size: 10.5px;
+  color: var(--color-text-dim);
+}
+
+/* Diagnostic message box */
+.preflight-diag-box {
+  background: rgba(var(--color-scrim-rgb), 0.35);
+  border: 1px solid var(--color-panel-border);
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-text-dim);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.preflight-diag-box.pass {
+  border-color: rgba(var(--color-accent-rgb), 0.5);
+  background: rgba(var(--color-accent-rgb), 0.08);
+  color: var(--color-text-main);
+}
+
+.preflight-diag-box.fail {
+  border-color: rgba(var(--color-danger-rgb), 0.5);
+  background: rgba(var(--color-danger-rgb), 0.08);
+  color: var(--color-text-main);
+}
+
+.preflight-diag-box.warning {
+  border-color: rgba(var(--color-warning-rgb), 0.5);
+  background: rgba(var(--color-warning-rgb), 0.08);
+  color: var(--color-text-main);
+}
+
+/* Preflight Footer Action Bar */
+.stage3-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0 4px 0;
+  border-top: 1px solid var(--color-panel-border);
+  margin-top: auto;
+}
+
+@media (max-width: 1000px) {
+  .stage3-preflight-grid {
+    grid-template-columns: 1fr;
+  }
+  .probe-metrics-strip {
+    grid-template-columns: 1fr 1fr;
+  }
+}

@@ -1,0 +1,109 @@
+/* Operator Step Modal Semantic Theming & Takes Strip */
+.operator-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(var(--color-scrim-rgb), 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  opacity: 0;
+  transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.operator-modal-card {
+  background: var(--color-panel-surface);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-lg, 12px);
+  box-shadow: 0 24px 60px rgba(var(--color-scrim-rgb), 0.65), 0 0 1px rgba(var(--color-text-main-rgb), 0.2);
+  width: 94vw;
+  max-width: 1080px;
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  transform: scale(0.96) translateY(8px);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-sizing: border-box;
+}
+
+.operator-modal-header {
+  padding: 14px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--color-panel-border);
+  background: var(--color-panel-surface-elevated);
+}
+
+.operator-modal-takes-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  max-height: none;
+  overflow: visible;
+  padding: 8px 16px;
+  background: var(--color-bg-base);
+  border-bottom: 1px solid var(--color-panel-border);
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.op-take-pill {
+  padding: 2px 6.5px;
+  border-radius: var(--radius-sm, 4px);
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--font-mono, monospace);
+  cursor: pointer;
+  border: 1px solid var(--color-panel-border);
+  background: var(--color-panel-surface);
+  color: var(--color-text-dim);
+  white-space: nowrap;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  user-select: none;
+}
+
+.op-take-pill:hover {
+  border-color: var(--color-accent);
+  color: var(--color-text-main);
+}
+
+.op-take-pill.chip-completed {
+  background: rgba(var(--color-success-rgb), 0.14);
+  border-color: rgba(var(--color-success-rgb), 0.45);
+  color: var(--color-accent);
+}
+
+.op-take-pill.chip-running {
+  background: rgba(var(--color-warning-rgb), 0.18);
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+  box-shadow: 0 0 10px rgba(var(--color-warning-rgb), 0.35);
+}
+
+.op-take-pill.chip-queued {
+  background: rgba(var(--color-text-main-rgb), 0.03);
+  border-color: var(--color-panel-border);
+  color: var(--color-text-dim);
+}
+
+.op-take-pill.chip-invalid {
+  background: rgba(var(--color-danger-rgb), 0.16);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.op-take-pill.active {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+  color: var(--color-text-main);
+  font-weight: 800;
+}

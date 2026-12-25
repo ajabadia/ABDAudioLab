@@ -1,0 +1,179 @@
+/* 2. Health Banner, 3. Queue Toolbar, 4. Plotter Header & 5. Queue Rows */
+.stage3-metrics-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  background: var(--color-bg-base);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-md);
+  font-size: 11px;
+  font-weight: 700;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.stage3-metrics-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* 3. Queue Toolbar Header */
+.stage3-queue-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  background: var(--color-panel-surface-elevated);
+  border-bottom: 1px solid var(--color-panel-border);
+  padding: 5px 8px;
+  min-height: 36px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.stage3-queue-tools-left,
+.stage3-queue-tools-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.stage3-queue-btn {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+
+/* 4. Multi-Tab Plotter Header */
+.stage3-plotter-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--color-panel-surface-elevated);
+  border-bottom: 1px solid var(--color-panel-border);
+  padding: 0 8px;
+  min-height: 32px;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.stage3-tabs-scroll-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  flex: 1;
+  min-width: 0;
+  scrollbar-width: none;
+}
+
+.stage3-plotter-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.stage3-tab-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--color-text-dim);
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.stage3-tab-pill:hover {
+  color: var(--color-text-main);
+  background: var(--color-panel-surface);
+}
+
+.stage3-tab-pill.active {
+  background: var(--color-accent-dim);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+/* 5. Queue Item Rows */
+.stage3-queue-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.stage3-queue-item-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.stage3-queue-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.stage3-queue-subtable {
+  background: var(--color-panel-surface);
+  border-top: 1px solid var(--color-panel-border-dim);
+}
+
+.stage3-queue-progress-bar {
+  background: var(--color-panel-surface-elevated);
+  color: var(--color-text-dim);
+  border-bottom: 1px solid var(--color-panel-border-dim);
+  text-align: center;
+  padding: 6px 14px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.stage3-queue-point-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 14px 5px 28px;
+  border-bottom: 1px solid var(--color-panel-border-dim);
+  font-size: 11px;
+  background: transparent;
+  transition: background-color 0.1s ease;
+}
+
+.stage3-queue-point-row:hover {
+  background: var(--color-panel-surface-elevated);
+}
+
+.stage3-param-card {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}

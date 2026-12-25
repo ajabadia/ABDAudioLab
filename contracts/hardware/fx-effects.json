@@ -4,7 +4,7 @@
   "title": "Catalogo de efectos del rack FX compartido",
   "description": "Fuente unica de verdad de QUE efectos existen y como se agrupan. La consumen la WebUI de ABDEep, la de ABDNeural y el registro de temas (components/fxTheme.js), de modo que el catalogo no se vuelva a escribir a mano en tres sitios. La tabla sale de la fabrica de ABDEep (Source/DSP/FX/FXSlot_Factory.cpp), que es la parte autoritativa. Los nombres viven aqui y no en la UI.",
   "notes": [
-    "El id es el que habla el motor: 0 es bypass y los ids 1..60 son efectos. El rango lo fija el motor, no este fichero (que por eso no lo repite).",
+    "El id es el que habla el motor: 0 es bypass y los ids 1..64 son efectos. El rango lo fija el motor, no este fichero (que por eso no lo repite).",
     "`engine` + `variant` juntos describen la clase que se instancia. Varios ids son VARIANTES del mismo motor con otra constante, y por ahi la tabla se parece a la politica inyectada de ABDSharedCode/DspEffects/EffectPolicy.h vista desde el lado de la interfaz. Anadir una variante nueva es una fila mas, no un motor mas.",
     "`family` es la que agrupa para el TEMA (styles/components/fx.css). Deliberadamente son pocas: un tema por familia y no por efecto, porque 57 temas no los diferencia nadie y, si no los diferencia el usuario, son 57 formas de no tener tema.",
     "`params` es el numero de controles que ACEPTA el motor, no el numero que se pinta. El motor acepta mas parametros de los que la UI enseña, y por eso la columna se llama params y no controls.",
@@ -98,6 +98,45 @@
     { "id": 58, "name": "Saturation",         "engine": "Saturation",           "variant": null,      "family": "distortion", "params": 1 },
     { "id": 59, "name": "Schroeder Reverb",   "engine": "SchroederReverb",      "variant": null,      "family": "reverb",     "params": 4 },
 
-    { "id": 60, "name": "Shelf Filter",       "engine": "ShelfFilter",           "variant": null,      "family": "filter",    "params": 3 }
-  ]
+      {
+    "id": 60,
+    "name": "Shelf Filter",
+    "engine": "ShelfFilter",
+    "variant": null,
+    "family": "filter",
+    "params": 3
+  },
+  {
+    "id": 61,
+    "name": "Akai Derived Reverb",
+    "engine": "DerivedReverb",
+    "variant": null,
+    "family": "reverb",
+    "params": 4
+  },
+  {
+    "id": 62,
+    "name": "Akai Derived Chorus",
+    "engine": "DerivedChorus",
+    "variant": null,
+    "family": "chorus",
+    "params": 3
+  },
+  {
+    "id": 63,
+    "name": "Akai Derived Delay",
+    "engine": "DerivedDelay",
+    "variant": null,
+    "family": "delay",
+    "params": 4
+  },
+  {
+    "id": 64,
+    "name": "Akai S2000 Delay (derived)",
+    "engine": "DerivedS2000Delay",
+    "variant": null,
+    "family": "delay",
+    "params": 7
+  }
+]
 }

@@ -1,0 +1,122 @@
+/* Metrology Status Console & Responsive Rules */
+.stage2-status-console {
+  width: 100%;
+  background: var(--color-panel-surface-elevated);
+  border: 1px solid var(--color-panel-border);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-md, 8px);
+  padding: 10px 14px;
+  box-shadow: 0 2px 8px rgba(var(--color-scrim-rgb), 0.08);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.stage2-console-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stage2-console-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 6px var(--color-accent);
+  flex-shrink: 0;
+}
+
+.stage2-console-title {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--color-accent);
+  text-transform: uppercase;
+  line-height: 1.35;
+}
+
+.stage2-console-desc {
+  font-size: 11px;
+  color: var(--color-text-dim);
+  line-height: 1.45;
+}
+
+.stage2-merged-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.stage2-merged-actions .btn {
+  white-space: nowrap;
+  padding: 8px 14px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.stage2-action-profile-btn {
+  color: var(--color-accent);
+  border-color: var(--color-panel-border-strong);
+}
+
+.stage2-action-profile-btn:hover:not(:disabled) {
+  background: var(--color-accent-dim);
+  border-color: var(--color-accent);
+}
+
+/* Responsive Rules */
+@container stage2Metrics (max-width: 960px) {
+  .stage2-metrics-art-wrap {
+    width: 100%;
+    left: 0;
+    max-width: none;
+    opacity: 0.12;
+  }
+  .stage2-metrics-content {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+@container stage2Metrics (max-width: 520px) {
+  .stage2-metrics-4col {
+    grid-template-columns: 1fr !important;
+  }
+  .stage2-merged-actions {
+    flex-direction: column !important;
+    width: 100% !important;
+  }
+  .stage2-merged-actions .btn {
+    width: 100% !important;
+    text-align: center !important;
+  }
+}
+
+@media (max-width: 960px) {
+  .stage2-steps-grid {
+    grid-template-columns: 1fr;
+  }
+  .stage2-metrics-4col {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .stage2-card-art-wrap {
+    width: 100%;
+    left: 0;
+    opacity: 0.15;
+  }
+  .stage2-card-content {
+    margin-left: 0;
+    padding: 16px;
+    width: 100%;
+  }
+}

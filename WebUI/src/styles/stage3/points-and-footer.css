@@ -1,0 +1,174 @@
+/* Points Matrix Grid, Signal Path Status & Unified Footer */
+.stage3-points-matrix-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--color-bg-base);
+  border-top: 1px solid var(--color-panel-border);
+}
+
+.stage3-points-matrix-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.stage3-points-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.stage3-point-pill {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 4px 2px;
+  background: var(--color-panel-surface);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-sm, 6px);
+  cursor: pointer;
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+}
+
+.stage3-point-pill:hover {
+  border-color: var(--color-accent);
+  background: var(--color-panel-surface-elevated);
+  transform: translateY(-1px);
+}
+
+.stage3-point-pill.is-active-point {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent), 0 0 10px rgba(var(--color-success-rgb), 0.3);
+  background: rgba(var(--color-success-rgb), 0.1);
+}
+
+.stage3-point-pill.is-completed {
+  border-color: rgba(var(--color-success-rgb), 0.4);
+  background: rgba(var(--color-success-rgb), 0.06);
+}
+
+.stage3-point-pill.is-running {
+  border-color: var(--color-warning);
+  background: rgba(var(--color-warning-rgb), 0.15);
+  box-shadow: 0 0 0 1px var(--color-warning), 0 0 10px rgba(var(--color-warning-rgb), 0.3);
+  animation: pulse-border 1.5s infinite;
+}
+
+.stage3-point-pill.is-selected {
+  outline: 2px solid var(--color-info);
+  outline-offset: 1px;
+}
+
+.stage3-point-pill .pt-num {
+  font-size: 11px;
+  font-weight: 800;
+  font-family: var(--font-mono, monospace);
+  color: var(--color-text-main);
+  line-height: 1;
+}
+
+.stage3-point-pill .pt-badge {
+  font-size: 8.5px;
+  font-weight: 700;
+  margin-top: 2px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.stage3-point-pill.is-completed .pt-badge {
+  color: var(--color-accent);
+}
+
+.stage3-point-pill.is-running .pt-badge {
+  color: var(--color-warning);
+}
+
+.stage3-point-pill.is-queued .pt-badge {
+  color: var(--color-text-dim);
+}
+
+.signal-path-verified-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  background: rgba(var(--color-success-rgb), 0.1);
+  border: 1px solid rgba(var(--color-success-rgb), 0.35);
+  border-radius: var(--radius-sm, 6px);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-accent);
+}
+
+/* Stage 3 Unified Footer Metrics Banner */
+.stage3-footer-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  margin-top: 8px;
+  background: var(--color-bg-base);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-md);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-dim);
+  box-sizing: border-box;
+  width: 100%;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
+}
+
+.stage3-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stage3-footer-left .status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-danger);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.stage3-footer-left .status-dot.dot-clean {
+  background: var(--color-accent);
+}
+
+.stage3-footer-left strong {
+  color: var(--color-text-main);
+  font-family: var(--font-mono, monospace);
+}
+
+.stage3-footer-left .noise-sep {
+  color: var(--color-panel-border);
+}
+
+.stage3-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stage3-footer-right .mono-num {
+  color: var(--color-accent);
+  font-family: var(--font-mono, monospace);
+  font-weight: 700;
+}

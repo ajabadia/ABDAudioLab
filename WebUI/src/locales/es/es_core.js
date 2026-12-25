@@ -1,0 +1,161 @@
+export const AUDIOLAB_ES_CORE = {
+  appTitle: "ABDAudioLab",
+  appSubtitle: "Laboratorio de Metrología Acústica y Perfilador DSP",
+  steps: {
+    step1: "1. Dispositivo y Conexiones",
+    step1Sub: "Selecciona el equipo a medir y su conexionado",
+    step2: "2. Calibración de Interfaz",
+    step2Sub: "Compensa el retardo y la respuesta de tu tarjeta",
+    step3: "3. Conexión y Verificación",
+    step3Sub: "Comprueba que la señal entra y sale correctamente",
+    step4: "4. Adquisición de Medidas",
+    step4Sub: "Dispara los barridos acústicos y captura las tomas",
+    step5: "5. Resultados y Exportación",
+    step5Sub: "Analiza la fidelidad del modelo y genera los archivos"
+  },
+  stepper: {
+    workflow: "FLUJO DE TRABAJO",
+    progress: "Progreso: {stage} / 5 pasos",
+    collapse: "Colapsar Flujo",
+    expand: "Expandir Flujo",
+    lockedBadge: "Dispositivo Bloqueado",
+    changeTarget: "Cambiar Dispositivo..."
+  },
+  navBar: {
+    menus: {
+      file: "Archivo",
+      tools: "Herramientas",
+      help: "Ayuda"
+    },
+    file: {
+      newSession: "Nueva Sesión de Medición",
+      loadSession: "Cargar Sesión / JSON...",
+      recalculateOffline: "Recalcular Modelo (Offline / Sin Re-toma)",
+      saveSession: "Guardar Instantánea de Sesión",
+      saveSessionAs: "Guardar Sesión Como...",
+      setWorkingDir: "Establecer Directorio de Trabajo...",
+      scanVst: "Escanear Carpetas VST...",
+      openFolder: "Abrir Carpeta...",
+      folders: {
+        working: "Trabajo",
+        presets: "Presets",
+        exports: "Exportaciones",
+        reports: "Informes",
+        sessions: "Sesiones",
+        loopback: "Loopback / Perfiles"
+      },
+      exportPackage: "Exportar Paquete de Producción (1-Clic)",
+      exit: "Salir de la Aplicación"
+    },
+    tools: {
+      audioSettings: "Ajustes de Audio y MIDI...",
+      aiSettings: "Ajustes y Motor IA...",
+      loopbackWizard: "Asistente de Calibración Loopback",
+      toggleKeyboard: "Mostrar/Ocultar Teclado MIDI Virtual",
+      toggleScope: "Mostrar/Ocultar Osciloscopio Flotante (ABDScope)...",
+      openFairViewer: "Abrir Visor FAIR / LNL...",
+      openAbComparator: "Comparador Universal A/B y Prueba de Cancelación...",
+      language: "Idioma / Language",
+      languages: {
+        es: "Español (ES)",
+        en: "English (EN)"
+      },
+      openHtmlReport: "Abrir Informe HTML de Calidad Metrológica"
+    },
+    help: {
+      wiki: "Documentación Metrológica / Wiki",
+      updates: "Buscar Actualizaciones...",
+      about: "Acerca de ABDAudioLab..."
+    },
+    summary: {
+      audioInterfaceTitle: "TARJETA DE AUDIO",
+      sessionSummaryTitle: "RESUMEN DE SESIÓN",
+      noneSelected: "Ninguno Seleccionado",
+      loopbackCalibrated: "• Loopback: Calibrado",
+      loopbackUncalibrated: "• Loopback: Sin calibrar",
+      progressSteps: "Progreso: {stage} / 5 pasos",
+      progressPoints: "Progreso: {points} / {total} pts",
+      configureAudioMidi: "Configurar Audio & MIDI..."
+    }
+  },
+  readiness: {
+    title: "ESTADO DE PREPARACIÓN PREVIA",
+    targetLocked: "Dispositivo Seleccionado y Bloqueado",
+    audioReady: "Tarjeta de Audio Activa",
+    midiReady: "Ruta MIDI Enlazada",
+    calibrated: "Interfaz Calibrada (Loopback)",
+    readyToProfile: "Todo listo. Puedes proceder con los barridos de medida.",
+    notReady: "Asegúrate de completar los pasos previos antes de medir."
+  },
+  toasts: {
+    step2Locked: "Paso 2 bloqueado: Confirma y bloquea el dispositivo en el Paso 1 antes de continuar.",
+    step3Locked: "Paso 3 bloqueado: Completa la calibración de interfaz (Paso 2) antes de continuar.",
+    step4Locked: "Paso 4 bloqueado: Verifica la ruta de señal en el Paso 3 antes de iniciar la adquisición.",
+    step5Locked: "Paso 5 bloqueado: Realiza las medidas del Paso 4 para generar el informe.",
+    genericStepLocked: "Paso {step} bloqueado: Completa los pasos previos requeridos.",
+    pluginLoaded: "Plugin VST3 cargado: {name}",
+    pluginUnloaded: "Plugin VST3 descargado",
+    pluginCoverSuccess: "Carátula del plugin capturada con éxito",
+    sessionSaved: "Sesión guardada con éxito: {file}",
+    sessionLoaded: "Sesión / Evaluación cargada: {file}",
+    newSessionInit: "Nueva sesión de medición inicializada",
+    packageExported: "Paquete C++20 exportado con éxito",
+    scopeOpened: "Osciloscopio ABDScope abierto",
+    scopeClosed: "Osciloscopio ABDScope cerrado",
+    workingDirChanged: "Directorio de trabajo: {path}",
+    scanCompleted: "Escaneo finalizado: {count} plugins disponibles",
+    hardwareDetected: "Dispositivo de hardware detectado: {name}",
+    contractDownloaded: "Contrato descargado: {file}",
+    profileImported: "Perfil importado: {name}"
+  },
+  dialogs: {
+    exitTitle: "Salir de ABDAudioLab",
+    exitMessage: "¿Estás seguro de que deseas salir? Asegúrate de haber guardado la sesión actual.",
+    exitConfirm: "Salir de la Aplicación",
+    exitCancel: "Cancelar",
+    openFolderTitle: "Abrir Carpeta de Datos",
+    openFolderNativeNotice: "Carpeta: {folder}\nEsta función requiere la aplicación de escritorio nativa para abrir el explorador del sistema.",
+    setWorkingDirTitle: "Establecer Directorio de Trabajo",
+    setWorkingDirNotice: "Ejecuta dentro de la app de escritorio nativa para elegir la carpeta de trabajo del sistema.",
+    openWorkingDirTitle: "Abrir Directorio de Trabajo",
+    openWorkingDirNotice: "Ejecuta dentro de la app nativa para abrir la carpeta de trabajo en el explorador.",
+    scanVstTitle: "Escanear Plugins VST3",
+    scanVstNotice: "Ejecuta dentro de la app nativa para escanear y descubrir plugins VST3 instalados.",
+    fairViewerTitle: "Visor de Medidas FAIR / LNL",
+    fairViewerNotice: "El visor de contenedores FAIR requiere la sesión nativa de ABDAudioLab.",
+    audioConfigTitle: "Configuración de Audio y MIDI",
+    audioConfigNotice: "Abre el diálogo nativo de selección de interfaz de audio y tamaño de búfer.",
+    autoDetectTitle: "Detección Automática de Hardware",
+    autoDetectNotice: "Consulta las interfaces MIDI físicas conectadas mediante SysEx Identity Inquiry.",
+    bypassProbeTitle: "¿Omitir Sonda Acústica de Preflight?",
+    bypassProbeMessage: "Omitir la sonda acústica descarta la comprobación de continuidad, margen de ganancia y zumbidos de masa. Si el conexionado es incorrecto, la fidelidad de las medidas se verá comprometida.",
+    bypassProbeConfirm: "Omitir Preflight",
+    understoodBtn: "Entendido",
+    confirmBtn: "Confirmar",
+    cancelBtn: "Cancelar"
+  },
+  common: {
+    targetDevice: "Dispositivo Objetivo",
+    audioInterface: "Tarjeta de Audio",
+    sessionSummary: "RESUMEN DE SESIÓN",
+    noneSelected: "Ninguno Seleccionado",
+    close: "CERRAR",
+    confirm: "CONFIRMAR Y BLOQUEAR",
+    cancel: "CANCELAR",
+    start: "INICIAR",
+    stop: "DETENER",
+    pause: "PAUSAR",
+    resume: "REANUDAR",
+    inspect: "INSPECCIONAR",
+    export: "EXPORTAR",
+    save: "GUARDAR",
+    status: "Estado",
+    latency: "Latencia",
+    noiseFloor: "Suelo de Ruido",
+    snr: "Relación Señal/Ruido (SNR)",
+    dynamicRange: "Rango Dinámico",
+    enob: "Bits Efectivos (ENOB)",
+    esr: "Error Residual (ESR)",
+    correlation: "Correlación Espectral"
+  }
+};

@@ -1,0 +1,88 @@
+/* Full Square Artwork Card with bottom gradient overlay */
+.stage3-wizard-art-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 18px 16px 16px 16px;
+  background: var(--color-panel-surface-elevated);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-lg, 12px);
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  max-width: 290px;
+  height: 290px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  text-align: center;
+  align-self: start;
+}
+
+.wizard-art-img-full {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  z-index: 1;
+  pointer-events: none;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.stage3-wizard-art-card:hover .wizard-art-img-full {
+  transform: scale(1.04);
+}
+
+.wizard-art-gradient-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgba(var(--color-text-main-rgb), 0.95) 0%,
+    rgba(var(--color-text-main-rgb), 0.70) 25%,
+    rgba(var(--color-text-main-rgb), 0.25) 45%,
+    transparent 65%
+  );
+}
+
+[data-theme="audiolab"] .wizard-art-gradient-overlay {
+  background: linear-gradient(
+    to top,
+    rgba(var(--color-panel-surface-rgb), 0.95) 0%,
+    rgba(var(--color-panel-surface-rgb), 0.70) 25%,
+    rgba(var(--color-panel-surface-rgb), 0.25) 45%,
+    transparent 65%
+  );
+}
+
+.wizard-art-content-bottom {
+  position: relative;
+  z-index: 3;
+  text-align: center;
+  width: 100%;
+  padding: 0 4px;
+}
+
+.wizard-art-title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  color: var(--color-text-main);
+  margin-bottom: 4px;
+  text-align: center;
+}
+
+.wizard-art-sub {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--color-text-dim);
+  max-width: 260px;
+  margin: 0 auto;
+  line-height: 1.35;
+  text-align: center;
+}

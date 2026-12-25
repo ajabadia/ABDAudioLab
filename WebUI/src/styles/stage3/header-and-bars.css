@@ -1,0 +1,174 @@
+/* Stage 3: Plotter Canvas, Header, Recipe Bar & Governance Bar */
+.stage3-plotter-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 100px;
+  background: var(--color-bg-base);
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  width: 100%;
+  overflow: hidden;
+  transition: background-color 0.15s ease;
+}
+
+[data-theme="audiolab-light"] .stage3-plotter-canvas {
+  background: var(--color-panel-bg);
+}
+
+.plotter-grid-line {
+  stroke: var(--color-panel-border);
+  transition: stroke 0.15s ease;
+}
+
+.plotter-axis-text {
+  fill: var(--color-text-dim);
+  transition: fill 0.15s ease;
+}
+
+/* Stage 3 Main Header & Submode Switcher */
+.stage3-main-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.stage3-submode-switcher {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--color-bg-base);
+  padding: 4px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-panel-border);
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.stage3-submode-btn {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 6px 14px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+/* Stage 3 Classic Root Container */
+.stage3-classic-root {
+  container-type: inline-size;
+  container-name: stage3Classic;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* 0. Target Objective & Recipe Bar (4th Selector) */
+.stage3-recipe-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: var(--color-panel-surface-elevated);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-md);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.stage3-recipe-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.stage3-recipe-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.stage3-recipe-chip {
+  font-size: 11px;
+  color: var(--color-text-dim);
+  font-weight: 600;
+  background: var(--color-bg-base);
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--color-panel-border);
+  white-space: nowrap;
+}
+
+.stage3-recipe-chip strong {
+  color: var(--color-accent);
+}
+
+.stage3-recipe-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--color-text-main);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.stage3-recipe-select {
+  padding: 5px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-text-main);
+  background: var(--color-bg-base);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-sm, 4px);
+  min-width: 240px;
+  max-width: 380px;
+  cursor: pointer;
+}
+
+.stage3-recipe-select optgroup {
+  font-weight: 700;
+  color: var(--color-accent);
+  background: var(--color-panel-surface-elevated);
+}
+
+.stage3-recipe-select option {
+  font-weight: 500;
+  color: var(--color-text-main);
+  background: var(--color-bg-base);
+}
+
+/* 1. Governance Bar */
+.stage3-governance-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 2px 0;
+}
+
+.stage3-gov-group-left,
+.stage3-gov-group-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}

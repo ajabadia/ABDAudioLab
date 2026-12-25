@@ -174,7 +174,7 @@ jobs:
           exit 1
         }
         Write-Host "Validando: $($vst3.FullName)"
-        & $pv.FullName --strictness-level 5 --seed 42 --validate $vst3.FullName *> pluginval.log
+        & $pv.FullName --strictness-level 10 --seed 42 --validate $vst3.FullName *> pluginval.log
         if ($LASTEXITCODE -ne 0) {
           Write-Host "::error::pluginval — validacion fallida (strictness 5, seed 42). Ver pluginval.log"
           Get-Content pluginval.log

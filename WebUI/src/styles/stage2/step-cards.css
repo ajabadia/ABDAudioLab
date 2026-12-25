@@ -1,0 +1,145 @@
+/* Stage 2: Top Cards Grid (2A and 2B Side by Side) */
+.stage2-steps-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+  width: 100%;
+}
+
+.stage2-step-card {
+  position: relative;
+  overflow: hidden;
+  min-height: 250px;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  padding: 0 !important;
+}
+
+.stage2-card-art-wrap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 250px;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.stage2-card-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center left;
+  display: block;
+  opacity: 1 !important;
+  filter: contrast(1.05);
+  mask-image: linear-gradient(to right, black 0%, black 48%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, black 0%, black 48%, transparent 100%);
+  transition: transform 0.35s ease;
+}
+
+.stage2-step-card:hover .stage2-card-art-img {
+  transform: scale(1.03);
+}
+
+[data-theme="audiolab-light"] .stage2-card-art-img {
+  opacity: 1 !important;
+  mix-blend-mode: normal !important;
+}
+
+.stage2-card-art-fade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(to right, transparent 35%, var(--color-panel-surface) 92%);
+  pointer-events: none;
+  display: block !important;
+}
+
+[data-theme="audiolab-light"] .stage2-card-art-fade {
+  display: block !important;
+  background: linear-gradient(to right, transparent 35%, var(--color-panel-surface) 92%);
+}
+
+.stage2-card-content {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  z-index: 2;
+  margin-left: 220px;
+  padding: 18px 22px 16px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1100px) {
+  .stage2-step-card {
+    flex-direction: column;
+    min-height: 380px;
+  }
+  .stage2-card-art-wrap {
+    width: 100%;
+    height: 140px;
+    bottom: auto;
+  }
+  .stage2-card-art-img {
+    mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 100%);
+  }
+  .stage2-card-art-fade {
+    background: linear-gradient(to bottom, transparent 35%, var(--color-panel-surface) 92%);
+  }
+  .stage2-card-content {
+    margin-left: 0;
+    margin-top: 130px;
+  }
+}
+
+.stage2-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.stage2-step-desc {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+  margin: 0 0 16px 0;
+  flex: 1;
+}
+
+.stage2-card-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-panel-border-dim, rgba(var(--color-text-main-rgb), 0.08));
+}
+
+.stage2-card-status-info {
+  font-size: 11px;
+  color: var(--color-text-dim);
+  min-height: 18px;
+  display: flex;
+  align-items: center;
+}
+
+.stage2-action-btn {
+  font-weight: 700;
+  padding: 9px 18px;
+  align-self: flex-start;
+  width: 100%;
+  text-align: center;
+  justify-content: center;
+}

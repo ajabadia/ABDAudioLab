@@ -49,17 +49,17 @@ void MainContentComponent::startProfilingSession(bool resumeFromExisting)
         return;
     }
 
-    juce::String selectedHwId = drawer.getSelectedHardwareId();
+    juce::String selectedHwId   = drawer.getSelectedHardwareId();
     juce::String selectedFuncId = drawer.getSelectedFunctionId();
-    const auto* contract = hardwareManager.findContractById(selectedHwId.toStdString());
+    const auto* contract        = hardwareManager.findContractById(selectedHwId.toStdString());
 
     std::string modeStr = "MOCK_DSP";
-    std::string hwName = "MOCK_VA_SYNTH";
+    std::string hwName  = "MOCK_VA_SYNTH";
 
     if (contract != nullptr)
     {
         modeStr = contract->deviceType;
-        hwName = contract->id;
+        hwName  = contract->id;
     }
     else
     {
@@ -90,11 +90,11 @@ void MainContentComponent::startProfilingSession(bool resumeFromExisting)
     suiteList.setSessionRunning(true);
 
     core::ProfilingSession currentProfilingSession = buildProfilingSessionFromQueue(hwName, modeStr);
-    juce::String baseName = juce::String(hwName) + "_" + selectedFuncId;
+    juce::String baseName                          = juce::String(hwName) + "_" + selectedFuncId;
 
     if (resumeFromExisting && sessionManager.hasPoints())
     {
-        auto allTestCases = currentProfilingSession.getTestCases();
+        auto allTestCases      = currentProfilingSession.getTestCases();
         size_t alreadyMeasured = sessionManager.getPointCount();
         if (alreadyMeasured < allTestCases.size())
         {
@@ -138,18 +138,17 @@ void MainContentComponent::openAudioMidiSettings()
         true,
         true,
         false,
-        false
-    );
+        false);
     selector->setLookAndFeel(&soundIdTheme);
     selector->setSize(520, 520);
 
     juce::DialogWindow::LaunchOptions opt;
     opt.content.setOwned(selector);
-    opt.dialogTitle = "Audio & MIDI Configuration";
-    opt.dialogBackgroundColour = gui::SoundIdTheme::bgLight;
+    opt.dialogTitle                  = "Audio & MIDI Configuration";
+    opt.dialogBackgroundColour       = gui::SoundIdTheme::bgLight;
     opt.escapeKeyTriggersCloseButton = true;
-    opt.useNativeTitleBar = true;
-    opt.resizable = false;
+    opt.useNativeTitleBar            = true;
+    opt.resizable                    = false;
     opt.launchAsync();
 }
 
@@ -172,7 +171,7 @@ void MainContentComponent::showAboutDialog()
                 {
                     if (!autoUpdater || !autoUpdater->isUpdateAvailable())
                     {
-                        juce::String ver = autoUpdater ? autoUpdater->getCurrentVersion() : juce::String(version::kAppVersion);
+                        juce::String ver = autoUpdater ? juce::String(autoUpdater->getCurrentVersion()) : juce::String(version::kAppVersion);
                         aboutSplashWindow->setStatus("Up to date (v" + ver + ")");
                     }
                 }
@@ -188,24 +187,24 @@ void MainContentComponent::showAboutDialog()
 core::ProfilingSession MainContentComponent::buildProfilingSessionFromQueue(const std::string& hwName, const std::string& modeStr)
 {
     core::SessionMetadataConfig metaConfig;
-    metaConfig.hardwareName = hwName;
-    metaConfig.targetModule = drawer.getSelectedFunctionId().toStdString();
-    metaConfig.operatorMode = modeStr;
-    metaConfig.sampleRate = audioEngine.getSampleRate();
-    metaConfig.bitDepth = 24;
-    metaConfig.timestampIso8601 = juce::Time::getCurrentTime().toISO8601(true).toStdString();
-    metaConfig.operatorNotes = drawer.getOperatorNotes().toStdString();
+    metaConfig.hardwareName        = hwName;
+    metaConfig.targetModule        = drawer.getSelectedFunctionId().toStdString();
+    metaConfig.operatorMode        = modeStr;
+    metaConfig.sampleRate          = audioEngine.getSampleRate();
+    metaConfig.bitDepth            = 24;
+    metaConfig.timestampIso8601    = juce::Time::getCurrentTime().toISO8601(true).toStdString();
+    metaConfig.operatorNotes       = drawer.getOperatorNotes().toStdString();
     metaConfig.ambientTemperatureC = drawer.getAmbientTemperature();
-    metaConfig.warmupTimeMinutes = drawer.getWarmupTimeMinutes();
+    metaConfig.warmupTimeMinutes   = drawer.getWarmupTimeMinutes();
 
     core::HardwareContractSnapshot hwSnapshot;
     hwSnapshot.selectedHardwareId = drawer.getSelectedHardwareId().toStdString();
     hwSnapshot.selectedFunctionId = drawer.getSelectedFunctionId().toStdString();
-    hwSnapshot.isAutonomousSynth = hardwareManager.isAutonomousSynth(drawer.getSelectedHardwareId(), drawer.getSelectedFunctionId());
-    hwSnapshot.contracts = hardwareManager.getContractRegistry().getContracts();
+    hwSnapshot.isAutonomousSynth  = hardwareManager.isAutonomousSynth(drawer.getSelectedHardwareId(), drawer.getSelectedFunctionId());
+    hwSnapshot.contracts          = hardwareManager.getContractRegistry().getContracts();
 
     const auto& queue = suiteList.getQueue();
-    auto result = core::ProfilingSessionBuilder::buildFromQueue(queue, hwSnapshot, metaConfig);
+    auto result       = core::ProfilingSessionBuilder::buildFromQueue(queue, hwSnapshot, metaConfig);
     return result.session;
 }
 
@@ -242,17 +241,17 @@ void MainContentComponent::startTargetedPatchSession(const std::vector<std::pair
     isPatchingSession = true;
     suiteList.setSessionRunning(true);
 
-    juce::String selectedHwId = drawer.getSelectedHardwareId();
+    juce::String selectedHwId   = drawer.getSelectedHardwareId();
     juce::String selectedFuncId = drawer.getSelectedFunctionId();
-    const auto* contract = hardwareManager.findContractById(selectedHwId.toStdString());
+    const auto* contract        = hardwareManager.findContractById(selectedHwId.toStdString());
 
     std::string modeStr = "MOCK_DSP";
-    std::string hwName = "MOCK_VA_SYNTH";
+    std::string hwName  = "MOCK_VA_SYNTH";
 
     if (contract != nullptr)
     {
         modeStr = contract->deviceType;
-        hwName = contract->id;
+        hwName  = contract->id;
     }
     else
     {
@@ -275,31 +274,31 @@ core::ProfilingSession MainContentComponent::buildPatchProfilingSession(const st
                                                                         const std::string& modeStr)
 {
     core::SessionMetadataConfig metaConfig;
-    metaConfig.hardwareName = hwName;
-    metaConfig.targetModule = drawer.getSelectedFunctionId().toStdString();
-    metaConfig.operatorMode = modeStr;
-    metaConfig.sampleRate = audioEngine.getSampleRate();
-    metaConfig.bitDepth = 24;
-    metaConfig.timestampIso8601 = juce::Time::getCurrentTime().toISO8601(true).toStdString();
-    metaConfig.operatorNotes = drawer.getOperatorNotes().toStdString();
+    metaConfig.hardwareName        = hwName;
+    metaConfig.targetModule        = drawer.getSelectedFunctionId().toStdString();
+    metaConfig.operatorMode        = modeStr;
+    metaConfig.sampleRate          = audioEngine.getSampleRate();
+    metaConfig.bitDepth            = 24;
+    metaConfig.timestampIso8601    = juce::Time::getCurrentTime().toISO8601(true).toStdString();
+    metaConfig.operatorNotes       = drawer.getOperatorNotes().toStdString();
     metaConfig.ambientTemperatureC = drawer.getAmbientTemperature();
-    metaConfig.warmupTimeMinutes = drawer.getWarmupTimeMinutes();
+    metaConfig.warmupTimeMinutes   = drawer.getWarmupTimeMinutes();
 
     core::HardwareContractSnapshot hwSnapshot;
     hwSnapshot.selectedHardwareId = drawer.getSelectedHardwareId().toStdString();
     hwSnapshot.selectedFunctionId = drawer.getSelectedFunctionId().toStdString();
-    hwSnapshot.isAutonomousSynth = hardwareManager.isAutonomousSynth(drawer.getSelectedHardwareId(), drawer.getSelectedFunctionId());
-    hwSnapshot.contracts = hardwareManager.getContractRegistry().getContracts();
+    hwSnapshot.isAutonomousSynth  = hardwareManager.isAutonomousSynth(drawer.getSelectedHardwareId(), drawer.getSelectedFunctionId());
+    hwSnapshot.contracts          = hardwareManager.getContractRegistry().getContracts();
 
     std::vector<core::PatchPoint> patchPoints;
     patchPoints.reserve(pointsToPatch.size());
     for (const auto& pt : pointsToPatch)
     {
-        patchPoints.push_back({ pt.first, pt.second });
+        patchPoints.push_back({pt.first, pt.second});
     }
 
     const auto& queue = suiteList.getQueue();
-    auto result = core::ProfilingSessionBuilder::buildPatch(patchPoints, queue, hwSnapshot, metaConfig);
+    auto result       = core::ProfilingSessionBuilder::buildPatch(patchPoints, queue, hwSnapshot, metaConfig);
     return result.session;
 }
 
