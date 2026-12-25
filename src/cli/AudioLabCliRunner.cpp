@@ -2615,6 +2615,8 @@ json runOscCharacter(const WavBuffer& wav,
 
         struct SubPk
         {
+            int bin;
+            double mag;
             double freqHz;
             double cents;
             double relDb;
@@ -2627,8 +2629,18 @@ json runOscCharacter(const WavBuffer& wav,
             if (m > magSpec[static_cast<size_t>(k - 1)] && m >= magSpec[static_cast<size_t>(k + 1)])
             {
                 const double relDb = 20.0 * std::log10(std::max(1e-12, m) / std::max(1e-12, maxSubMag));
-                if (relDb >= -36.0)
+                if (relDb >= -26.0)
                 {
+                    double minLeft = m, minRight = m;
+                    for (int j = std::max(kLo, k - 3); j < k; ++j)
+                        minLeft = std::min(minLeft, magSpec[static_cast<size_t>(j)]);
+                    for (int j = k + 1; j <= std::min(kHi, k + 3); ++j)
+                        minRight = std::min(minRight, magSpec[static_cast<size_t>(j)]);
+                    const double promLeftDb  = 20.0 * std::log10(std::max(1e-12, m) / std::max(1e-12, minLeft));
+                    const double promRightDb = 20.0 * std::log10(std::max(1e-12, m) / std::max(1e-12, minRight));
+                    if (promLeftDb < 1.5 || promRightDb < 1.5)
+                        continue;
+
                     const double y1    = magSpec[static_cast<size_t>(k - 1)];
                     const double y2    = m;
                     const double y3    = magSpec[static_cast<size_t>(k + 1)];
@@ -2637,7 +2649,16 @@ json runOscCharacter(const WavBuffer& wav,
                     const double fk    = (static_cast<double>(k) + delta) * binHz;
                     const double cts   = 1200.0 * std::log2(fk / f0);
                     const double s2m   = 20.0 * std::log10(std::max(1e-9, magSide[static_cast<size_t>(k)]) / std::max(1e-9, magMid[static_cast<size_t>(k)]));
-                    subPks.push_back({fk, cts, relDb, s2m});
+                    SubPk cand{k, m, fk, cts, relDb, s2m};
+                    if (!subPks.empty() && (k - subPks.back().bin) < 3)
+                    {
+                        if (m > subPks.back().mag)
+                            subPks.back() = cand;
+                    }
+                    else
+                    {
+                        subPks.push_back(cand);
+                    }
                 }
             }
         }
