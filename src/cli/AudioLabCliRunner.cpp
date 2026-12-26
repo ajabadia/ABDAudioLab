@@ -2527,10 +2527,19 @@ json runOscCharacter(const WavBuffer& wav,
     double pkTmp = 0.0, rmsTmp = 0.0, thdTmp = 0.0, zcTmp = 0.0, nsdfTmp = 0.0, confTmp = 0.0;
     std::string statusTmp;
     double f0 = estimateSignalFundamentalFromSlice(s, sr, nominalHz, isOscTmp, pkTmp, rmsTmp, thdTmp, zcTmp, nsdfTmp, confTmp, statusTmp);
+    if (nominalHz > 15.0)
+    {
+        if (nsdfTmp > 0.45 * nominalHz && nsdfTmp < 2.2 * nominalHz && confTmp >= 0.35)
+            f0 = nsdfTmp;
+        else
+            f0 = nominalHz;
+    }
+    else if (nsdfTmp > 15.0 && confTmp >= 0.50)
+    {
+        f0 = nsdfTmp;
+    }
     if (f0 <= 15.0)
         f0 = abd::analytics::measureFundamentalFreqHz(s.data(), static_cast<int>(n), sr, 64);
-    if (f0 <= 15.0 && nominalHz > 15.0)
-        f0 = nominalHz;
     if (f0 <= 15.0 && midiNote >= 0)
         f0 = abdaudiolab::synth::SynthPitchEstimator::midiNoteToFrequencyHz(midiNote);
 
@@ -4597,7 +4606,11 @@ void sendMidiSetupToDevice(juce::MidiOutput& midiOut, int ch, const MidiSetupSpe
 {
     const int effCh = std::clamp(ch, 1, 16);
     if (spec.programChange >= 0 && spec.programChange <= 127)
+    {
         midiOut.sendMessageNow(juce::MidiMessage::programChange(effCh, spec.programChange));
+        if (!spec.ccValues.empty() || !spec.nrpnValues.empty())
+            std::this_thread::sleep_for(std::chrono::milliseconds(std::clamp(std::max(120, spec.settleMs), 0, 5000)));
+    }
     size_t sent = 0;
     for (const auto& [cc, val] : spec.ccValues)
     {
@@ -6429,7 +6442,11 @@ json runRecordCapture(const std::string& inSel,
             }
         }
         if (effSetup.programChange >= 0 && effSetup.programChange <= 127)
+        {
             midiOut->send_message(libremidi::message{static_cast<unsigned char>(0xC0 | effMidiCh), static_cast<unsigned char>(effSetup.programChange)});
+            if (!effSetup.ccValues.empty() || !effSetup.nrpnValues.empty())
+                std::this_thread::sleep_for(std::chrono::milliseconds(std::clamp(std::max(120, effSetup.settleMs), 0, 5000)));
+        }
         size_t sentCc = 0;
         for (const auto& [cc, val] : effSetup.ccValues)
         {
