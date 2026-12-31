@@ -133,7 +133,7 @@ export const initAndThemeMethods = {
       copyright: '(c) 2026 ABD Synths',
       imageSrc: './icon-192.png',
       statusText: 'All Systems Nominal',
-      repo: 'ajabadia/ABDAudioLab'
+      repo: 'ABDSynths/ABDAudioLab'
     });
   }
 };

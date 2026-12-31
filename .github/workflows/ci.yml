@@ -71,7 +71,7 @@ jobs:
     - name: Checkout ABDShared (hermano consolidado)
       uses: actions/checkout@v7
       with:
-        repository: ajabadia/ABDShared
+        repository: ABDSynths/ABDShared
         ref: main
         path: ABDShared
         fetch-depth: 1
@@ -130,7 +130,7 @@ jobs:
     - name: Checkout ABDShared (hermano consolidado, ref fijo)
       uses: actions/checkout@v7
       with:
-        repository: ajabadia/ABDShared
+        repository: ABDSynths/ABDShared
         ref: main
         path: ABDShared
         fetch-depth: 1
